@@ -1,134 +1,32 @@
-"use client";
+import Link from "next/link";
 
-import React, { useState, useCallback, useRef, useEffect } from "react";
-import { useTransliterator, TransliterationSchema } from "@/hooks/useTransliterator";
-import InstallationDialog from "@/components/app/shared/InstallationDialog";
-import DesktopInstallationDialog from "@/components/app/shared/DesktopInstallationDialog";
-import AndroidInstallationDialog from "@/components/app/shared/AndroidInstallationDialog";
-import HeroSection from "@/components/app/homepage/HeroSection";
-import BrowserExtensionsSection from "@/components/app/homepage/BrowserExtensionsSection";
-import DesktopSection from "@/components/app/homepage/DesktopSection";
-import AndroidSection from "@/components/app/homepage/AndroidSection";
+const actions = [
+  { href: "/try", title: "Try in browser", description: "Type and copy text without installing anything." },
+  { href: "/download/android", title: "Download for Android", description: "Use the keyboard in any Android app." },
+  { href: "/download/linux", title: "Download for Linux", description: "Add a system-wide input method through IBus." },
+  { href: "/download/browser", title: "Browser extension", description: "Install the extension for Chromium or Firefox." },
+  { href: "/pack-editor", title: "Pack Editor", description: "Create or edit a language pack." },
+];
 
-interface Language {
-  id: string;
-  name: string;
-  nativeName: string;
-  schema: TransliterationSchema | null;
-}
-
-const Home = () => {
-  const { wasmReady, schemas, transliterate } = useTransliterator();
-
-  const languages: Language[] = [
-    { id: "assamese", name: "Assamese", nativeName: "অসমীয়া", schema: schemas.assamese },
-    { id: "bangla", name: "Bangla", nativeName: "বাংলা", schema: schemas.bangla },
-    { id: "hindi", name: "Hindi", nativeName: "हिंदी", schema: schemas.hindi },
-  ];
-
-  const [input, setInput] = useState("");
-  const [transliteratedOutput, setTransliteratedOutput] = useState("");
-  const [selectedLanguage, setSelectedLanguage] = useState<Language>({
-    id: "assamese",
-    name: "Assamese",
-    nativeName: "অসমীয়া",
-    schema: null
-  });
-  const [isInstallDialogOpen, setIsInstallDialogOpen] = useState(false);
-  const [selectedBrowser, setSelectedBrowser] = useState<"chrome" | "firefox">("chrome");
-  const [isDesktopInstallDialogOpen, setIsDesktopInstallDialogOpen] = useState(false);
-  const [isAndroidInstallDialogOpen, setIsAndroidInstallDialogOpen] = useState(false);
-
-  // Update selected language when schemas are loaded
-  useEffect(() => {
-    if (wasmReady && schemas.assamese && !selectedLanguage.schema) {
-      setSelectedLanguage({
-        id: "assamese",
-        name: "Assamese",
-        nativeName: "অসমীয়া",
-        schema: schemas.assamese
-      });
-    }
-  }, [wasmReady, schemas.assamese, selectedLanguage.schema]);
-
-  const updateTransliteration = useCallback((value: string) => {
-    if (!wasmReady || !selectedLanguage.schema) {
-      setTransliteratedOutput("");
-      return;
-    }
-    try {
-      const transliterated = transliterate(value, selectedLanguage.schema);
-      setTransliteratedOutput(transliterated);
-    } catch (err) {
-      console.error('Transliteration error:', err);
-      setTransliteratedOutput("");
-    }
-  }, [selectedLanguage, wasmReady, transliterate]);
-
-  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      const newValue = e.target.value;
-      setInput(newValue);
-      updateTransliteration(newValue);
-    }, [updateTransliteration]);
-
-  const handleDirectInputChange = useCallback(
-    (newInput: string) => {
-      setInput(newInput);
-      updateTransliteration(newInput);
-    },
-    [updateTransliteration]
-  );
-
-  // Re-transliterate when language changes
-  useEffect(() => {
-    if (input) {
-      updateTransliteration(input);
-    }
-  }, [selectedLanguage, input, updateTransliteration]);
-
-  if (!wasmReady) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading transliterator...</p>
-        </div>
-      </div>
-    );
-  }
-
+export default function Home() {
   return (
-    <div className="relative">
-      <InstallationDialog
-        isOpen={isInstallDialogOpen}
-        onClose={() => setIsInstallDialogOpen(false)}
-        browser={selectedBrowser}
-      />
-      <DesktopInstallationDialog
-        isOpen={isDesktopInstallDialogOpen}
-        onClose={() => setIsDesktopInstallDialogOpen(false)}
-      />
-      <AndroidInstallationDialog
-        isOpen={isAndroidInstallDialogOpen}
-        onClose={() => setIsAndroidInstallDialogOpen(false)}
-      />
-      <HeroSection
-        languages={languages}
-        selectedLanguage={selectedLanguage}
-        onLanguageChange={setSelectedLanguage}
-        input={input}
-        transliteratedOutput={transliteratedOutput}
-        onInputChange={handleInputChange}
-        onDirectInputChange={handleDirectInputChange}
-      />
-      <DesktopSection onInstallDialogOpen={() => setIsDesktopInstallDialogOpen(true)} />
-      <BrowserExtensionsSection onInstallDialogOpen={(browser) => {
-        setSelectedBrowser(browser);
-        setIsInstallDialogOpen(true);
-      }} />
-      <AndroidSection onInstallDialogOpen={() => setIsAndroidInstallDialogOpen(true)} />
+    <div className="site-width site-page">
+      <h1 className="site-title">Type in Indian languages</h1>
+      <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
+        Keyboard by Unsigned turns what you type in Latin letters into Assamese, Bangla, or Hindi.
+        Use it in your browser or install it to type in other apps.
+      </p>
+      <p className="native-text mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xl" aria-label="Assamese, Bangla, Hindi">
+        <span lang="as">অসমীয়া</span><span lang="bn">বাংলা</span><span lang="hi">हिन्दी</span>
+      </p>
+      <ul className="mt-7 divide-y border-y">
+        {actions.map(({ href, title, description }) => (
+          <li key={href} className="flex flex-wrap items-baseline gap-x-4 gap-y-0 pb-2.5 text-sm sm:pb-0">
+            <Link href={href} className="site-link inline-flex min-h-11 shrink-0 items-center font-semibold sm:w-44">{title}</Link>
+            <span className="block w-full text-muted-foreground sm:w-auto">{description}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
-};
-
-export default Home;
+}

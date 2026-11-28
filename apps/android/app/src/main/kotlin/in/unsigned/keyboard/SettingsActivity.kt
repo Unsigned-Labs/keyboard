@@ -1,64 +1,167 @@
 package `in`.unsigned.keyboard
 
+import android.content.ContentResolver
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
-import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.preference.ListPreference
-import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import `in`.unsigned.keyboard.packs.ImportPlan
+import `in`.unsigned.keyboard.packs.PackRepository
+import `in`.unsigned.keyboard.settings.ConfigureFragment
+import `in`.unsigned.keyboard.settings.LanguageResourcesFragment
+import `in`.unsigned.keyboard.settings.PersonalDictionaryFragment
+import `in`.unsigned.keyboard.settings.RefreshableSettings
+import `in`.unsigned.keyboard.theme.AppTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsActivity : AppCompatActivity() {
+    private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
+    private var importDialog: AlertDialog? = null
+    private var importJob: Job? = null
+    private val onThemeChanged = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+        if (key == AppTheme.PREF_KEY || key == null) {
+            AppTheme.apply(delegate, shared.getString(AppTheme.PREF_KEY, null))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppTheme.apply(delegate, AppTheme.savedMode(this))
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Unsigned Keyboard Settings"
+        supportFragmentManager.addOnBackStackChangedListener(::updateTitle)
+        updateTitle()
 
         if (savedInstanceState == null) {
-            supportFragmentManager
-                .beginTransaction()
-                .replace(R.id.settings_container, SettingsFragment())
+            supportFragmentManager.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.settings_container, ConfigureFragment())
                 .commit()
+            importFromIntent(intent)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        prefs.registerOnSharedPreferenceChangeListener(onThemeChanged)
+        AppTheme.apply(delegate, AppTheme.savedMode(this))
+    }
+
+    override fun onStop() {
+        prefs.unregisterOnSharedPreferenceChangeListener(onThemeChanged)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        importDialog?.dismiss()
+        super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        importFromIntent(intent)
+    }
+
+    private fun importFromIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT } ?: return
+        importPack(uri)
+    }
+
+    internal fun importPack(uri: Uri) {
+        importDialog?.dismiss()
+        importJob?.cancel()
+        importJob = lifecycleScope.launch {
+            withContext(Dispatchers.IO) { PackRepository.prepareImport(applicationContext, uri) }
+                .onSuccess(::showImportPlan)
+                .onFailure(::showImportError)
+        }
+    }
+
+    private fun showImportPlan(plan: ImportPlan) {
+        if (plan.replacements.isEmpty() && plan.warnings.isEmpty()) {
+            installImport(plan, false)
+            return
+        }
+        val replacing = plan.replacements.isNotEmpty()
+        val changes = plan.replacements.map { existing ->
+            val incoming = plan.resources.first { it.id == existing.id }
+            getString(R.string.settings_resource_replace_item, existing.name, existing.id, existing.version, incoming.version)
+        }
+        importDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (replacing) R.string.settings_resource_replace_title else R.string.settings_resource_warnings_title)
+            .setMessage((changes + plan.warnings).joinToString("\n\n"))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(if (replacing) R.string.settings_resource_replace else R.string.settings_resource_confirm_install) { _, _ ->
+                installImport(plan, replacing)
+            }
+            .show()
+    }
+
+    private fun installImport(plan: ImportPlan, confirmed: Boolean) {
+        importJob = lifecycleScope.launch {
+            withContext(Dispatchers.IO) { PackRepository.install(applicationContext, plan, confirmed) }
+                .onSuccess { installed ->
+                    val message = if (plan.bundle) {
+                        resources.getQuantityString(R.plurals.settings_resource_bundle_toast, installed.size, installed.size)
+                    } else {
+                        getString(R.string.settings_resource_imported_toast, installed.single().name)
+                    }
+                    Toast.makeText(this@SettingsActivity, message, Toast.LENGTH_LONG).show()
+                    (supportFragmentManager.findFragmentById(R.id.settings_container) as? RefreshableSettings)?.refresh()
+                }
+                .onFailure(::showImportError)
+        }
+    }
+
+    private fun showImportError(error: Throwable) {
+        importDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_resource_import_error)
+            .setMessage(R.string.settings_resource_import_error_message)
+            .setNeutralButton(R.string.settings_resource_details) { _, _ ->
+                importDialog = MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.settings_resource_details)
+                    .setMessage(error.message ?: error.javaClass.simpleName)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
+
+    internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
+
+    private fun openSettingsPage(fragment: Fragment, name: String) {
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .replace(R.id.settings_container, fragment)
+            .addToBackStack(name)
+            .commit()
+    }
+
+    private fun updateTitle() {
+        val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
+            is LanguageResourcesFragment -> R.string.settings_resources
+            is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
+            else -> R.string.settings_configure
+        }
+        supportActionBar?.setTitle(title)
     }
 
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true
-    }
-
-    class SettingsFragment : PreferenceFragmentCompat() {
-        override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-            setPreferencesFromResource(R.xml.preferences, rootKey)
-
-            // Language preference
-            findPreference<ListPreference>("language")?.apply {
-                setOnPreferenceChangeListener { _, newValue ->
-                    summary = getLanguageDisplay(newValue as String)
-                    true
-                }
-                summary = getLanguageDisplay(value)
-            }
-
-            // Enable keyboard preference
-            findPreference<Preference>("enable_keyboard")?.apply {
-                setOnPreferenceClickListener {
-                    val imm = requireContext().getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-                    imm.showInputMethodPicker()
-                    true
-                }
-            }
-        }
-
-        private fun getLanguageDisplay(code: String): String {
-            return when (code) {
-                "hindi" -> "Hindi (हिंदी)"
-                "assamese" -> "Assamese (অসমীয়া)"
-                "bangla" -> "Bangla (বাংলা)"
-                else -> code
-            }
-        }
     }
 }

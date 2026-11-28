@@ -2,136 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700;800&display=swap');
-
-:root {
-  --color-background: #ffffff;
-  --color-dark-accent: #f5f5f5;
-  --color-purple: #7b68ee;
-  --color-purple-dark: #6952cc;
-  --color-purple-light: rgba(123, 104, 238, 0.15);
-  --color-text: #000000;
-  --color-text-secondary: rgba(0, 0, 0, 0.7);
+@font-face {
+  font-family: Geist;
+  src: url('./fonts/GeistVF.woff') format('woff');
+  font-weight: 100 900;
+  font-display: swap;
 }
 
-.dark {
-  --color-background: #0a0a0a;
-  --color-dark-accent: #0f0f0f;
-  --color-purple: #7b68ee;
-  --color-purple-dark: #6952cc;
-  --color-purple-light: rgba(123, 104, 238, 0.15);
-  --color-text: #ffffff;
-  --color-text-secondary: rgba(255, 255, 255, 0.7);
-}
-
-body {
-  font-family: 'Raleway', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: var(--color-background);
-  color: var(--color-text);
-  line-height: 1.6;
-  font-weight: 300;
-}
-
-/* Texture Overlay */
-.texture-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-  opacity: 0.03;
-  pointer-events: none;
-  z-index: 9999;
-}
-
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-}
-
-/* Custom animations */
-@keyframes gradient-x {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-20px);
-  }
-}
-
-.animate-gradient-x {
-  background-size: 200% 200%;
-  animation: gradient-x 3s ease infinite;
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/GeistMonoVF.woff') format('woff');
+  font-weight: 100 900;
+  font-display: swap;
 }
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 0 0% 100%;
     --foreground: 0 0% 0%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
-    --primary: 250 76% 67%;
+    --primary: 0 0% 0%;
     --primary-foreground: 0 0% 100%;
     --secondary: 0 0% 96%;
     --secondary-foreground: 0 0% 0%;
     --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 45%;
-    --accent: 250 76% 67%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
-    --ring: 250 76% 67%;
-    --radius: 0.5rem;
+    --muted-foreground: 0 0% 34%;
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 0%;
+    --destructive: 0 0% 0%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 82%;
+    --input: 0 0% 53%;
+    --ring: 0 0% 0%;
+    --radius: 0.25rem;
   }
 
-  .dark {
-    --background: 0 0% 4%;
-    --foreground: 0 0% 100%;
-    --card: 0 0% 6%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 4%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 250 76% 67%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 6%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 10%;
-    --muted-foreground: 0 0% 64%;
-    --accent: 250 76% 67%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 15%;
-    --input: 0 0% 15%;
-    --ring: 250 76% 67%;
-    --radius: 0.5rem;
-  }
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; font-family: Geist, system-ui, sans-serif; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  ::selection { background: #000; color: #fff; }
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
+@layer components {
+  .site-width { width: min(100% - 2.5rem, 44rem); margin-inline: auto; }
+  .site-page { padding-block: clamp(1.75rem, 4.5vw, 3.75rem); }
+  .site-title { font-size: clamp(1.85rem, 5vw, 2.85rem); font-weight: 650; line-height: 1.08; letter-spacing: -.06em; }
+  .site-heading { font-size: 1.4rem; font-weight: 620; line-height: 1.2; letter-spacing: -.035em; }
+  .site-link { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: hsl(0 0% 53%); }
+  .site-link:hover { text-decoration-color: currentColor; }
+  .site-header { display: flex; justify-content: space-between; align-items: center; column-gap: 1.5rem; min-height: 4rem; }
+  .site-brand { display: inline-flex; align-items: center; gap: .36rem; min-height: 2.75rem; font-weight: 630; white-space: nowrap; }
+  .site-nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: .8125rem; color: hsl(var(--muted-foreground)); }
+  .site-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; white-space: nowrap; }
+  .site-nav a:hover { color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: .2em; }
+  .site-control { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding-inline: .75rem; border: 1px solid hsl(var(--input)); border-radius: var(--radius); font-size: .875rem; font-weight: 550; }
+  .site-control:hover:not(:disabled) { background: hsl(var(--muted)); border-color: currentColor; }
+  .site-control:disabled { color: hsl(var(--muted-foreground)); cursor: not-allowed; }
+  .site-primary, .site-primary:hover:not(:disabled) { background: #000; color: #fff; border-color: #000; }
+  .site-primary:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .2em; }
+  .site-primary:focus-visible { outline-color: #000; }
+  .site-mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+  .native-text { font-family: 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Nirmala UI', Vrinda, Mangal, system-ui, sans-serif; }
+
+
+  @media (max-width: 39rem) {
+    .site-header { display: block; padding-top: .25rem; }
+    .site-nav { column-gap: clamp(.85rem, 5vw, 1.5rem); }
+    .site-nav a { padding-bottom: .25rem; }
   }
 }

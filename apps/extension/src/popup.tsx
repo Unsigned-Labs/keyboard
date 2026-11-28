@@ -1,30 +1,45 @@
 import React, { useState, useEffect } from "react";
-import { Github, Twitter, Moon, Sun, Keyboard, ArrowUpRight } from "lucide-react";
+import { Github, Twitter, Moon, Sun, ArrowUpRight } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import "@/styles/globals.css";
-import UnsignedLogoDark from "@/assets/unsigned-logo-dark.png";
-import UnsignedLogoLight from "@/assets/unsigned-logo-light.png";
-import Image from "./images/ImageShim";
+import keyboardIcon from "@/assets/keyboard-icon.svg";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
 import LanguageSelector from "@/components/LanguageSelector";
+import { DEFAULT_INPUT_METHOD, typingInputMethods } from "./packs";
+
+type Language = { id: string; name: string; nativeName: string };
 
 const PopupContent: React.FC = () => {
   const [isEnabled, setIsEnabled] = useState(true);
   const { theme, toggleTheme } = useTheme();
 
-  const languages = [
-    { id: "assamese", name: "Assamese", nativeName: "অসমীয়া" },
-    { id: "bangla", name: "Bangla", nativeName: "বাংলা" },
-    { id: "hindi", name: "Hindi", nativeName: "हिंदी" },
-  ];
-
-  const [selectedLanguage, setSelectedLanguage] = React.useState(languages[0]);
+  const [languages, setLanguages] = useState<Language[]>([]);
+  const [selectedId, setSelectedId] = useState(DEFAULT_INPUT_METHOD);
+  const selectedLanguage = languages.find((l) => l.id === selectedId) ??
+    languages[0] ?? { id: DEFAULT_INPUT_METHOD, name: "Assamese", nativeName: "অসমীয়া" };
 
   useEffect(() => {
-    chrome.storage.sync.get("isEnabled", (data) => setIsEnabled(data.isEnabled ?? true));
+    chrome.storage.sync.get(["isEnabled", "inputMethod"], (data) => {
+      setIsEnabled(data.isEnabled ?? true);
+      if (data.inputMethod) setSelectedId(data.inputMethod);
+    });
+    typingInputMethods().then((ims) =>
+      setLanguages(
+        ims.map((im) => ({
+          id: im.id,
+          name: im.language?.name ?? im.name,
+          nativeName: im.language?.native_name ?? im.name,
+        }))
+      )
+    );
   }, []);
+
+  const handleLanguageChange = (language: Language) => {
+    setSelectedId(language.id);
+    chrome.storage.sync.set({ inputMethod: language.id });
+  };
 
   const handleToggle = (checked: boolean) => {
     setIsEnabled(checked);
@@ -38,17 +53,9 @@ const PopupContent: React.FC = () => {
     <div className="w-full h-[400px] bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
       <div className="p-6 w-full h-full flex flex-col">
         <header className="flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <Image
-              src={theme === "dark" ? UnsignedLogoDark : UnsignedLogoLight}
-              alt="Unsigned Labs"
-              width={90}
-              height={20}
-              className="opacity-90"
-            />
-            <div className="flex items-center gap-2">
-              <Keyboard className="w-5 h-5 text-purple" />
-            </div>
+          <div className="flex items-center gap-2">
+            <img src={keyboardIcon} alt="" width={24} height={24} />
+            <span className="whitespace-nowrap text-sm font-semibold">Keyboard by Unsigned</span>
           </div>
           <div className="flex items-center space-x-4">
             <Button
@@ -83,7 +90,7 @@ const PopupContent: React.FC = () => {
             <LanguageSelector
               languages={languages}
               selectedLanguage={selectedLanguage}
-              onLanguageChange={(lang) => setSelectedLanguage(lang)}
+              onLanguageChange={handleLanguageChange}
             />
           </div>
 
