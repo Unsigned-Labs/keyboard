@@ -141,9 +141,10 @@ impl PackStore {
         serde_json::to_string(&self.inner.missing_dependencies(&input_method_id)).unwrap()
     }
 
+    /// Render a complete installed pack; dictionary words come from its runtime index.
     #[napi]
     pub fn pack_json(&self, id: String) -> Option<String> {
-        self.inner.get(&id).map(|p| p.to_json())
+        self.inner.pack_json(&id)
     }
 
     #[napi]

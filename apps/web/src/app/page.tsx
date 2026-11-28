@@ -1,128 +1,32 @@
-"use client";
+import Link from "next/link";
 
-import React, { useState, useCallback, useEffect, useMemo } from "react";
-import { usePacks } from "@/hooks/usePacks";
-import { candidates as candidatesFor, convertText, type Candidate } from "@/lib/packs";
-import InstallationDialog from "@/components/app/shared/InstallationDialog";
-import DesktopInstallationDialog from "@/components/app/shared/DesktopInstallationDialog";
-import AndroidInstallationDialog from "@/components/app/shared/AndroidInstallationDialog";
-import HeroSection from "@/components/app/homepage/HeroSection";
-import BrowserExtensionsSection from "@/components/app/homepage/BrowserExtensionsSection";
-import DesktopSection from "@/components/app/homepage/DesktopSection";
-import AndroidSection from "@/components/app/homepage/AndroidSection";
+const actions = [
+  { href: "/try", title: "Try in browser", description: "Type and copy text without installing anything." },
+  { href: "/download/android", title: "Download for Android", description: "Use the keyboard in any Android app." },
+  { href: "/download/linux", title: "Download for Linux", description: "Add a system-wide input method through IBus." },
+  { href: "/download/browser", title: "Browser extension", description: "Install the extension for Chromium or Firefox." },
+  { href: "/pack-editor", title: "Pack Editor", description: "Create or edit a language pack." },
+];
 
-interface Language {
-  id: string;
-  name: string;
-  nativeName: string;
-}
-
-const DEFAULT_INPUT_METHOD = "in.unsigned.input.as.phonetic";
-
-const Home = () => {
-  const [inputMethodId, setInputMethodId] = useState(DEFAULT_INPUT_METHOD);
-  const { store, inputMethods, ready } = usePacks(inputMethodId);
-
-  const languages: Language[] = useMemo(
-    () =>
-      inputMethods.map((im) => ({
-        id: im.id,
-        name: im.language?.name ?? im.name,
-        nativeName: im.language?.native_name ?? im.name,
-      })),
-    [inputMethods]
-  );
-  const selectedLanguage = languages.find((l) => l.id === inputMethodId) ?? {
-    id: inputMethodId,
-    name: "Assamese",
-    nativeName: "অসমীয়া",
-  };
-
-  const [input, setInput] = useState("");
-  const [isInstallDialogOpen, setIsInstallDialogOpen] = useState(false);
-  const [selectedBrowser, setSelectedBrowser] = useState<"chrome" | "firefox">("chrome");
-  const [isDesktopInstallDialogOpen, setIsDesktopInstallDialogOpen] = useState(false);
-  const [isAndroidInstallDialogOpen, setIsAndroidInstallDialogOpen] = useState(false);
-
-  const entry = inputMethods.find((im) => im.id === inputMethodId);
-
-  const transliteratedOutput = useMemo(() => {
-    if (!ready || !store || !entry) return "";
-    try {
-      return convertText(store, entry, input);
-    } catch (err) {
-      console.error("Transliteration error:", err);
-      return "";
-    }
-  }, [ready, store, entry, input]);
-
-  // Candidates for the word at the end of the text, while it is being typed.
-  const lastWord = /\S+$/.exec(input)?.[0] ?? "";
-  const suggestions: Candidate[] = useMemo(() => {
-    if (!ready || !store || !lastWord || lastWord.includes("`")) return [];
-    return candidatesFor(store, inputMethodId, lastWord, 8);
-  }, [ready, store, inputMethodId, lastWord]);
-
-  const pickSuggestion = useCallback(
-    (text: string) => setInput((current) => current.replace(/\S+$/, text) + " "),
-    []
-  );
-
-  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInput(e.target.value);
-  }, []);
-
-  useEffect(() => {
-    if (inputMethods.length && !inputMethods.some((im) => im.id === inputMethodId)) {
-      setInputMethodId(inputMethods[0].id);
-    }
-  }, [inputMethods, inputMethodId]);
-
-  if (!store) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading transliterator...</p>
-        </div>
-      </div>
-    );
-  }
-
+export default function Home() {
   return (
-    <div className="relative">
-      <InstallationDialog
-        isOpen={isInstallDialogOpen}
-        onClose={() => setIsInstallDialogOpen(false)}
-        browser={selectedBrowser}
-      />
-      <DesktopInstallationDialog
-        isOpen={isDesktopInstallDialogOpen}
-        onClose={() => setIsDesktopInstallDialogOpen(false)}
-      />
-      <AndroidInstallationDialog
-        isOpen={isAndroidInstallDialogOpen}
-        onClose={() => setIsAndroidInstallDialogOpen(false)}
-      />
-      <HeroSection
-        languages={languages}
-        selectedLanguage={selectedLanguage}
-        onLanguageChange={(language) => setInputMethodId(language.id)}
-        input={input}
-        transliteratedOutput={transliteratedOutput}
-        onInputChange={handleInputChange}
-        onDirectInputChange={setInput}
-        suggestions={suggestions}
-        onPickSuggestion={pickSuggestion}
-      />
-      <DesktopSection onInstallDialogOpen={() => setIsDesktopInstallDialogOpen(true)} />
-      <BrowserExtensionsSection onInstallDialogOpen={(browser) => {
-        setSelectedBrowser(browser);
-        setIsInstallDialogOpen(true);
-      }} />
-      <AndroidSection onInstallDialogOpen={() => setIsAndroidInstallDialogOpen(true)} />
+    <div className="site-width site-page">
+      <h1 className="site-title">Type in Indian languages</h1>
+      <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
+        Keyboard by Unsigned turns what you type in Latin letters into Assamese, Bangla, or Hindi.
+        Use it in your browser or install it to type in other apps.
+      </p>
+      <p className="native-text mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xl" aria-label="Assamese, Bangla, Hindi">
+        <span lang="as">অসমীয়া</span><span lang="bn">বাংলা</span><span lang="hi">हिन्दी</span>
+      </p>
+      <ul className="mt-7 divide-y border-y">
+        {actions.map(({ href, title, description }) => (
+          <li key={href} className="flex flex-wrap items-baseline gap-x-4 gap-y-0 pb-2.5 text-sm sm:pb-0">
+            <Link href={href} className="site-link inline-flex min-h-11 shrink-0 items-center font-semibold sm:w-44">{title}</Link>
+            <span className="block w-full text-muted-foreground sm:w-auto">{description}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
-};
-
-export default Home;
+}

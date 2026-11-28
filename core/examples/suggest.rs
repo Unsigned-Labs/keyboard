@@ -21,7 +21,10 @@ fn main() {
         let start = std::time::Instant::now();
         let c = store.candidates(&im, &word, 8);
         let took = start.elapsed();
-        let list: Vec<String> = c.iter().map(|c| format!("{} ({:?})", c.text, c.kind)).collect();
+        let list: Vec<String> = c
+            .iter()
+            .map(|c| format!("{} ({:?})", c.text, c.kind))
+            .collect();
         println!("{word:>12} [{took:.1?}] {}", list.join(", "));
     }
 }

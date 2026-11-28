@@ -149,7 +149,7 @@ Assamese, Bangla and Hindi each have three typing styles in **Languages & typing
 
 ## Other platforms
 
-- Web (`apps/web`): `npm run dev`/`build` copy the packs to `public/packs/` with an `index.json`;
+- Web (`apps/web`): `pnpm dev` and `pnpm build` copy the packs to `public/packs/` with an `index.json`;
   the page fetches only the chosen input method and what it depends on.
 - Extension (`apps/extension`): the build copies the packs and the engine into the extension. The
   background script holds them; pages only get a small content script that asks it for

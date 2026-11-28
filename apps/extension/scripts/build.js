@@ -113,6 +113,7 @@ function runWebpack(browser) {
 }
 
 function copyExtensionFiles(browser) {
+  fs.copySync(path.join(srcDir, "icons"), path.join(outputDir, browser, "icons"));
   const filesToCopy = [
     { src: path.join(srcDir, "popup.html"), dest: path.join(outputDir, browser, "popup.html") },
     {

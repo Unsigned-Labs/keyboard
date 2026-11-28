@@ -4,9 +4,9 @@ use std::collections::HashMap;
 
 use unsigned_resource_format::DictionaryModule;
 
-/// Canonicalise apostrophe aliases in Assamese words without folding quotation marks.
-fn assamese_word(word: &str) -> String {
-    if !word.contains(['’', 'ʼ']) {
+/// Normalize Assamese internal apostrophe aliases for lookup without folding quotation marks.
+pub fn word_lookup_key(language: &str, word: &str) -> String {
+    if !language.eq_ignore_ascii_case("as") || !word.contains(['’', 'ʼ']) {
         return word.to_string();
     }
 
@@ -41,10 +41,12 @@ pub struct Dictionary {
 
 impl Dictionary {
     pub fn new(module: &DictionaryModule) -> Self {
-        if module.language.tag == "as" {
+        if module.language.tag.eq_ignore_ascii_case("as") {
             let mut words = HashMap::with_capacity(module.dictionary.words.len());
             for (word, count) in &module.dictionary.words {
-                let total = words.entry(assamese_word(word)).or_insert(0_u64);
+                let total = words
+                    .entry(word_lookup_key(&module.language.tag, word))
+                    .or_insert(0_u64);
                 *total = total.saturating_add(*count);
             }
             return Self::from_words(words);
@@ -65,6 +67,10 @@ impl Dictionary {
 
     pub fn is_empty(&self) -> bool {
         self.words.is_empty()
+    }
+
+    pub(crate) fn export_words(&self) -> HashMap<String, u64> {
+        self.words.iter().cloned().collect()
     }
 
     fn lower_bound(&self, prefix: &str) -> usize {

@@ -31,6 +31,11 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_typing_privacy" app:iconSpaceReserved="false">
+        <Preference
+            android:key="personal_dictionary"
+            android:title="@string/settings_personal_dictionary"
+            android:summary="@string/settings_personal_summary"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:key="suggestions"
             android:title="@string/settings_suggestions"

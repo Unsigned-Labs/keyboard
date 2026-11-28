@@ -41,10 +41,19 @@
     <string name="settings_resources_removed">Removed resources included with the app</string>
     <string name="settings_resources_empty">No language resources are installed.</string>
     <string name="settings_resource_import">Import from file</string>
-    <string name="settings_resource_import_summary">Add a language resource from a compatible JSON file</string>
+    <string name="settings_resource_import_summary">Add a language resource or bundle from a compatible JSON file</string>
     <string name="settings_resource_imported_toast">Installed %1$s</string>
+    <plurals name="settings_resource_bundle_toast">
+        <item quantity="one">Bundle ready: %d resource</item>
+        <item quantity="other">Bundle ready: %d resources</item>
+    </plurals>
+    <string name="settings_resource_replace_title">Replace installed resources?</string>
+    <string name="settings_resource_replace_item">%1$s\n%2$s\nVersion %3$s → %4$s</string>
+    <string name="settings_resource_replace">Replace</string>
+    <string name="settings_resource_warnings_title">Review import warnings</string>
+    <string name="settings_resource_confirm_install">Install</string>
     <string name="settings_resource_import_error">Couldn’t install this file</string>
-    <string name="settings_resource_import_error_message">Check that the file is a compatible Keyboard by Unsigned language resource.</string>
+    <string name="settings_resource_import_error_message">No resources were installed. Check that the file is a compatible Keyboard by Unsigned language resource or bundle.</string>
     <string name="settings_resource_change_error">Couldn’t change this resource</string>
     <string name="settings_resource_details">Technical details</string>
     <string name="settings_resource_details_value">Resource ID: %1$s\nVersion: %2$s</string>
@@ -76,4 +85,16 @@
     <string name="settings_resource_restore_title">Restore %1$s?</string>
     <string name="settings_resource_restore_message">Make the version included with the app available again.</string>
     <string name="settings_resource_restore_imported">Your imported file will be kept. The newer version will be used if both are available.</string>
+    <string name="settings_personal_dictionary">Personal dictionary</string>
+    <string name="settings_personal_summary">Add or remove words for English and phonetic suggestions</string>
+    <string name="settings_personal_intro">Words stay on this device and are kept separately for each language and script. The keyboard doesn’t learn words automatically.</string>
+    <string name="settings_personal_scope">%1$s · %2$s</string>
+    <string name="settings_personal_add">Add word</string>
+    <string name="settings_personal_word">Word</string>
+    <string name="settings_personal_save">Save</string>
+    <string name="settings_personal_remove">Remove %1$s?</string>
+    <string name="settings_personal_remove_summary">Tap to remove this personal word</string>
+    <string name="settings_personal_duplicate">This word is already saved</string>
+    <string name="settings_personal_invalid">Enter one word with no spaces. Each language and script can hold up to 1,000 words.</string>
+    <string name="settings_personal_storage_error">Couldn’t read or save personal words</string>
 </resources>

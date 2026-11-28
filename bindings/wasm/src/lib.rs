@@ -1,5 +1,21 @@
+use transliterator::{TransliterationSchema, Transliterator as RustTransliterator};
 use wasm_bindgen::prelude::*;
-use transliterator::{Transliterator as RustTransliterator, TransliterationSchema};
+
+/// Validate a draft bundle and return its installable JSON with content-addressed references.
+#[wasm_bindgen(js_name = buildBundle)]
+pub fn build_bundle(json: &str) -> Result<String, JsValue> {
+    transliterator::resources::bundle::build_bundle(json.as_bytes())
+        .map(|bundle| bundle.to_string())
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// Check the original portable bundle bytes, including hashes and dependencies.
+#[wasm_bindgen(js_name = validateBundle)]
+pub fn validate_bundle(bytes: &[u8]) -> Result<(), JsValue> {
+    transliterator::resources::bundle::bundle_report(bytes)
+        .map(|_| ())
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+}
 
 #[wasm_bindgen]
 extern "C" {
@@ -94,9 +110,10 @@ impl PackStore {
         serde_json::to_string(&self.inner.list()).unwrap()
     }
 
+    /// Render a complete installed pack; dictionary words come from its runtime index.
     #[wasm_bindgen(js_name = packJson)]
     pub fn pack_json(&self, id: &str) -> Option<String> {
-        self.inner.get(id).map(|p| p.to_json())
+        self.inner.pack_json(id)
     }
 
     #[wasm_bindgen(js_name = missingDependencies)]

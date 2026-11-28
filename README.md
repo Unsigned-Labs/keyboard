@@ -33,9 +33,19 @@ cd bindings/wasm && wasm-pack build --target bundler
 cd bindings/android && cargo build --target aarch64-linux-android --release
 ```
 
-### Apps
+### Web app
+
 ```bash
-cd apps/web && npm install && npm run dev
+corepack enable
+(cd bindings/wasm && wasm-pack build --target web --out-dir pkg)
+cd apps/web
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+### Linux app
+
+```bash
 cd apps/linux && cargo build --release
 ```
 

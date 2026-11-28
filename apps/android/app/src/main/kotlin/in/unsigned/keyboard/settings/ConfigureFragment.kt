@@ -30,6 +30,10 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
             (requireActivity() as SettingsActivity).showLanguageResources()
             true
         }
+        findPreference<Preference>("personal_dictionary")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showPersonalDictionary()
+            true
+        }
         findPreference<Preference>("enable_keyboard")?.setOnPreferenceClickListener {
             val manager = requireContext().getSystemService(InputMethodManager::class.java)
             if (manager.hasKeyboardEnabled()) {

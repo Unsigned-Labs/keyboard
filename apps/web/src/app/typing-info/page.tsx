@@ -1,223 +1,128 @@
-"use client";
+import Link from "next/link";
 
-import React, { useState } from "react";
-import { useTransliterator } from "@/hooks/useTransliterator";
+const styles = [
+  { id: "phonetic", title: "Phonetic", platform: "Web and Android" },
+  { id: "native", title: "Native", platform: "Android" },
+  { id: "latin", title: "Latin", platform: "Android" },
+] as const;
 
-const TypingInfoPage: React.FC = () => {
-  const { wasmReady, schemas } = useTransliterator();
-  const [selectedLanguage, setSelectedLanguage] = useState("as");
+const languages = [
+  {
+    id: "assamese", name: "Assamese", tag: "as", nativeName: "অসমীয়া",
+    phonetic: <>
+      Type <code>bhaxa</code> for <span lang="as" className="native-text">ভাষা</span>. Use <code>x</code> for{" "}
+      <span lang="as" className="native-text">স</span>. Use a dot to type a separate vowel after a consonant:{" "}
+      <code>mo.i</code> gives <span lang="as" className="native-text">মই</span>.
+    </>,
+    native: <>
+      Tap <span lang="as" className="native-text">ক</span> then <span lang="as" className="native-text">ই</span> to get{" "}
+      <span lang="as" className="native-text">কি</span>: after the consonant, the vowel key adds its mark.
+      Tap <kbd lang="as" className="native-text">১/২</kbd> for more letters and Assamese digits.
+    </>,
+    latinExample: "bhaxa",
+  },
+  {
+    id: "bangla", name: "Bangla", tag: "bn", nativeName: "বাংলা",
+    phonetic: <>
+      Type <code>bangla</code> for <span lang="bn" className="native-text">বাংলা</span> or <code>ami</code> for{" "}
+      <span lang="bn" className="native-text">আমি</span>.
+    </>,
+    native: <>
+      Tap <span lang="bn" className="native-text">ক</span> then <span lang="bn" className="native-text">ই</span> to get{" "}
+      <span lang="bn" className="native-text">কি</span>. To insert the full letter <span lang="bn" className="native-text">ই</span> after a consonant,
+      hold the vowel key instead. Tap <kbd>#+=</kbd> for digits and extra marks.
+    </>,
+    latinExample: "bangla",
+  },
+  {
+    id: "hindi", name: "Hindi", tag: "hi", nativeName: "हिन्दी",
+    phonetic: <>
+      Type <code>namaste</code> for <span lang="hi" className="native-text">नमस्ते</span> or <code>namaskar</code> for{" "}
+      <span lang="hi" className="native-text">नमस्कार</span>.
+    </>,
+    native: <>
+      Tap the Devanagari keys <span lang="hi" className="native-text">क</span> then <span lang="hi" className="native-text">इ</span> to get{" "}
+      <span lang="hi" className="native-text">कि</span>. Hold the vowel key to insert the full letter{" "}
+      <span lang="hi" className="native-text">इ</span> instead. Tap <kbd>#+=</kbd> for digits and extra marks.
+    </>,
+    latinExample: "namaste",
+  },
+];
 
-  if (!wasmReady || !schemas.assamese) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading transliterator...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const assameseSchema = schemas.assamese;
-
-  const languages = [
-    { code: "as", name: "Assamese", enabled: true },
-    { code: "bn", name: "Bangla", enabled: false, comingSoon: true },
-    { code: "hi", name: "Hindi", enabled: false, comingSoon: true },
-  ];
-  const consonantGrid = [
-    ["ক", "খ", "গ", "ঘ", "ঙ"],
-    ["চ", "ছ", "জ", "ঝ", "ঞ"],
-    ["ট", "ঠ", "ড", "ঢ", "ণ"],
-    ["ত", "থ", "দ", "ধ", "ন"],
-    ["প", "ফ", "ব", "ভ", "ম"],
-    ["য", "ৰ", "ল", "ৱ", ""],
-    ["শ", "ষ", "স", "হ", ""],
-    ["ড়", "ঢ়", "য়", "ক্ষ", ""],
-  ];
-
-  const vowelGrid = [
-    ["অ", "আ", "ই", "ঈ", ""],
-    ["উ", "ঊ", "ঋ", "", ""],
-    ["এ", "ঐ", "ও", "ঔ", ""],
-  ];
-
-  const vowelMarksGrid = [
-    ["া", "ি", "ী", "", ""],
-    ["ু", "ূ", "ৃ", "", ""],
-    ["ে", "ৈ", "ো", "ৌ", ""],
-  ];
-
-  const renderCharacterGrid = (
-    grid: string[][],
-    transliterations: Record<string, string[]>
-  ) => {
-    return (
-      <div className="grid grid-cols-5 gap-2">
-        {grid.map((row, rowIndex) =>
-          row.map((char, colIndex) => (
-            <div
-              key={`${rowIndex}-${colIndex}`}
-              className={`${
-                char ? "bg-gray-100 dark:bg-gray-800" : "bg-transparent"
-              } p-3 rounded-md flex flex-col items-center`}
-            >
-              {char && (
-                <>
-                  <span className="text-2xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
-                    {char}
-                  </span>
-                  <div className="text-sm text-blue-600 dark:text-blue-400 text-center">
-                    {transliterations[char]?.map((combo, i) => (
-                      <span
-                        key={i}
-                        className="inline-block px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded m-0.5"
-                      >
-                        {combo}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-    );
-  };
-
-  const renderExceptions = () => {
-    return (
-      <div className="space-y-4">
-        {Object.entries(assameseSchema.exceptions).map(
-          ([exceptionType, exceptions]) => (
-            <div key={exceptionType}>
-              <h4 className="text-lg font-semibold mb-2 capitalize">
-                {exceptionType.replace(/([A-Z])/g, " $1").trim()}
-              </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-                {Object.entries(exceptions).map(([combo, result]) => (
-                  <div
-                    key={combo}
-                    className="bg-gray-100 dark:bg-gray-800 p-3 rounded-md flex flex-col items-center"
-                  >
-                    <span className="text-2xl font-semibold text-gray-800 dark:text-gray-200 mb-2">
-                      {combo}
-                    </span>
-                    <div className="text-sm text-blue-600 dark:text-blue-400 text-center">
-                      <span className="inline-block px-1 py-0.5 bg-gray-200 dark:bg-gray-700 rounded m-0.5">
-                        {result}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
-        )}
-      </div>
-    );
-  };
-
-  const renderInstructions = () => {
-    return (
-      <div className="mt-6">
-        <h3 className="text-xl font-semibold mb-2 text-gray-800 dark:text-gray-200">
-          How to Use the Keyboard:
-        </h3>
-        <ul className="list-disc list-inside space-y-2 text-gray-700 dark:text-gray-300">
-          <li>
-            কোনো এটা স্বৰবৰ্ণক কোনো ব্যঞ্জনবৰ্ণৰ পাছত বৰ্ণ হিচাপেই লিখিবলৈ হ&apos;লে
-            fullstop ৰ ব্যবহাৰ কৰক। উদাহৰণ স্বৰূপে: &apos;moi&apos; বুলি লিখিলে মৈ বুলি
-            দেখা পাব, কিন্তু মই বুলি লিখিব হ&apos;লে &apos;m.i&apos; &apos;mo.i&apos; বুলি লিখিব লাগিব{" "}
-          </li>
-          <li> ঁ (চন্দ্ৰবিন্দু) লিখিবলৈ * (এষ্টৰিক্স) ব্যৱহাৰ কৰক।</li>
-          <li>
-            কোনো এটা ইংৰাজি শব্দ ইংৰাজিতে ৰাখিবলৈ, তাক বেকটিক (`)ৰে আৱৰি ৰাখক।
-          </li>
-          <li>
-            বৰ্ণবোৰ হলন্ত (্) ব্যৱহাৰ নকৰাকৈয়ে স্বয়ংক্ৰিয়ভাৱে সংযোগ হয়।
-            বৰ্ণবোৰ সংযোগ নকৰাকৈ লিখিবলৈ &apos;o&apos; ব্যৱহাৰ কৰক। উদাহৰণস্বৰূপ: &apos;tejpur&apos;
-            বুলি লিখিলে তেজ্পুৰ, আৰু &apos;tejopur&apos; বুলি লিখিলে তেজপুৰ বুলি দেখুৱাব।
-          </li>
-          <li> । (দাৰি) ডাল লিখিবলৈ &apos;|&apos; ব্যৱহাৰ কৰক।</li>
-          <li>
-            একেটা উচ্চাৰণৰে অন্য এটা বৰ্ণ পাবৰ বাবে shift ৰ ব্যৱহাৰ কৰক, নাইবা
-            একেটা বৰ্ণকে একাধিকবাৰ টিপক । উদাহৰণস্বৰূপ: ত-টো লিখিবলৈ t, আৰু ট-টো
-            লিখিবলৈ T, বা স, শ, আৰু ষ লিখিবৰ বাবে x, xx, আৰু xxx ৰ ব্যৱহাৰ কৰিব
-            পাৰে।
-          </li>
-        </ul>
-      </div>
-    );
-  };
-
+export default function TypingGuide() {
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Language Picker */}
-      <div className="flex justify-center mb-8">
-        <div className="inline-flex items-center gap-2 bg-white dark:bg-gray-800 rounded-lg p-1 shadow-md">
-          <span className="text-sm font-medium text-gray-600 dark:text-gray-400 px-2">Language:</span>
-          {languages.map((lang) => (
-            <button
-              key={lang.code}
-              onClick={() => lang.enabled && setSelectedLanguage(lang.code)}
-              disabled={!lang.enabled}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-                selectedLanguage === lang.code
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : lang.enabled
-                  ? "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
-                  : "bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-600 cursor-not-allowed"
-              }`}
-            >
-              {lang.name}
-              {lang.comingSoon && (
-                <span className="ml-1 text-xs">(Soon)</span>
-              )}
-            </button>
+    <article className="site-width site-page leading-relaxed">
+      <h1 className="site-title">Typing Guide</h1>
+      <p className="mt-4">
+        Phonetic input turns Latin keystrokes into Assamese, Bangla, or Hindi script. Native input puts
+        the script on the keys. Latin input leaves your letters as typed.
+      </p>
+      <p className="mt-3">
+        The browser demo supports phonetic input only. The Android app supports all the styles in this guide, including English.
+      </p>
+
+      <nav aria-labelledby="contents" className="my-7 border-y py-4 text-sm">
+        <h2 id="contents" className="font-semibold">On this page</h2>
+        <ul className="mt-1">
+          {languages.map((language) => (
+            <li key={language.id} className="flex flex-wrap items-baseline gap-x-4">
+              <span className="w-[4.75rem] font-medium">{language.name}</span>
+              <ul className="flex flex-wrap gap-x-3">
+                {styles.map((style) => (
+                  <li key={style.id}>
+                    <a className="site-link inline-flex min-h-8 items-center" href={`#${language.id}-${style.id}`}
+                      aria-label={`${language.name} ${style.title}`}>{style.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </li>
           ))}
-        </div>
-      </div>
+          <li><a className="site-link inline-flex min-h-8 items-center" href="#english">English</a></li>
+        </ul>
+      </nav>
 
-      <h1 className="text-3xl font-bold mb-6">
-        How to Type {languages.find(l => l.code === selectedLanguage)?.name} Characters
-      </h1>
-      {renderInstructions()}
-      <div className="space-y-6 mt-8">
-        <div>
-          <h3 className="text-xl font-semibold mb-2">Consonants</h3>
-          {renderCharacterGrid(consonantGrid, assameseSchema.consonants)}
-        </div>
-        <div>
-          <h3 className="text-xl font-semibold mb-2">Vowels</h3>
-          {renderCharacterGrid(vowelGrid, assameseSchema.vowels)}
-        </div>
-        <div>
-          <h3 className="text-xl font-semibold mb-2">Vowel Marks</h3>
-          {renderCharacterGrid(vowelMarksGrid, assameseSchema.vowelMarks)}
-        </div>
-        <div>
-          <h3 className="text-xl font-semibold mb-2">Special Characters</h3>
-          {renderCharacterGrid(
-            [Object.keys(assameseSchema.specialChar)],
-            assameseSchema.specialChar
-          )}
-        </div>
-        <div>
-          <h3 className="text-xl font-semibold mb-2">Digits</h3>
-          {renderCharacterGrid(
-            [Object.keys(assameseSchema.digits)],
-            assameseSchema.digits
-          )}
-        </div>
-        <div>
-          <h3 className="text-xl font-semibold mb-2">Exceptions</h3>
-          {renderExceptions()}
-        </div>
-      </div>
-    </div>
+      <section>
+        <h2 className="site-heading">Switch typing styles</h2>
+        <p className="mt-2">
+          In the browser demo, choose a language from the <strong>Language</strong> menu. On Android, tap the globe key
+          (it shows the current style’s label) to cycle through enabled styles, or hold it to pick one.
+          Choose which styles appear in <strong>Configure → Languages &amp; typing styles → Styles on the globe key</strong>.
+        </p>
+        <p className="mt-2 flex flex-wrap gap-x-5">
+          <Link href="/try" prefetch={false} className="site-link inline-flex min-h-8 items-center">Try in browser</Link>
+          <Link href="/download/android" prefetch={false} className="site-link inline-flex min-h-8 items-center">Android setup instructions</Link>
+        </p>
+      </section>
+
+      {languages.map((language) => (
+        <section key={language.id} className="mt-8 border-t pt-5">
+          <h2 className="site-heading">
+            {language.name}{" "}
+            <span lang={language.tag} className="native-text font-normal text-muted-foreground">{language.nativeName}</span>
+          </h2>
+          {styles.map((style) => (
+            <div key={style.id} className="mt-4">
+              <h3 id={`${language.id}-${style.id}`} className="scroll-mt-4 font-semibold">
+                {style.title}{" "}<span className="text-sm font-normal text-muted-foreground">· {style.platform}</span>
+              </h3>
+              <p className="mt-1">
+                {style.id === "latin" ? <>
+                  Use QWERTY to write {language.name} in Latin letters. <code>{language.latinExample}</code> stays <code>{language.latinExample}</code>.
+                </> : language[style.id]}
+              </p>
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <section className="mt-8 border-t pt-5">
+        <h2 id="english" className="site-heading scroll-mt-4">English <span className="text-sm font-normal text-muted-foreground">· Android</span></h2>
+        <p className="mt-2">
+          Type on QWERTY. When word suggestions are on, the keyboard offers completions and spellings above the keys.
+          Tap a suggestion to use it. If you type <code>helo</code> and press Space, you still get <code>helo</code>:
+          suggestions aren’t autocorrect.
+        </p>
+      </section>
+    </article>
   );
-};
-
-export default TypingInfoPage;
+}

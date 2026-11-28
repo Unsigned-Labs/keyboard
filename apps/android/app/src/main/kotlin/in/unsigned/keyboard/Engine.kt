@@ -6,10 +6,17 @@ object Engine {
         System.loadLibrary("transliterator")
     }
 
-    /** Validates and loads a pack; returns its info as JSON. Throws IllegalArgumentException. */
-    external fun loadPack(bytes: ByteArray): String
+    /** Validate a portable bundle without installing it. */
+    external fun bundleReport(bytes: ByteArray): String
 
-    external fun clear()
+    external fun inspectImport(bytes: ByteArray): String
+    external fun samePackContent(first: ByteArray, second: ByteArray): Boolean
+    external fun compareVersions(incoming: String, installed: String): Int
+
+    external fun beginStaging()
+    external fun stagePack(bytes: ByteArray): String
+    external fun validateStaging(changedIds: Array<String>)
+    external fun finishStaging(commit: Boolean)
 
     external fun listPacks(): String
 
@@ -23,4 +30,7 @@ object Engine {
 
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
+
+    external fun setPersonalWords(schemeId: String, words: Array<String>)
+    external fun personalCandidates(schemeId: String, input: String, limit: Int): String
 }

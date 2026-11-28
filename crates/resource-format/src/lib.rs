@@ -12,6 +12,8 @@
 //! Apps load packs from their own bundle or from files the user imports; this crate only parses and
 //! validates them, so every platform accepts and rejects exactly the same files.
 
+pub mod bundle;
+
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
@@ -156,7 +158,7 @@ impl EngineCompatibility {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResourceMetadata {
-    /// Globally stable identifier. It must not change between releases.
+    /// Resource identifier. Stable across revisions except for content-addressed bundle resources.
     pub id: String,
     pub kind: ResourceKind,
     pub version: String,
@@ -279,6 +281,7 @@ impl TransliterationModule {
     pub fn from_json_slice(bytes: &[u8]) -> Result<Self, ResourceError> {
         let module: Self = serde_json::from_slice(bytes)?;
         module.validate()?;
+        bundle::validate_standalone_id(bytes, &module.resource)?;
         Ok(module)
     }
 
@@ -496,6 +499,7 @@ impl KeyboardLayoutModule {
     pub fn from_json_slice(bytes: &[u8]) -> Result<Self, ResourceError> {
         let module: Self = serde_json::from_slice(bytes)?;
         module.validate()?;
+        bundle::validate_standalone_id(bytes, &module.resource)?;
         Ok(module)
     }
 
@@ -543,6 +547,7 @@ impl InputMethodModule {
     pub fn from_json_slice(bytes: &[u8]) -> Result<Self, ResourceError> {
         let module: Self = serde_json::from_slice(bytes)?;
         module.validate()?;
+        bundle::validate_standalone_id(bytes, &module.resource)?;
         Ok(module)
     }
 
@@ -597,6 +602,7 @@ impl DictionaryModule {
     pub fn from_json_slice(bytes: &[u8]) -> Result<Self, ResourceError> {
         let module: Self = serde_json::from_slice(bytes)?;
         module.validate()?;
+        bundle::validate_standalone_id(bytes, &module.resource)?;
         Ok(module)
     }
 
@@ -689,7 +695,8 @@ impl Pack {
         }
     }
 
-    /// The pack as JSON, with defaults filled in, for apps that render layouts themselves.
+    /// Runtime projection for apps that render layouts themselves. Defaults are filled in
+    /// and unknown fields are omitted, so this is not the original content-addressed JSON.
     pub fn to_json(&self) -> String {
         let value = match self {
             Self::Transliteration(m) => serde_json::to_string(m),

@@ -1,11 +1,12 @@
 //! Loading language packs into the engine.
 
 use std::collections::HashMap;
+use unsigned_resource_format::ValidationError;
 
 use crate::{Candidate, CandidateModel, Dictionary, Transliterator};
 
 pub use unsigned_resource_format::{
-    compare_versions, EngineCompatibility, InputMethodModule, KeyboardLayoutModule,
+    bundle, compare_versions, EngineCompatibility, InputMethodModule, KeyboardLayoutModule,
     LanguageIdentity, Pack, PackInfo, ResourceError, ResourceKind, ResourceMetadata,
     TransliterationModule, RESOURCE_FORMAT_VERSION, TRANSLITERATION_ENGINE_ABI,
 };
@@ -36,6 +37,15 @@ impl PackStore {
         let pack = Pack::from_json_slice(bytes)?;
         let info = pack.info();
         if let Some(existing) = self.packs.get(&info.id) {
+            if existing.resource().kind != info.kind {
+                return Err(ResourceError::Validation(ValidationError {
+                    path: "resource.id".into(),
+                    message: format!(
+                        "{} is already used by a different kind of resource",
+                        info.id
+                    ),
+                }));
+            }
             if compare_versions(&existing.resource().version, &info.version).is_gt() {
                 return Ok(existing.info());
             }
@@ -69,6 +79,21 @@ impl PackStore {
 
     pub fn get(&self, id: &str) -> Option<&Pack> {
         self.packs.get(id)
+    }
+
+    /// Render a complete pack for clients, restoring dictionary words from the lookup index.
+    /// Dictionaries containing canonicalized spellings export those indexed spellings and counts.
+    /// This is a runtime projection; keep the original source for content-addressed reloading.
+    pub fn pack_json(&self, id: &str) -> Option<String> {
+        let pack = self.packs.get(id)?;
+        match pack {
+            Pack::Dictionary(header) => {
+                let mut module = header.clone();
+                module.dictionary.words = self.dictionaries.get(id)?.export_words();
+                Some(Pack::Dictionary(module).to_json())
+            }
+            other => Some(other.to_json()),
+        }
     }
 
     pub fn list(&self) -> Vec<PackInfo> {
@@ -248,6 +273,83 @@ mod tests {
     const ASSAMESE: &[u8] = include_bytes!("../../modules/languages/as/transliteration.json");
 
     #[test]
+    fn pack_json_includes_all_words_from_the_compact_english_dictionary() {
+        let bytes = include_bytes!("../../modules/languages/en/dictionary.json");
+        let expected: unsigned_resource_format::DictionaryModule =
+            serde_json::from_slice(bytes).unwrap();
+        let mut store = PackStore::new();
+        let id = store.load(bytes).unwrap().id;
+        let Some(Pack::Dictionary(compact)) = store.get(&id) else {
+            panic!("expected a dictionary")
+        };
+        assert!(compact.dictionary.words.is_empty());
+        let json = store.pack_json(&id).unwrap();
+        let exported =
+            unsigned_resource_format::DictionaryModule::from_json_slice(json.as_bytes()).unwrap();
+        assert_eq!(exported.dictionary.words, expected.dictionary.words);
+        assert_eq!(exported.resource.id, id);
+        assert_eq!(exported.resource.version, expected.resource.version);
+        store.remove(&id);
+        assert!(store.pack_json(&id).is_none());
+    }
+
+    #[test]
+    fn a_dictionary_id_cannot_be_replaced_by_a_different_resource_kind() {
+        let mut store = PackStore::new();
+        let mut dictionary: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../../modules/languages/as/dictionary.json"))
+                .unwrap();
+        dictionary["dictionary"]["words"] = serde_json::json!({"নদী": 500});
+        let id = store
+            .load(&serde_json::to_vec(&dictionary).unwrap())
+            .unwrap()
+            .id;
+        store.load(ASSAMESE).unwrap();
+        let method = store
+            .load(include_bytes!(
+                "../../modules/languages/as/input-phonetic.json"
+            ))
+            .unwrap()
+            .id;
+        assert_eq!(store.candidates(&method, "nodi", 8)[0].text, "নদী");
+
+        let mut layout: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../../modules/layouts/qwerty/layout.json"))
+                .unwrap();
+        layout["resource"]["id"] = serde_json::json!(id);
+        layout["resource"]["version"] = serde_json::json!("2.0.0");
+        let error = store
+            .load(&serde_json::to_vec(&layout).unwrap())
+            .unwrap_err();
+        assert!(error.to_string().contains("different kind of resource"));
+        assert!(matches!(store.get(&id), Some(Pack::Dictionary(_))));
+        assert_eq!(store.candidates(&method, "nodi", 8)[0].text, "নদী");
+    }
+
+    #[test]
+    fn built_assamese_bundle_loads_as_single_packs_and_transliterates() {
+        let packs: &[&[u8]] = &[
+            include_bytes!("../../modules/layouts/qwerty/layout.json"),
+            ASSAMESE,
+            include_bytes!("../../modules/languages/as/dictionary.json"),
+            include_bytes!("../../modules/languages/as/input-phonetic.json"),
+        ];
+        let resources: Vec<serde_json::Value> = packs
+            .iter()
+            .map(|bytes| serde_json::from_slice(bytes).unwrap())
+            .collect();
+        let draft = serde_json::json!({"bundle_version": 1, "resources": resources});
+        let built = bundle::build_bundle(&serde_json::to_vec(&draft).unwrap()).unwrap();
+        let mut store = PackStore::new();
+        for pack in built["resources"].as_array().unwrap() {
+            store.load(&serde_json::to_vec(pack).unwrap()).unwrap();
+        }
+        let id = "in.unsigned.input.as.phonetic";
+        assert!(store.missing_dependencies(id).is_empty());
+        assert_eq!(store.convert(id, "moi nodi"), "মই নদী");
+    }
+
+    #[test]
     fn loads_assamese_without_a_language_specific_core_api() {
         let transliterator = load_transliteration_module(ASSAMESE).unwrap();
         assert_eq!(transliterator.transliterate("nomoskar"), "নমস্কাৰ");
@@ -413,6 +515,11 @@ mod tests {
         assert!(input_methods.len() >= 5);
         for im in input_methods {
             assert!(store.missing_dependencies(&im.id).is_empty(), "{}", im.id);
+            let Some(Pack::InputMethod(method)) = store.get(&im.id) else {
+                panic!("expected input method {}", im.id);
+            };
+            bundle::validate_input_method_dependencies(method, |id| store.get(id))
+                .unwrap_or_else(|e| panic!("{}: {e}", im.id));
         }
         assert_eq!(
             store.convert(

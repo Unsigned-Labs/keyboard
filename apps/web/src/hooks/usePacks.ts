@@ -19,6 +19,8 @@ export function usePacks(inputMethodId: string | null) {
   const [store, setStore] = useState<PackStore | null>(null);
   const [inputMethods, setInputMethods] = useState<PackIndexEntry[]>([]);
   const [readyId, setReadyId] = useState<string | null>(null);
+  const [indexFailed, setIndexFailed] = useState(false);
+  const [failedId, setFailedId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,7 +30,10 @@ export function usePacks(inputMethodId: string | null) {
         setStore(s);
         setInputMethods(ims);
       })
-      .catch((err) => console.error("Failed to load packs:", err));
+      .catch((err) => {
+        if (!cancelled) setIndexFailed(true);
+        console.error("Failed to load packs:", err);
+      });
     return () => {
       cancelled = true;
     };
@@ -39,11 +44,18 @@ export function usePacks(inputMethodId: string | null) {
     let cancelled = false;
     ensurePack(store, inputMethodId)
       .then(() => !cancelled && setReadyId(inputMethodId))
-      .catch((err) => console.error(`Failed to load ${inputMethodId}:`, err));
+      .catch((err) => {
+        if (!cancelled) setFailedId(inputMethodId);
+        console.error(`Failed to load ${inputMethodId}:`, err);
+      });
     return () => {
       cancelled = true;
     };
   }, [store, inputMethodId]);
 
-  return { store, inputMethods, ready: store !== null && readyId === inputMethodId };
+  return {
+    store, inputMethods,
+    ready: store !== null && readyId === inputMethodId,
+    error: indexFailed || (inputMethodId !== null && failedId === inputMethodId) || (store !== null && !inputMethods.length),
+  };
 }

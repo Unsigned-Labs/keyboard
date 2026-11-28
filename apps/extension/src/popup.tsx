@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Github, Twitter, Moon, Sun, Keyboard, ArrowUpRight } from "lucide-react";
+import { Github, Twitter, Moon, Sun, ArrowUpRight } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import "@/styles/globals.css";
-import UnsignedLogoDark from "@/assets/unsigned-logo-dark.png";
-import UnsignedLogoLight from "@/assets/unsigned-logo-light.png";
-import Image from "./images/ImageShim";
+import keyboardIcon from "@/assets/keyboard-icon.svg";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
 import LanguageSelector from "@/components/LanguageSelector";
@@ -55,17 +53,9 @@ const PopupContent: React.FC = () => {
     <div className="w-full h-[400px] bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
       <div className="p-6 w-full h-full flex flex-col">
         <header className="flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <Image
-              src={theme === "dark" ? UnsignedLogoDark : UnsignedLogoLight}
-              alt="Unsigned Labs"
-              width={90}
-              height={20}
-              className="opacity-90"
-            />
-            <div className="flex items-center gap-2">
-              <Keyboard className="w-5 h-5 text-purple" />
-            </div>
+          <div className="flex items-center gap-2">
+            <img src={keyboardIcon} alt="" width={24} height={24} />
+            <span className="whitespace-nowrap text-sm font-semibold">Keyboard by Unsigned</span>
           </div>
           <div className="flex items-center space-x-4">
             <Button

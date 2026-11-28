@@ -18,7 +18,7 @@ internal fun withTypingFallback(methods: List<InputMethodInfo>): List<InputMetho
 internal object BasicEnglish {
     // A colon is intentionally outside the pack identifier alphabet.
     const val LAYOUT_ID = "fallback:layout"
-    val method = InputMethodInfo("fallback:english", "English", "EN", LAYOUT_ID, null, "en", fallback = true)
+    val method = InputMethodInfo("fallback:english", "English", "EN", LAYOUT_ID, null, "en", fallback = true, script = "Latn")
     val layout by lazy {
         fun letters(row: String) = row.map { Key(label = it.toString(), output = it.toString()) }
         KeyboardLayout(

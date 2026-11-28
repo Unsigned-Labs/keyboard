@@ -94,8 +94,10 @@ class UnsignedKeyboardService : InputMethodService() {
     private val incognito get() = isIncognito(manualIncognito, incognitoRequired)
     private val suggestionsEnabled
         get() = !incognito && fieldAllowsSuggestions && prefs.getBoolean(PREF_SUGGESTIONS, true)
-    private val english get() = inputMethod?.let { it.language == "en" && it.transliterationId == null } == true
+    private val english get() = inputMethod?.englishSuggestions == true
     private var englishDictionary: EnglishDictionary? = null
+    private var personalWords = emptyList<String>()
+    private val hasEnglishSuggestions get() = english && (englishDictionary != null || personalWords.isNotEmpty())
 
     private fun toggleIncognito() {
         if (incognitoRequired) return
@@ -107,7 +109,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun updateSuggestionUi() {
         keyboardView.setPrivacyState(incognito, incognitoRequired)
-        keyboardView.setSuggestionStripVisible(suggestionsEnabled && (englishDictionary != null || alphabet.isNotEmpty()))
+        keyboardView.setSuggestionStripVisible(suggestionsEnabled && (hasEnglishSuggestions || alphabet.isNotEmpty()))
     }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {
@@ -126,6 +128,10 @@ class UnsignedKeyboardService : InputMethodService() {
         inputMethod = im
         layout = imLayout
         englishDictionary = im.dictionaryId?.takeIf { english }?.let { PackRepository.englishDictionary(this, it) }
+        personalWords = im.personalWordScope?.let { scope ->
+            runCatching { personalDictionary().words(scope) }.getOrDefault(emptyList())
+        }.orEmpty()
+        Engine.setPersonalWords(im.transliterationId.orEmpty(), if (im.transliterationId == null) emptyArray() else personalWords.toTypedArray())
         alphabet = im.transliterationId
             ?.takeIf { imLayout.input == LayoutInput.LATIN }
             ?.let { Engine.inputAlphabet(it) }
@@ -158,7 +164,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
         val hasComposition = composing.isNotEmpty()
         val canTransliterate = transliteration != null && acceptsTransliteration(text, alphabet, hasComposition)
-        val startsOrContinuesEnglish = englishDictionary != null && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
+        val startsOrContinuesEnglish = hasEnglishSuggestions && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
         if (canTransliterate || startsOrContinuesEnglish) {
             composing.append(text)
             showComposing(ic)
@@ -206,10 +212,18 @@ class UnsignedKeyboardService : InputMethodService() {
         val typed = composing.toString()
         val list = when {
             !suggestionsEnabled -> emptyList()
-            english -> englishDictionary?.compose(typed, CANDIDATE_LIMIT).orEmpty()
+            english -> mergePersonalCandidates(
+                englishDictionary?.compose(typed, CANDIDATE_LIMIT) ?: listOf(typed),
+                englishPersonalCandidates(typed, personalWords), CANDIDATE_LIMIT, ignoreCase = true
+            )
             else -> {
                 val json = JSONArray(Engine.candidates(im.id, typed, CANDIDATE_LIMIT))
-                (0 until json.length()).map { json.getJSONObject(it).getString("text") }
+                val base = (0 until json.length()).map { json.getJSONObject(it).getString("text") }
+                val scheme = im.transliterationId
+                if (scheme == null || personalWords.isEmpty()) base else {
+                    val personal = JSONArray(Engine.personalCandidates(scheme, typed, CANDIDATE_LIMIT))
+                    mergePersonalCandidates(base, (0 until personal.length()).map(personal::getString), CANDIDATE_LIMIT)
+                }
             }
         }
         val shown = if (english) typed else (list.firstOrNull()
