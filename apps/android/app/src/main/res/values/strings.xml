@@ -15,4 +15,24 @@
         <item>DEFAULT_LIGHT</item>
         <item>DEFAULT_DARK</item>
     </string-array>
+    <string name="key_enter">Enter</string>
+    <string name="key_go">Go</string>
+    <string name="key_search">Search</string>
+    <string name="key_send">Send</string>
+    <string name="key_next">Next</string>
+    <string name="key_done">Done</string>
+    <string name="key_previous">Previous</string>
+    <string name="key_shift">Shift</string>
+    <string name="key_shift_on">Shift on</string>
+    <string name="key_caps_lock_on">Caps lock on</string>
+    <string name="key_delete">Backspace</string>
+    <string name="key_space">Space</string>
+    <string name="key_letters">Letters</string>
+    <string name="key_symbols">Symbols</string>
+    <string name="key_more_symbols">More symbols</string>
+    <string name="key_numbers_and_symbols">Numbers and symbols</string>
+    <string name="key_switch_style">Switch typing style: %1$s</string>
+    <string name="key_options">Keyboard options</string>
+    <string name="key_alternate">Type %1$s</string>
+    <string name="key_suggestion">Suggestion: %1$s</string>
 </resources>
