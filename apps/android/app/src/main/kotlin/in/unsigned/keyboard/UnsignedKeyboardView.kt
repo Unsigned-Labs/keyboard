@@ -89,7 +89,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var showStrip = true
     private var incognito = false
     private var incognitoRequired = false
-    private val stripHeight get() = if (showStrip || incognito) 40 * context.resources.displayMetrics.density else 0f
+    private var inlineShown = false
+    private val stripHeight get() = if (showStrip || incognito || inlineShown) 40 * context.resources.displayMetrics.density else 0f
     private val candidatePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val candidateBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -297,6 +298,16 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         updateLayout()
     }
 
+    /** Autofill chips are platform views placed over the strip; the strip itself stays empty. */
+    fun setInlineSuggestionsShown(shown: Boolean) {
+        if (shown == inlineShown) return
+        if (shown) clearVirtualFocus(candidatesOnly = true)
+        val previousHeight = stripHeight
+        inlineShown = shown
+        if (stripHeight != previousHeight) requestLayout()
+        updateLayout()
+    }
+
     fun setPrivacyState(active: Boolean, required: Boolean) {
         if (active == incognito && required == incognitoRequired) return
         if (active) clearVirtualFocus(candidatesOnly = true)
@@ -470,7 +481,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     /** The strip and key geometry are computed before drawing or hit-testing either. */
     private fun updateCandidateCells() {
-        if (incognito || !showStrip || width == 0) {
+        if (incognito || !showStrip || inlineShown || width == 0) {
             candidateCells = emptyList()
             return
         }
@@ -487,6 +498,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
 
     private fun drawCandidates(canvas: Canvas) {
+        if (inlineShown) return
         if (incognito) {
             val y = stripHeight / 2f - (candidatePaint.descent() + candidatePaint.ascent()) / 2f
             canvas.drawText(context.getString(R.string.keyboard_incognito), width / 2f, y, candidatePaint)

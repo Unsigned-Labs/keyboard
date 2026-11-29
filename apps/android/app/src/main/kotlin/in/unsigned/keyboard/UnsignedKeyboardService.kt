@@ -2,12 +2,20 @@ package `in`.unsigned.keyboard
 
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
+import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
@@ -24,6 +32,7 @@ import kotlin.math.abs
 class UnsignedKeyboardService : InputMethodService() {
 
     private lateinit var keyboardView: UnsignedKeyboardView
+    private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
     private var layout: KeyboardLayout? = null
@@ -104,11 +113,34 @@ class UnsignedKeyboardService : InputMethodService() {
             }
         })
         applyPreferences()
-        return keyboardView
+        (inlineAutofill.view.parent as? ViewGroup)?.removeView(inlineAutofill.view)
+        return FrameLayout(this).apply {
+            addView(keyboardView)
+            addView(inlineAutofill.view, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest =
+        inlineAutofill.request()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        if (!::keyboardView.isInitialized) return false
+        inlineAutofill.show(response) { shown -> keyboardView.setInlineSuggestionsShown(shown) }
+        return true
+    }
+
+    private fun clearInlineAutofill() {
+        if (!::keyboardView.isInitialized) return
+        inlineAutofill.clear()
+        keyboardView.setInlineSuggestionsShown(false)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        clearInlineAutofill()
         resetEditorEdits()
         PackRepository.ensureLoaded(this)
         applyPreferences()
@@ -149,6 +181,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        clearInlineAutofill()
         resetEditorEdits()
         composing.clear()
         setCandidates(emptyList())
