@@ -5,12 +5,18 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.appcompat.app.AlertDialog
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SeekBarPreference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.BuildConfig
+import `in`.unsigned.keyboard.PREF_BLOCKED_WORDS
+import `in`.unsigned.keyboard.blockWords
+import `in`.unsigned.keyboard.learnedWords
 import `in`.unsigned.keyboard.LONG_PRESS_DELAY_STEP_MS
 import `in`.unsigned.keyboard.PREF_LONG_PRESS_DELAY
 import `in`.unsigned.keyboard.PREF_SOUND_VOLUME
@@ -64,6 +70,18 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
         findPreference<Preference>("version")?.summary = getString(
             R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE
         )
+        findPreference<EditTextPreference>(PREF_BLOCKED_WORDS)?.apply {
+            setOnBindEditTextListener { input ->
+                input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                input.imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                input.filters = arrayOf(android.text.InputFilter.LengthFilter(8000))
+            }
+            setOnPreferenceChangeListener { _, submitted ->
+                val blocked = blockWords(submitted as? String ?: "")
+                val store = requireContext().learnedWords()
+                runCatching { store.scopes().forEach { scope -> blocked.forEach { store.remove(scope, it) } } }.isSuccess
+            }
+        }
         refresh()
     }
 

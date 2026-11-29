@@ -752,6 +752,22 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_nextWords(
     java_string(&mut env, serde_json::to_string(&words).unwrap())
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_isBlockedWord(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    word: JString,
+    offensive: jboolean,
+) -> jboolean {
+    let id = string(&mut env, &id);
+    let word = string(&mut env, &word);
+    state()
+        .active
+        .blocked_word(&id, &word, offensive != 0)
+        .into()
+}
+
 /// Ranked candidates for an input method's composing text, as a JSON array of {text, kind}.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_candidates(

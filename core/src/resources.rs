@@ -26,6 +26,7 @@ pub struct PackStore {
     packs: HashMap<String, Pack>,
     transliterators: HashMap<String, (Transliterator, CandidateModel)>,
     dictionaries: HashMap<String, Dictionary>,
+    flagged: HashMap<String, HashMap<String, (bool, bool)>>,
 }
 
 impl PackStore {
@@ -61,6 +62,15 @@ impl PackStore {
             }
             // The words live in the sorted lookup table only; the kept pack is just its header.
             Pack::Dictionary(mut module) => {
+                use unsigned_resource_format::DictionaryFlag::{NoSuggest, Offensive};
+                let mut flags: HashMap<String, (bool, bool)> = HashMap::new();
+                for (word, kinds) in &module.dictionary.flags {
+                    let key = word_lookup_key(&module.language.tag, &word.to_lowercase());
+                    let entry = flags.entry(key).or_default();
+                    entry.0 |= kinds.contains(&NoSuggest);
+                    entry.1 |= kinds.contains(&Offensive);
+                }
+                self.flagged.insert(info.id.clone(), flags);
                 self.dictionaries
                     .insert(info.id.clone(), Dictionary::new(&module));
                 module.dictionary.words = HashMap::new();
@@ -76,6 +86,7 @@ impl PackStore {
         self.packs.remove(id);
         self.transliterators.remove(id);
         self.dictionaries.remove(id);
+        self.flagged.remove(id);
     }
 
     pub fn get(&self, id: &str) -> Option<&Pack> {
@@ -144,6 +155,7 @@ impl PackStore {
         self.packs.clear();
         self.transliterators.clear();
         self.dictionaries.clear();
+        self.flagged.clear();
     }
 
     /// Transliterate with a loaded transliteration pack. Unknown ids return the input unchanged.
@@ -278,6 +290,33 @@ impl PackStore {
         crate::correction::confident(scores, 5.0)
     }
 
+    /// Policy affects suggestions, not conversion or typing. Unflagged legacy packs still load.
+    pub fn blocked_word(&self, method: &str, word: &str, block_offensive: bool) -> bool {
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return false;
+        };
+        let key = word_lookup_key(
+            &im.language.tag,
+            &word.trim_matches(['\'', '’']).to_lowercase(),
+        );
+        // A small explicit baseline for unannotated English packs; other languages rely on pack flags.
+        if block_offensive
+            && im.language.tag.split('-').next() == Some("en")
+            && matches!(
+                key.as_str(),
+                "fuck" | "fucking" | "fucker" | "shit" | "bullshit" | "motherfucker"
+            )
+        {
+            return true;
+        }
+        im.input_method
+            .dictionary
+            .as_deref()
+            .and_then(|id| self.flagged.get(id))
+            .and_then(|flags| flags.get(&key))
+            .is_some_and(|&(never, offensive)| never || (block_offensive && offensive))
+    }
+
     /// Rank pack and local pair counts without modifying either source.
     pub fn next_words(
         &self,
@@ -367,6 +406,26 @@ impl PackStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dictionary_flags_default_to_safe_and_do_not_change_literal_output() {
+        let mut store = PackStore::new();
+        store
+            .load(include_bytes!("../../modules/languages/en/input-en.json"))
+            .unwrap();
+        let mut pack: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../../modules/languages/en/dictionary.json"))
+                .unwrap();
+        pack["dictionary"] = serde_json::json!({"words":{"hello":50,"there":30,"world":20}, "flags":{"hello":["offensive"],"world":["no_suggest"]}});
+        store.load(pack.to_string().as_bytes()).unwrap();
+        let method = "in.unsigned.input.en";
+        assert!(store.blocked_word(method, "Hello", true));
+        assert!(!store.blocked_word(method, "Hello", false));
+        assert!(store.blocked_word(method, "World", false));
+        assert_eq!(store.convert(method, "Hello World"), "Hello World");
+        pack["dictionary"]["flags"]["there"] = serde_json::json!(["unrecognized"]);
+        assert!(store.load(pack.to_string().as_bytes()).is_err());
+    }
+
     #[test]
     fn optional_bigrams_rank_with_local_counts_and_round_trip() {
         let mut store = PackStore::new();

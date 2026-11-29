@@ -634,6 +634,15 @@ pub struct Dictionary {
     /// Previous word → next word → frequency. Older dictionary packs omit it.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub bigrams: HashMap<String, HashMap<String, u64>>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub flags: HashMap<String, Vec<DictionaryFlag>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DictionaryFlag {
+    Offensive,
+    NoSuggest,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -674,6 +683,18 @@ impl DictionaryModule {
                 return Err(ValidationError::new(
                     format!("dictionary.words.{word}"),
                     "counts must be greater than zero",
+                ));
+            }
+        }
+        for (word, flags) in &self.dictionary.flags {
+            if !self.dictionary.words.contains_key(word)
+                || flags.is_empty()
+                || flags.len() > 2
+                || (flags.len() == 2 && flags[0] == flags[1])
+            {
+                return Err(ValidationError::new(
+                    "dictionary.flags",
+                    "use distinct flags for words in dictionary.words",
                 ));
             }
         }

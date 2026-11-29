@@ -134,6 +134,16 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="block_offensive_words"
+            android:title="@string/pref_block_offensive"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="blocked_words"
+            android:title="@string/pref_block_words"
+            android:summary="@string/pref_block_words_summary"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="on_device_learning"
             android:title="@string/pref_on_device_learning"
             android:summary="@string/pref_on_device_learning_summary"

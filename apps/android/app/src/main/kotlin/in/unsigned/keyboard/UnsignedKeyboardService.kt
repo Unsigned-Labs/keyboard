@@ -491,10 +491,11 @@ class UnsignedKeyboardService : InputMethodService() {
                 }
             }
         }
-        val shown = if (english) typed else (list.firstOrNull()
+        val allowed = list.filterNot { blocked(im, it) }
+        val shown = if (english) typed else (list.firstOrNull()?.takeIf { it in allowed }
             ?: im.transliterationId?.let { Engine.transliterate(it, typed) }
             ?: typed)
-        setCandidates(list)
+        setCandidates(allowed)
         displayedComposition = shown
         ic.setComposingText(shown, 1)
     }
@@ -511,6 +512,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
         val text = candidates.getOrNull(index) ?: return
+        if (inputMethod?.let { blocked(it, text) } != false) return
         if (composing.isEmpty()) {
             val suffix = predictionSuffix ?: return
             if (!ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) return
@@ -520,22 +522,28 @@ class UnsignedKeyboardService : InputMethodService() {
         if (ic.commitText("$text ", 1)) wordCommitted(text)
     }
 
+    private fun blocked(im: InputMethodInfo, word: String, forLearning: Boolean = false): Boolean =
+        blockKey(word) in blockWords(prefs.getString(PREF_BLOCKED_WORDS, "").orEmpty()) ||
+            Engine.isBlockedWord(im.id, word, forLearning || prefs.getBoolean(PREF_BLOCK_OFFENSIVE, true))
+
     private fun wordCommitted(word: String, learn: Boolean = true) {
         val im = inputMethod ?: return
         if (!suggestionsEnabled) return
         val scope = im.personalWordScope ?: return
         val key = learnedKey(scope, word)
-        if (key == null) { resetWordContext(); return }
+        if (key == null || blocked(im, word)) { resetWordContext(); return }
         val store = learnedWords()
-        if (learningEnabled && learn) runCatching { store.record(scope, previousWord, key) }
-        previousWord = key.takeIf { learningEnabled && learn }
+        val record = learningEnabled && learn && !blocked(im, word, forLearning = true)
+        if (record) runCatching { store.record(scope, previousWord?.takeUnless { blocked(im, it, forLearning = true) }, key) }
+        previousWord = key.takeIf { record }
         directWord = ""
         currentInputConnection?.let(::updateWordCursor)
         if (!prefs.getBoolean(PREF_NEXT_WORD, true)) return
         val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
         val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
-        val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT))
-        setCandidates((0 until json.length()).map(json::getString))
+        val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
+        setCandidates((0 until json.length()).asSequence().map(json::getString)
+            .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList())
         if (candidates.isNotEmpty()) predictionSuffix = "$word "
     }
 
@@ -572,7 +580,8 @@ class UnsignedKeyboardService : InputMethodService() {
             prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
             val correction = if (english) Engine.latinCorrection(im.id, typed)
                 else Engine.phoneticCorrection(im.id, typed)
-            if (correction != null && (im.id to displayedComposition) !in rejectedCorrections) {
+            if (correction != null && !blocked(im, correction) && !blocked(im, typed) &&
+                (im.id to displayedComposition) !in rejectedCorrections) {
                 val before = ic.snapshot()
                 val old = displayedComposition
                 val inserted = "$correction "

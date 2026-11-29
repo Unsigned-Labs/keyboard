@@ -51,6 +51,8 @@ object Engine {
 
     external fun nextWords(inputMethodId: String, previous: String, learned: String, limit: Int): String
 
+    external fun isBlockedWord(inputMethodId: String, word: String, blockOffensive: Boolean): Boolean
+
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String
 }

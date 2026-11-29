@@ -184,3 +184,9 @@ integer counts, e.g. `{"good":{"morning":42}}`. Both words must appear in
 up to 250,000 pairs. Omit the member for a unigram-only dictionary (including the current
 bundled dictionaries). User-learned pairs are combined at runtime and are never exported
 into a language pack.
+
+Dictionary packs may also provide `dictionary.flags`, for example
+`{"word":["offensive"],"other":["no_suggest"]}`. Keys must be in `words`.
+`offensive` is blocked by default; `no_suggest` is always blocked. Flags affect
+automatic suggestions and learning in the Android IME, not literal key entry.
+Omitting flags remains compatible with existing packs.
