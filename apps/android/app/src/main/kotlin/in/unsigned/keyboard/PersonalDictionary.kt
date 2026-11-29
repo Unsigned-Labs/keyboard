@@ -22,7 +22,8 @@ internal val InputMethodInfo.englishSuggestions: Boolean
         script.equals("Latn", ignoreCase = true)
 
 internal val InputMethodInfo.personalWordScope: WordScope?
-    get() = if (englishSuggestions || (!direct && transliterationId != null)) WordScope.of(language, script) else null
+    get() = if (englishSuggestions || transliterationId != null || !script.equals("Latn", ignoreCase = true))
+        WordScope.of(language, script) else null
 
 internal fun Context.personalDictionary() = PersonalDictionary(File(noBackupFilesDir, "personal-words"))
 

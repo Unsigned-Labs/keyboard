@@ -134,6 +134,12 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="on_device_learning"
+            android:title="@string/pref_on_device_learning"
+            android:summary="@string/pref_on_device_learning_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="next_word_prediction"
             android:title="@string/pref_next_word"
             android:defaultValue="true"
