@@ -100,6 +100,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private var longPressDelay = DEFAULT_LONG_PRESS_DELAY.toLong()
     private var vibrationEnabled = true
     private var soundEnabled = true
     private val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -277,6 +278,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         colorScheme = theme.getColorScheme()
         applyColorScheme()
         invalidate()
+    }
+
+    fun setLongPressDelay(ms: Int) {
+        longPressDelay = ms.toLong()
     }
 
     fun setFeedbackPreferences(vibration: Boolean, sound: Boolean) {
@@ -533,7 +538,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                         handler.postDelayed(repeatDelete, 400)
                     }
                     KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> activateKey(key)
-                    else -> handler.postDelayed(longPress, 350)
+                    else -> handler.postDelayed(longPress, longPressDelay)
                 }
                 invalidate()
             }
@@ -690,8 +695,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             // Same as vibration.
         }
     }
-    private companion object {
-        const val CANDIDATE_ID_START = 100_000
-        const val ALTERNATE_ACTION_START = 0x00A0_0000
+    companion object {
+        const val DEFAULT_LONG_PRESS_DELAY = 300
+        private const val CANDIDATE_ID_START = 100_000
+        private const val ALTERNATE_ACTION_START = 0x00A0_0000
     }
 }

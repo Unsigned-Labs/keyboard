@@ -51,6 +51,18 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/settings_keys" app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="long_press_delay_steps"
+            android:title="@string/settings_long_press_delay"
+            android:defaultValue="6"
+            android:max="20"
+            app:min="2"
+            app:seekBarIncrement="1"
+            app:updatesContinuously="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/settings_typing_privacy" app:iconSpaceReserved="false">
         <Preference
             android:key="personal_dictionary"
