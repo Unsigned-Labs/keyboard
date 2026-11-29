@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Build
@@ -27,6 +28,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -69,7 +71,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         fun onCandidateSelected(index: Int)
         fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean
         fun onToggleIncognito()
+        fun onToolbarAction(id: String)
     }
+
+    /** A toolbar button: [icon] is a drawable resource tinted with the key text colour. */
+    data class ToolbarItem(val id: String, val label: String, val icon: Int, val active: Boolean = false, val enabled: Boolean = true)
 
     private var listener: Listener? = null
 
@@ -90,7 +96,13 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var incognito = false
     private var incognitoRequired = false
     private var inlineShown = false
-    private val stripHeight get() = if (showStrip || incognito || inlineShown) 40 * context.resources.displayMetrics.density else 0f
+    private var toolbarItems: List<ToolbarItem> = emptyList()
+    private val toolbarIcons = mutableMapOf<Int, Drawable?>()
+    private var toolbarExpanded = false
+    private var toolbarCells: List<Pair<RectF, Int>> = emptyList()
+    private var toggleCell: RectF? = null
+    private val toolbarCellWidth = 48 * context.resources.displayMetrics.density
+    private val stripHeight get() = if (showStrip || incognito || inlineShown || toolbarItems.isNotEmpty()) 40 * context.resources.displayMetrics.density else 0f
     private val candidatePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val candidateBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -171,16 +183,24 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private val accessibility = object : ExploreByTouchHelper(this) {
         override fun getVirtualViewAt(x: Float, y: Float): Int {
+            if (toggleCell?.contains(x, y) == true) return TOGGLE_ID
+            toolbarAt(x, y)?.let { return TOOLBAR_ID_START + it }
             candidateAt(x, y)?.let { return CANDIDATE_ID_START + it }
             return computedKeys.indexOfFirst { it.bounds.contains(x, y) }.takeIf { it >= 0 } ?: INVALID_ID
         }
 
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
+            if (toggleCell != null) ids.add(TOGGLE_ID)
+            for ((_, index) in toolbarCells) ids.add(TOOLBAR_ID_START + index)
             for ((_, index) in candidateCells) ids.add(CANDIDATE_ID_START + index)
             ids.addAll(computedKeys.indices)
         }
 
         override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
+            if (id >= TOOLBAR_ID_START) {
+                populateStripNode(id, node)
+                return
+            }
             val candidate = id - CANDIDATE_ID_START
             val key = computedKeys.getOrNull(id)
             val bounds = key?.bounds ?: candidateCells.firstOrNull { it.second == candidate }?.first
@@ -209,6 +229,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         }
 
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
+            if (id >= TOOLBAR_ID_START) {
+                return action == AccessibilityNodeInfo.ACTION_CLICK && activateStripCell(id)
+            }
             if (action == AccessibilityNodeInfo.ACTION_CLICK && id >= CANDIDATE_ID_START) {
                 val index = id - CANDIDATE_ID_START
                 if (candidateCells.none { it.second == index }) return false
@@ -280,14 +303,24 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** Suggestions for the word being typed. */
+    /** Suggestions for the word being typed. New suggestions close a toolbar opened over older ones. */
     fun setCandidates(list: List<String>) {
         if (list == candidates) return
         clearVirtualFocus(candidatesOnly = true)
         candidates = list
+        toolbarExpanded = false
         updateCandidateCells()
         accessibility.invalidateRoot()
         invalidate()
+    }
+
+    fun setToolbar(items: List<ToolbarItem>) {
+        if (items == toolbarItems) return
+        clearVirtualFocus(candidatesOnly = true)
+        val previousHeight = stripHeight
+        toolbarItems = items
+        if (stripHeight != previousHeight) requestLayout()
+        updateLayout()
     }
 
     fun setSuggestionStripVisible(visible: Boolean) {
@@ -481,15 +514,30 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     /** The strip and key geometry are computed before drawing or hit-testing either. */
     private fun updateCandidateCells() {
-        if (incognito || !showStrip || inlineShown || width == 0) {
-            candidateCells = emptyList()
+        candidateCells = emptyList()
+        toolbarCells = emptyList()
+        toggleCell = null
+        if (inlineShown || width == 0) return
+        val showCandidates = !incognito && showStrip && candidates.isNotEmpty()
+        val toolbar = toolbarItems.isNotEmpty()
+        var x = 0f
+        if (showCandidates && toolbar) {
+            toggleCell = RectF(0f, 0f, toolbarCellWidth, stripHeight)
+            x = toolbarCellWidth
+        }
+        if (toolbar && (!showCandidates || toolbarExpanded)) {
+            toolbarCells = toolbarItems.indices.mapNotNull { index ->
+                val left = x + index * toolbarCellWidth
+                if (left + toolbarCellWidth > width) null else RectF(left, 0f, left + toolbarCellWidth, stripHeight) to index
+            }
             return
         }
-        var x = 0f
+        if (!showCandidates) return
+        val start = x
         candidateCells = buildList {
             for ((index, text) in candidates.withIndex()) {
                 val paint = if (index == 0) candidateBoldPaint else candidatePaint
-                val w = maxOf(paint.measureText(text) + 64f, width / 4f)
+                val w = maxOf(paint.measureText(text) + 64f, (width - start) / 4f)
                 if (x + w > width && isNotEmpty()) continue
                 add(RectF(x, 0f, minOf(x + w, width.toFloat()), stripHeight) to index)
                 x += w
@@ -499,9 +547,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private fun drawCandidates(canvas: Canvas) {
         if (inlineShown) return
+        toggleCell?.let { drawIcon(canvas, it, if (toolbarExpanded) R.drawable.ic_kb_collapse else R.drawable.ic_kb_expand, false, true) }
+        for ((cell, i) in toolbarCells) {
+            val item = toolbarItems[i]
+            drawIcon(canvas, cell, item.icon, item.active, item.enabled)
+        }
         if (incognito) {
+            val left = (toolbarCells.lastOrNull()?.first?.right ?: 0f)
             val y = stripHeight / 2f - (candidatePaint.descent() + candidatePaint.ascent()) / 2f
-            canvas.drawText(context.getString(R.string.keyboard_incognito), width / 2f, y, candidatePaint)
+            canvas.drawText(context.getString(R.string.keyboard_incognito), (left + width) / 2f, y, candidatePaint)
             return
         }
         val h = stripHeight
@@ -514,6 +568,62 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             canvas.restoreToCount(save)
             if (i > 0) canvas.drawRect(cell.left, h * 0.25f, cell.left + 2f, h * 0.75f, separatorPaint)
         }
+    }
+
+    private fun drawIcon(canvas: Canvas, cell: RectF, icon: Int, active: Boolean, enabled: Boolean) {
+        if (icon == 0) return
+        val drawable = toolbarIcons.getOrPut(icon) { AppCompatResources.getDrawable(context, icon)?.mutate() } ?: return
+        val size = (cell.height() * 0.6f).toInt()
+        if (active) {
+            keyPressedPaint.color = colorScheme.keyAction
+            canvas.drawCircle(cell.centerX(), cell.centerY(), cell.height() * 0.45f, keyPressedPaint)
+        }
+        drawable.setTint(if (active) colorScheme.textOnAction else colorScheme.textPrimary)
+        drawable.alpha = if (enabled) 255 else 97
+        val left = (cell.centerX() - size / 2f).toInt()
+        val top = (cell.centerY() - size / 2f).toInt()
+        drawable.setBounds(left, top, left + size, top + size)
+        drawable.draw(canvas)
+    }
+
+    private fun toolbarAt(x: Float, y: Float): Int? = toolbarCells.firstOrNull { it.first.contains(x, y) }?.second
+
+    private fun activateStripCell(id: Int): Boolean {
+        if (id == TOGGLE_ID) {
+            if (toggleCell == null) return false
+            keyFeedback()
+            toolbarExpanded = !toolbarExpanded
+            clearVirtualFocus(candidatesOnly = true)
+            updateLayout()
+            return true
+        }
+        val item = toolbarItems.getOrNull(id - TOOLBAR_ID_START)?.takeIf { toolbarCells.any { c -> c.second == id - TOOLBAR_ID_START } }
+            ?: return false
+        if (!item.enabled) return false
+        keyFeedback()
+        listener?.onToolbarAction(item.id)
+        return true
+    }
+
+    private fun populateStripNode(id: Int, node: AccessibilityNodeInfoCompat) {
+        val bounds = if (id == TOGGLE_ID) toggleCell else toolbarCells.firstOrNull { it.second == id - TOOLBAR_ID_START }?.first
+        val item = toolbarItems.getOrNull(id - TOOLBAR_ID_START)
+        if (bounds == null || (id != TOGGLE_ID && item == null)) {
+            node.contentDescription = ""
+            node.setBoundsInParent(Rect())
+            node.isEnabled = false
+            return
+        }
+        node.contentDescription = if (id == TOGGLE_ID) {
+            context.getString(if (toolbarExpanded) R.string.toolbar_show_suggestions else R.string.toolbar_show)
+        } else item!!.label
+        node.className = "android.widget.Button"
+        node.setBoundsInParent(Rect().also(bounds::roundOut))
+        node.isEnabled = id == TOGGLE_ID || item!!.enabled
+        node.isCheckable = item?.id == "incognito"
+        node.isChecked = item?.active == true
+        node.isClickable = true
+        node.addAction(AccessibilityActionCompat.ACTION_CLICK)
     }
 
     private fun pressedPaint(style: KeyVisualStyle): Paint {
@@ -614,7 +724,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (event.y < stripHeight) {
-                    candidateAt(event.x, event.y)?.let(::selectCandidate)
+                    when {
+                        toggleCell?.contains(event.x, event.y) == true -> activateStripCell(TOGGLE_ID)
+                        else -> toolbarAt(event.x, event.y)?.let { activateStripCell(TOOLBAR_ID_START + it) }
+                            ?: candidateAt(event.x, event.y)?.let(::selectCandidate)
+                    }
                     return true
                 }
                 val key = computedKeys.find { it.bounds.contains(event.x, event.y) } ?: return true
@@ -872,6 +986,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         const val DEFAULT_LONG_PRESS_DELAY = 300
         private const val WORD_REPEAT_AFTER = 20
         private const val CANDIDATE_ID_START = 100_000
+        private const val TOOLBAR_ID_START = 200_000
+        private const val TOGGLE_ID = 300_000
         private const val ALTERNATE_ACTION_START = 0x00A0_0000
     }
 }

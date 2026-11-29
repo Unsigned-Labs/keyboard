@@ -42,6 +42,10 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
             (requireActivity() as SettingsActivity).showLanguageResources()
             true
         }
+        findPreference<Preference>("toolbar_actions_page")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showToolbarActions()
+            true
+        }
         findPreference<Preference>("personal_dictionary")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showPersonalDictionary()
             true

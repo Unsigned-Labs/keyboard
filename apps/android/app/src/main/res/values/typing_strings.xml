@@ -22,4 +22,16 @@
     <string name="pref_secondary_off">Off</string>
     <string name="pref_paste_undo">Backspace removes pasted text</string>
     <string name="pref_paste_undo_summary">Right after pasting, one Backspace removes the whole pasted text.</string>
+    <string name="toolbar_settings">Settings</string>
+    <string name="toolbar_incognito">Incognito</string>
+    <string name="toolbar_voice">Voice typing</string>
+    <string name="toolbar_translate">Translate</string>
+    <string name="toolbar_show">Show toolbar</string>
+    <string name="toolbar_show_suggestions">Show suggestions</string>
+    <string name="settings_toolbar_category">Toolbar &amp; panels</string>
+    <string name="settings_toolbar_actions">Toolbar actions</string>
+    <string name="settings_toolbar_actions_summary">Choose and order the buttons above the keys</string>
+    <string name="settings_toolbar_intro">Checked actions appear above the keys when there are no suggestions. While typing, tap the arrow at the left of the suggestions to open the toolbar.</string>
+    <string name="settings_toolbar_move_up">Move %1$s up</string>
+    <string name="settings_toolbar_move_down">Move %1$s down</string>
 </resources>

@@ -1,6 +1,7 @@
 package `in`.unsigned.keyboard
 
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -107,6 +108,7 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onInputMethodSelected(id: String) = activate(id)
             override fun onCandidateSelected(index: Int) = pickCandidate(index)
             override fun onToggleIncognito() = toggleIncognito()
+            override fun onToolbarAction(id: String) = toolbarAction(id)
             override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
                 val im = inputMethod ?: return false
                 return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
@@ -237,6 +239,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
         keyboardView.setGestureDelete(prefs.getBoolean(PREF_GESTURE_DELETE, true))
         keyboardView.setSpaceCursor(prefs.getBoolean(PREF_SPACE_CURSOR, true))
+        updateToolbar()
         val delaySteps = prefs.getInt(PREF_LONG_PRESS_DELAY, UnsignedKeyboardView.DEFAULT_LONG_PRESS_DELAY / LONG_PRESS_DELAY_STEP_MS)
         keyboardView.setLongPressDelay(delaySteps * LONG_PRESS_DELAY_STEP_MS)
     }
@@ -267,6 +270,28 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun updateSuggestionUi() {
         keyboardView.setPrivacyState(incognito, incognitoRequired)
         keyboardView.setSuggestionStripVisible(suggestionsEnabled)
+        updateToolbar()
+    }
+
+    private fun updateToolbar() {
+        if (!::keyboardView.isInitialized) return
+        keyboardView.setToolbar(ToolbarActions.pinned(prefs.getString(PREF_TOOLBAR_ACTIONS, null)).map { action ->
+            UnsignedKeyboardView.ToolbarItem(
+                action.id, getString(action.label), action.icon,
+                active = action == ToolbarAction.INCOGNITO && incognito,
+                enabled = action != ToolbarAction.INCOGNITO || !incognitoRequired
+            )
+        })
+    }
+
+    private fun toolbarAction(id: String) {
+        when (ToolbarAction.byId(id)) {
+            ToolbarAction.SETTINGS -> startActivity(
+                Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            )
+            ToolbarAction.INCOGNITO -> toggleIncognito()
+            else -> {}
+        }
     }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {

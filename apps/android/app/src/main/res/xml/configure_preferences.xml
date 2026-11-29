@@ -30,6 +30,18 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory
+        android:key="toolbar_category"
+        android:title="@string/settings_toolbar_category"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="toolbar_actions_page"
+            android:persistent="false"
+            android:title="@string/settings_toolbar_actions"
+            android:summary="@string/settings_toolbar_actions_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/settings_text_correction" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             android:key="auto_capitalization"
