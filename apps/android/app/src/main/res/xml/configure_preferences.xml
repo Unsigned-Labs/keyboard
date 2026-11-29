@@ -37,6 +37,12 @@
             android:summary="@string/settings_auto_caps_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="double_space_period"
+            android:title="@string/settings_double_space"
+            android:summary="@string/settings_double_space_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_typing_privacy" app:iconSpaceReserved="false">

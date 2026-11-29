@@ -68,6 +68,19 @@ pub fn capitalized_word(before: &str, complete: bool, words: &[String]) -> Optio
         .map(|w| (start, w.clone()))
 }
 
+/// Whether a second space after `before` should become a full stop: `before` ends with one
+/// space right after a word (or a closing quote or bracket after one).
+pub fn double_space_full_stop(before: &str) -> bool {
+    let Some(text) = before.strip_suffix(' ') else {
+        return false;
+    };
+    text.trim_end_matches(CLOSING)
+        .graphemes(true)
+        .next_back()
+        .and_then(|g| g.chars().next())
+        .is_some_and(char::is_alphanumeric)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,6 +102,16 @@ mod tests {
         assert!(auto_capitalize("new ", CapsMode::Words));
         assert!(!auto_capitalize("new", CapsMode::Words));
         assert!(!auto_capitalize("", CapsMode::None));
+    }
+
+    #[test]
+    fn double_space_needs_a_word_before_a_single_space() {
+        for yes in ["hello ", "ভাষা ", "नमस्ते ", "ক্ ", "said\") ", "2026 "] {
+            assert!(double_space_full_stop(yes), "{yes:?}");
+        }
+        for no in ["", " ", "hello", "hello  ", "hello. ", "hello, ", "ঘৰ। "] {
+            assert!(!double_space_full_stop(no), "{no:?}");
+        }
     }
 
     #[test]

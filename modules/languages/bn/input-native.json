@@ -20,6 +20,7 @@
   "input_method": {
     "name": "বাংলা (বর্ণমালা)",
     "short_label": "ব",
-    "layout": "in.unsigned.layout.bn.native"
+    "layout": "in.unsigned.layout.bn.native",
+    "full_stop": "।"
   }
 }

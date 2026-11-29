@@ -132,6 +132,16 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_capitalizedWord(
     }
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_doubleSpaceFullStop(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+) -> jboolean {
+    let before = string(&mut env, &before);
+    text::double_space_full_stop(&before).into()
+}
+
 #[derive(Default)]
 struct EngineState {
     active: PackStore,

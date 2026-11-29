@@ -22,6 +22,7 @@
     "short_label": "हि",
     "layout": "in.unsigned.layout.qwerty",
     "transliteration": "in.unsigned.transliteration.hi",
-    "dictionary": "in.unsigned.dictionary.hi"
+    "dictionary": "in.unsigned.dictionary.hi",
+    "full_stop": "।"
   }
 }

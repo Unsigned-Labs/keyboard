@@ -22,6 +22,7 @@
     "short_label": "অ",
     "layout": "in.unsigned.layout.qwerty",
     "transliteration": "in.unsigned.transliteration.as",
-    "dictionary": "in.unsigned.dictionary.as"
+    "dictionary": "in.unsigned.dictionary.as",
+    "full_stop": "।"
   }
 }

@@ -20,6 +20,7 @@
   "input_method": {
     "name": "हिन्दी (देवनागरी)",
     "short_label": "ह",
-    "layout": "in.unsigned.layout.hi.native"
+    "layout": "in.unsigned.layout.hi.native",
+    "full_stop": "।"
   }
 }

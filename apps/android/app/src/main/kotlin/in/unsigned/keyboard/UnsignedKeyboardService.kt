@@ -2,6 +2,7 @@ package `in`.unsigned.keyboard
 
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -34,6 +35,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private var editorLayout: KeyboardLayout? = null
     private var action: EditorKeyAction? = null
     private var capsMode = 0
+    private var lastSpaceAt = 0L
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -43,7 +45,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setOnKeyboardActionListener(object : UnsignedKeyboardView.Listener {
             override fun onText(text: String, afterConsonant: String?) = typeText(text, afterConsonant)
             override fun onDelete() = delete()
-            override fun onSpace() = commitWithSeparator(" ")
+            override fun onSpace() = space()
             override fun onEnter() = enter()
             override fun onNextInputMethod() = switchToNext()
             override fun onInputMethodSelected(id: String) = activate(id)
@@ -214,6 +216,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun typeText(text: String, afterConsonant: String?) {
         val ic = currentInputConnection ?: return
+        lastSpaceAt = 0
         if (editorLayout != null) {
             ic.commitText(text, 1)
             return
@@ -244,6 +247,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun delete() {
         val ic = currentInputConnection ?: return
+        lastSpaceAt = 0
         if (composing.isNotEmpty()) {
             composing.deleteCharAt(composing.length - 1)
             if (composing.isEmpty()) {
@@ -330,6 +334,23 @@ class UnsignedKeyboardService : InputMethodService() {
         setCandidates(emptyList())
     }
 
+    /** A second space soon after the first, right after a word, types the style's full stop. */
+    private fun space() {
+        val ic = currentInputConnection ?: return
+        val now = SystemClock.uptimeMillis()
+        val doubled = composing.isEmpty() && now - lastSpaceAt < DOUBLE_SPACE_MS
+        lastSpaceAt = now
+        if (doubled && editorLayout == null && prefs.getBoolean(PREF_DOUBLE_SPACE, true)) {
+            val before = ic.getTextBeforeCursor(CAPS_CONTEXT, 0)?.toString()
+            if (before != null && Engine.doubleSpaceFullStop(before) && ic.deleteSurroundingText(1, 0)) {
+                ic.commitText(inputMethod?.fullStop.orEmpty().ifEmpty { "." } + " ", 1)
+                lastSpaceAt = 0
+                return
+            }
+        }
+        commitWithSeparator(" ")
+    }
+
     private fun commitWithSeparator(separator: String) {
         val ic = currentInputConnection ?: return
         capitalizeEndedWord(ic)
@@ -339,6 +360,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun enter() {
         val ic: InputConnection = currentInputConnection ?: return
+        lastSpaceAt = 0
         capitalizeEndedWord(ic)
         finishComposing()
         val editorAction = action
@@ -353,5 +375,6 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val CANDIDATE_LIMIT = 8
         private const val MAX_DELETE_CONTEXT = 4096
         private const val CAPS_CONTEXT = 64
+        private const val DOUBLE_SPACE_MS = 1100L
     }
 }

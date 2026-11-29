@@ -93,6 +93,8 @@ Optional typing rules:
 
 - `capitalized_words`: words always written with capitals, such as English `["I", "I'm"]`. When
   auto-capitalisation is on, a word typed in lower case (`i`) is replaced as it ends.
+- `full_stop`: what ends a sentence, `.` if absent. The bundled Assamese, Bangla and Hindi
+  phonetic and native styles use `।`; typing two spaces after a word types it and a space.
 
 ## Dictionaries
 

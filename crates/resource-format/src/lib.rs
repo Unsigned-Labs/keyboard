@@ -537,6 +537,9 @@ pub struct InputMethod {
     /// word ends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub capitalized_words: Vec<String>,
+    /// What ends a sentence in this style (`।` for Assamese, Bangla and Hindi); `.` if absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_stop: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -579,6 +582,15 @@ impl InputMethodModule {
             validate_non_empty(word, &path)?;
             if word.chars().any(char::is_whitespace) || word.chars().count() > 32 {
                 return Err(ValidationError::new(path, "must be one word of at most 32 characters"));
+            }
+        }
+        if let Some(stop) = &self.input_method.full_stop {
+            validate_non_empty(stop, "input_method.full_stop")?;
+            if stop.chars().any(char::is_whitespace) || stop.chars().count() > 4 {
+                return Err(ValidationError::new(
+                    "input_method.full_stop",
+                    "must be at most 4 characters without spaces",
+                ));
             }
         }
         Ok(())
@@ -919,6 +931,9 @@ mod tests {
         let bad = json.replace("\"I'm\"", "\"I am\"");
         let err = Pack::from_json_slice(bad.as_bytes()).unwrap_err().to_string();
         assert!(err.contains("capitalized_words[1]"), "{err}");
+        let stop = json.replace("\"layout\": \"test.layout\"", "\"layout\": \"test.layout\", \"full_stop\": \"। \"");
+        let err = Pack::from_json_slice(stop.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("full_stop"), "{err}");
     }
 
     #[test]

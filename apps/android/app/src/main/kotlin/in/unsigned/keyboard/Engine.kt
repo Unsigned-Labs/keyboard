@@ -34,6 +34,8 @@ object Engine {
     external fun autoCapitalize(before: String, mode: Int): Boolean
     /** JSON {length, text} replacing the word that ends [before], or null. */
     external fun capitalizedWord(before: String, complete: Boolean, words: Array<String>): String?
+    /** Whether a second space after [before] becomes a full stop. */
+    external fun doubleSpaceFullStop(before: String): Boolean
 
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
