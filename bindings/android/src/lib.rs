@@ -703,6 +703,21 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_inputAlphabet(
     java_string(&mut env, alphabet)
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_latinCorrection(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    typed: JString,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let typed = string(&mut env, &typed);
+    state()
+        .active
+        .latin_correction(&id, &typed)
+        .map_or(std::ptr::null_mut(), |word| java_string(&mut env, word))
+}
+
 /// Ranked candidates for an input method's composing text, as a JSON array of {text, kind}.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_candidates(

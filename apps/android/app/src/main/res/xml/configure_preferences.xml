@@ -134,6 +134,11 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="autocorrect"
+            android:title="@string/pref_autocorrect"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="incognito_mode"
             android:title="@string/settings_incognito"
             android:summary="@string/settings_incognito_summary"

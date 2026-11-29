@@ -30,7 +30,7 @@ class UnsignedKeyboardService : InputMethodService() {
     /** Characters the active transliteration takes; other keys are typed as they are. */
     private var alphabet: String = ""
     private val composing = StringBuilder()
-    /** Candidates for [composing]; English never replaces the raw text unless tapped. */
+    /** Candidates for the active composing word. */
     private var candidates: List<String> = emptyList()
     private var incognitoRequired = false
     private var fieldAllowsSuggestions = false
@@ -442,6 +442,12 @@ class UnsignedKeyboardService : InputMethodService() {
                 lastSpaceAt = 0
                 return
             }
+        }
+        val typed = composing.toString()
+        val im = inputMethod
+        if (suggestionsEnabled && english && typed.isNotEmpty() && im != null &&
+            prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
+            Engine.latinCorrection(im.id, typed)?.let { ic.setComposingText(it, 1) }
         }
         commitWithSeparator(" ")
     }

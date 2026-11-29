@@ -219,6 +219,20 @@ impl PackStore {
         out
     }
 
+    /// A high-confidence correction for a Latin input method, not a completion.
+    pub fn latin_correction(&self, method: &str, typed: &str) -> Option<String> {
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return None;
+        };
+        if im.input_method.transliteration.is_some() {
+            return None;
+        }
+        let dict = self
+            .dictionaries
+            .get(im.input_method.dictionary.as_deref()?)?;
+        crate::correction::latin(dict, typed)
+    }
+
     /// Ranked candidates for what was typed with an input method: dictionary words, the exact
     /// transliteration, completions and the input itself. See [`CandidateModel::candidates`].
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> Vec<Candidate> {

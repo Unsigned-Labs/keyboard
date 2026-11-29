@@ -1,4 +1,5 @@
 pub mod candidates;
+mod correction;
 pub mod dictionary;
 pub mod resources;
 pub mod schemas;

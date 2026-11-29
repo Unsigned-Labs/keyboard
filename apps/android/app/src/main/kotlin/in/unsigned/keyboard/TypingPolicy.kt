@@ -87,3 +87,5 @@ internal fun styleUsesAutoCaps(latinLayout: Boolean, transliterates: Boolean): B
 internal fun acceptsTransliteration(text: String, alphabet: String, hasComposition: Boolean): Boolean =
     text.isNotEmpty() && text.all { it in alphabet } &&
         (hasComposition || (text.first() != '\'' && text.first() != '’'))
+
+internal const val PREF_AUTOCORRECT = "autocorrect"
