@@ -20,6 +20,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -123,6 +124,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var longPressDelay = DEFAULT_LONG_PRESS_DELAY.toLong()
     private var vibrationEnabled = true
     private var soundEnabled = true
+    private var vibrationMs = 0
+    private var soundVolume = 0
     private val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
     } else {
@@ -326,9 +329,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         if (!enabled) preview.dismiss()
     }
 
-    fun setFeedbackPreferences(vibration: Boolean, sound: Boolean) {
+    /** [vibrationMs] and [volumePercent] of 0 mean the system default. */
+    fun setFeedbackPreferences(vibration: Boolean, sound: Boolean, vibrationMs: Int, volumePercent: Int) {
         vibrationEnabled = vibration
         soundEnabled = sound
+        this.vibrationMs = vibrationMs
+        soundVolume = volumePercent
     }
 
     private val activeLayout get() = if (showingSymbols) SymbolPages.layout else layout
@@ -606,7 +612,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 swipeWords = -1
                 cursorSteps = null
                 keyFeedback()
-                playSoundEffect()
+                playSoundEffect(key.key.action)
                 if (keyPreview && key.key.action == null) preview.show(key.bounds, listOf(displayLabel(key)), -1, 1.3f)
                 when (key.key.action) {
                     KeyAction.DELETE -> {
@@ -800,23 +806,34 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private fun keyFeedback() {
         if (!vibrationEnabled) return
+        if (vibrationMs <= 0) {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            return
+        }
         val v = vibrator ?: return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
+                v.vibrate(VibrationEffect.createOneShot(vibrationMs.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                v.vibrate(10)
+                v.vibrate(vibrationMs.toLong())
             }
         } catch (e: Exception) {
             // Some devices refuse vibration; typing must not fail because of it.
         }
     }
 
-    private fun playSoundEffect() {
+    private fun playSoundEffect(action: KeyAction? = null) {
         if (!soundEnabled) return
+        val effect = when (action) {
+            KeyAction.DELETE -> AudioManager.FX_KEYPRESS_DELETE
+            KeyAction.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
+            KeyAction.ENTER -> AudioManager.FX_KEYPRESS_RETURN
+            else -> AudioManager.FX_KEYPRESS_STANDARD
+        }
         try {
-            audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+            if (soundVolume <= 0) audioManager?.playSoundEffect(effect)
+            else audioManager?.playSoundEffect(effect, soundVolume / 100f)
         } catch (e: Exception) {
             // Same as vibration.
         }

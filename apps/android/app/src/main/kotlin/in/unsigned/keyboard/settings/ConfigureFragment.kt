@@ -13,6 +13,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.BuildConfig
 import `in`.unsigned.keyboard.LONG_PRESS_DELAY_STEP_MS
 import `in`.unsigned.keyboard.PREF_LONG_PRESS_DELAY
+import `in`.unsigned.keyboard.PREF_SOUND_VOLUME
+import `in`.unsigned.keyboard.PREF_VIBRATION_MS
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.SettingsActivity
 import `in`.unsigned.keyboard.packs.InputMethodInfo
@@ -53,6 +55,12 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
                 getString(R.string.settings_theme_summary, name)
             }
         showSeekValue(PREF_LONG_PRESS_DELAY) { getString(R.string.settings_milliseconds, it * LONG_PRESS_DELAY_STEP_MS) }
+        showSeekValue(PREF_VIBRATION_MS) {
+            if (it == 0) getString(R.string.settings_system_default) else getString(R.string.settings_milliseconds, it)
+        }
+        showSeekValue(PREF_SOUND_VOLUME) {
+            if (it == 0) getString(R.string.settings_system_default) else getString(R.string.settings_percent, it)
+        }
         findPreference<Preference>("version")?.summary = getString(
             R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE
         )

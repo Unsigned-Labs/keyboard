@@ -129,7 +129,10 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun applyPreferences() {
         keyboardView.setTheme(if (AppTheme.isDark(this)) KeyboardTheme.DEFAULT_DARK else KeyboardTheme.DEFAULT_LIGHT)
-        keyboardView.setFeedbackPreferences(prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true))
+        keyboardView.setFeedbackPreferences(
+            prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true),
+            prefs.getInt(PREF_VIBRATION_MS, 0), prefs.getInt(PREF_SOUND_VOLUME, 0)
+        )
         keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
         keyboardView.setGestureDelete(prefs.getBoolean(PREF_GESTURE_DELETE, true))
         keyboardView.setSpaceCursor(prefs.getBoolean(PREF_SPACE_CURSOR, true))

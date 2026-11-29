@@ -52,6 +52,10 @@
     <string name="settings_key_preview_summary">Show a larger copy of the key you press</string>
     <string name="settings_long_press_delay">Key long-press delay</string>
     <string name="settings_milliseconds">%1$d ms</string>
+    <string name="settings_percent">%1$d%%</string>
+    <string name="settings_system_default">System default</string>
+    <string name="settings_vibration_strength">Vibration strength on keypress</string>
+    <string name="settings_sound_volume">Sound volume on keypress</string>
     <string name="settings_auto_caps">Auto-capitalization</string>
     <string name="settings_auto_caps_summary">Capitalize the first word of each sentence, and “I” in English</string>
     <string name="settings_double_space">Double-space full stop</string>

@@ -91,6 +91,34 @@
             app:seekBarIncrement="1"
             app:updatesContinuously="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="vibration"
+            android:title="@string/settings_vibration"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="vibration_strength"
+            android:title="@string/settings_vibration_strength"
+            android:dependency="vibration"
+            android:defaultValue="0"
+            android:max="100"
+            app:min="0"
+            app:updatesContinuously="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="sound"
+            android:title="@string/settings_sound"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="sound_volume"
+            android:title="@string/settings_sound_volume"
+            android:dependency="sound"
+            android:defaultValue="0"
+            android:max="100"
+            app:min="0"
+            app:updatesContinuously="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_typing_privacy" app:iconSpaceReserved="false">
@@ -110,16 +138,6 @@
             android:title="@string/settings_incognito"
             android:summary="@string/settings_incognito_summary"
             android:defaultValue="false"
-            app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            android:key="vibration"
-            android:title="@string/settings_vibration"
-            android:defaultValue="true"
-            app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            android:key="sound"
-            android:title="@string/settings_sound"
-            android:defaultValue="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
