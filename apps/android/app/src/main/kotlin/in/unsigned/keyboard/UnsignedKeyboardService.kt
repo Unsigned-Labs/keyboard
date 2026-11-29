@@ -32,6 +32,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private val composing = StringBuilder()
     /** Candidates for the active composing word. */
     private var candidates: List<String> = emptyList()
+    private var candidateSources: Map<String, InputMethodInfo> = emptyMap()
+    private var secondaryMethod: InputMethodInfo? = null
     private var incognitoRequired = false
     private var fieldAllowsSuggestions = false
     private var editorLayout: KeyboardLayout? = null
@@ -238,6 +240,9 @@ class UnsignedKeyboardService : InputMethodService() {
         val imLayout = PackRepository.layout(im.layoutId) ?: return
 
         inputMethod = im
+        secondaryMethod = prefs.getString(PREF_SECONDARY_LANGUAGE, null)?.let { id ->
+            PackRepository.typingMethods().firstOrNull { it.id == id && it.language != im.language }
+        }
         layout = imLayout
         englishDictionary = im.dictionaryId?.takeIf { english }?.let { PackRepository.englishDictionary(this, it) }
         personalWords = im.personalWordScope?.takeIf { suggestionsEnabled }?.let { scope ->
@@ -328,7 +333,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
         val hasComposition = composing.isNotEmpty()
         val canTransliterate = transliteration != null && acceptsTransliteration(text, alphabet, hasComposition)
-        val startsOrContinuesEnglish = hasEnglishSuggestions && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
+        val startsOrContinuesEnglish = (hasEnglishSuggestions || (english && secondaryMethod != null)) && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
         if (canTransliterate || startsOrContinuesEnglish) {
             composing.append(text)
             showComposing(ic)
@@ -500,13 +505,25 @@ class UnsignedKeyboardService : InputMethodService() {
         val shown = if (english) typed else (list.firstOrNull()?.takeIf { it in allowed }
             ?: im.transliterationId?.let { Engine.transliterate(it, typed) }
             ?: typed)
-        setCandidates(allowed)
+        val secondary = secondaryMethod?.takeIf { suggestionsEnabled && typed.length in 2..24 }
+        val otherWords = secondary?.let { other ->
+            val phonetic = other.transliterationId != null
+            val json = JSONArray(if (phonetic) Engine.candidates(other.id, typed, 6) else Engine.latinPredictions(other.id, typed, 6))
+            (0 until json.length()).mapNotNull { index ->
+                if (!phonetic) json.getString(index) else json.getJSONObject(index).let {
+                    it.getString("text").takeUnless { _ -> it.getString("kind") == "latin" }
+                }
+            }.filter { it !in allowed && !blocked(other, it) }.distinct().take(2)
+        }.orEmpty()
+        setCandidates((allowed.take(2) + otherWords + allowed.drop(2)).take(CANDIDATE_LIMIT),
+            if (secondary == null) emptyMap() else otherWords.associateWith { secondary })
         displayedComposition = shown
         ic.setComposingText(shown, 1)
     }
 
-    private fun setCandidates(list: List<String>) {
+    private fun setCandidates(list: List<String>, sources: Map<String, InputMethodInfo> = emptyMap()) {
         predictionSuffix = null
+        candidateSources = sources
         candidates = list
         if (::keyboardView.isInitialized) keyboardView.setCandidates(list)
     }
@@ -517,22 +534,25 @@ class UnsignedKeyboardService : InputMethodService() {
         if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
         val text = candidates.getOrNull(index) ?: return
-        if (inputMethod?.let { blocked(it, text) } != false) return
+        val method = candidateSources[text] ?: inputMethod ?: return
+        if (blocked(method, text)) return
         if (composing.isEmpty()) {
             val suffix = predictionSuffix ?: return
             if (!ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) return
         }
+        if (method.id != inputMethod?.id) resetWordContext()
         composing.clear()
         setCandidates(emptyList())
-        if (ic.commitText("$text ", 1)) wordCommitted(text)
+        if (ic.commitText("$text ", 1)) wordCommitted(text, method = method)
+        if (method.id != inputMethod?.id) resetWordContext()
     }
 
     private fun blocked(im: InputMethodInfo, word: String, forLearning: Boolean = false): Boolean =
         blockKey(word) in blockWords(prefs.getString(PREF_BLOCKED_WORDS, "").orEmpty()) ||
             Engine.isBlockedWord(im.id, word, forLearning || prefs.getBoolean(PREF_BLOCK_OFFENSIVE, true))
 
-    private fun wordCommitted(word: String, learn: Boolean = true) {
-        val im = inputMethod ?: return
+    private fun wordCommitted(word: String, learn: Boolean = true, method: InputMethodInfo? = inputMethod) {
+        val im = method ?: return
         if (!suggestionsEnabled) return
         val scope = im.personalWordScope ?: return
         val key = learnedKey(scope, word)
@@ -547,8 +567,9 @@ class UnsignedKeyboardService : InputMethodService() {
         val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
         val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
         val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
-        setCandidates((0 until json.length()).asSequence().map(json::getString)
-            .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList())
+        val predictions = (0 until json.length()).asSequence().map(json::getString)
+            .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList()
+        setCandidates(predictions, if (im.id == inputMethod?.id) emptyMap() else predictions.associateWith { im })
         if (candidates.isNotEmpty()) predictionSuffix = "$word "
     }
 

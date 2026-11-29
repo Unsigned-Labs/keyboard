@@ -15,6 +15,7 @@ import androidx.preference.SeekBarPreference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.BuildConfig
 import `in`.unsigned.keyboard.PREF_BLOCKED_WORDS
+import `in`.unsigned.keyboard.PREF_SECONDARY_LANGUAGE
 import `in`.unsigned.keyboard.blockWords
 import `in`.unsigned.keyboard.learnedWords
 import `in`.unsigned.keyboard.LONG_PRESS_DELAY_STEP_MS
@@ -102,6 +103,13 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
             prefs.getString(LanguageSettings.PREF_LEGACY_LANGUAGE, null)
         )
         val labels = methodLabels(available)
+        findPreference<ListPreference>(PREF_SECONDARY_LANGUAGE)?.apply {
+            val choices = available.filter { it.language != current?.language && !it.direct &&
+                (it.transliterationId != null || it.dictionaryId != null) }
+            entries = (listOf(getString(R.string.pref_secondary_off)) + choices.map { labels.getValue(it.id) }).toTypedArray()
+            entryValues = (listOf("") + choices.map { it.id }).toTypedArray()
+            summaryProvider = Preference.SummaryProvider<ListPreference> { it.entry ?: getString(R.string.pref_secondary_off) }
+        }
         findPreference<Preference>(LanguageSettings.PREF_CURRENT)?.apply {
             summary = if (usingFallback) getString(R.string.settings_style_basic_summary) else labels[current?.id]
             isSelectable = !usingFallback

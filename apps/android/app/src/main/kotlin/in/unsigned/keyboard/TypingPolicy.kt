@@ -88,6 +88,7 @@ internal fun acceptsTransliteration(text: String, alphabet: String, hasCompositi
     text.isNotEmpty() && text.all { it in alphabet } &&
         (hasComposition || (text.first() != '\'' && text.first() != '’'))
 
+internal const val PREF_SECONDARY_LANGUAGE = "secondary_prediction_language"
 internal const val PREF_SMART_HIT = "smart_key_hit_bias"
 internal const val PREF_BLOCK_OFFENSIVE = "block_offensive_words"
 internal const val PREF_BLOCKED_WORDS = "blocked_words"

@@ -232,6 +232,40 @@ impl PackStore {
         out
     }
 
+    /// Prefix predictions for a Latin dictionary, without correcting or switching styles.
+    pub fn latin_predictions(&self, method: &str, typed: &str, limit: usize) -> Vec<String> {
+        if !(2..=40).contains(&typed.len())
+            || !typed.bytes().all(|c| c.is_ascii_alphabetic() || c == 39)
+        {
+            return vec![];
+        }
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return vec![];
+        };
+        if im.input_method.transliteration.is_some()
+            || !im.language.script.eq_ignore_ascii_case("Latn")
+        {
+            return vec![];
+        }
+        let Some(dict) = im
+            .input_method
+            .dictionary
+            .as_deref()
+            .and_then(|id| self.dictionaries.get(id))
+        else {
+            return vec![];
+        };
+        let key = typed.to_ascii_lowercase();
+        let mut words: Vec<_> = dict.count(&key).map(|_| key.clone()).into_iter().collect();
+        words.extend(
+            dict.completions(&key, limit.saturating_sub(words.len()))
+                .into_iter()
+                .map(|(word, _)| word.to_string()),
+        );
+        words.truncate(limit);
+        words
+    }
+
     pub fn prefer_adjacent_letter(
         &self,
         method: &str,
@@ -430,6 +464,24 @@ impl PackStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn secondary_latin_completion_is_ranked_and_does_not_modify_primary_conversion() {
+        let mut store = PackStore::new();
+        store
+            .load(include_bytes!("../../modules/languages/en/input-en.json"))
+            .unwrap();
+        store
+            .load(include_bytes!("../../modules/languages/en/dictionary.json"))
+            .unwrap();
+        let method = "in.unsigned.input.en";
+        assert!(store
+            .latin_predictions(method, "heLL", 20)
+            .iter()
+            .any(|word| word == "hello"));
+        assert!(store.latin_predictions(method, "h", 20).is_empty());
+        assert_eq!(store.convert(method, "heLL"), "heLL");
+    }
+
     #[test]
     fn dictionary_flags_default_to_safe_and_do_not_change_literal_output() {
         let mut store = PackStore::new();

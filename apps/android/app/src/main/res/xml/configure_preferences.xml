@@ -133,6 +133,11 @@
             android:summary="@string/settings_suggestions_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="secondary_prediction_language"
+            android:title="@string/pref_secondary_language"
+            android:defaultValue=""
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:key="smart_key_hit_bias"
             android:title="@string/pref_smart_hit"

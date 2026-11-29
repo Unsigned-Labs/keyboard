@@ -791,6 +791,22 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_preferAdjacentLetter(
         .into()
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_latinPredictions(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    typed: JString,
+    limit: jint,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let typed = string(&mut env, &typed);
+    let words = state()
+        .active
+        .latin_predictions(&id, &typed, limit.clamp(0, 32) as usize);
+    java_string(&mut env, serde_json::to_string(&words).unwrap())
+}
+
 /// Ranked candidates for an input method's composing text, as a JSON array of {text, kind}.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_candidates(
