@@ -30,6 +30,11 @@ object Engine {
 
     external fun backspaceLength(before: String, complete: Boolean): Int
 
+    /** [mode]: 0 none, 1 characters, 2 words, 3 sentences. */
+    external fun autoCapitalize(before: String, mode: Int): Boolean
+    /** JSON {length, text} replacing the word that ends [before], or null. */
+    external fun capitalizedWord(before: String, complete: Boolean, words: Array<String>): String?
+
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
 

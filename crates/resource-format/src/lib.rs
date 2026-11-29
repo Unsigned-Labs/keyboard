@@ -533,6 +533,10 @@ pub struct InputMethod {
     /// Resource id of a dictionary used to suggest and rank words.
     #[serde(default)]
     pub dictionary: Option<String>,
+    /// Words always written with capitals (English `I`); a lower-case spelling is fixed when the
+    /// word ends.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capitalized_words: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -563,6 +567,19 @@ impl InputMethodModule {
         }
         if let Some(d) = &self.input_method.dictionary {
             validate_identifier(d, "input_method.dictionary")?;
+        }
+        if self.input_method.capitalized_words.len() > 64 {
+            return Err(ValidationError::new(
+                "input_method.capitalized_words",
+                "can list at most 64 words",
+            ));
+        }
+        for (i, word) in self.input_method.capitalized_words.iter().enumerate() {
+            let path = format!("input_method.capitalized_words[{i}]");
+            validate_non_empty(word, &path)?;
+            if word.chars().any(char::is_whitespace) || word.chars().count() > 32 {
+                return Err(ValidationError::new(path, "must be one word of at most 32 characters"));
+            }
         }
         Ok(())
     }
@@ -886,6 +903,22 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("ABI"));
+    }
+
+    #[test]
+    fn input_method_capitalized_words_are_single_words() {
+        let json = r#"{"format_version": 1,
+          "language": {"tag": "en", "script": "Latn", "name": "English", "native_name": "English"},
+          "resource": {"id": "test.im", "kind": "input_method", "version": "1.0.0",
+                       "engine": {"abi": 1, "minimum_runtime_version": "0.1.0"}, "license": "MIT"},
+          "input_method": {"name": "Test", "layout": "test.layout", "capitalized_words": ["I", "I'm"]}}"#;
+        let Pack::InputMethod(im) = Pack::from_json_slice(json.as_bytes()).unwrap() else {
+            panic!("expected an input method")
+        };
+        assert_eq!(im.input_method.capitalized_words, ["I", "I'm"]);
+        let bad = json.replace("\"I'm\"", "\"I am\"");
+        let err = Pack::from_json_slice(bad.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("capitalized_words[1]"), "{err}");
     }
 
     #[test]

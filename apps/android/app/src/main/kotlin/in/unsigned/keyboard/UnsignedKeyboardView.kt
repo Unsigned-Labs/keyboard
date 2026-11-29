@@ -65,6 +65,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var pageId: String? = null
     private var showingSymbols = false
     private var isShifted = false
+    private var autoShifted = false
     private var capsLock = false
     private var inputMethodLabel = "🌐"
     private var inputMethods: List<InputMethodInfo> = emptyList()
@@ -205,8 +206,17 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         pageId = null
         showingSymbols = false
         isShifted = false
+        autoShifted = false
         capsLock = false
         if (heightChanged) requestLayout()
+        updateLayout()
+    }
+
+    /** Shift chosen by the editor's caps mode; a shift the user set stays until it is used. */
+    fun setAutoShift(on: Boolean) {
+        if (capsLock || (isShifted && !autoShifted) || isShifted == on) return
+        isShifted = on
+        autoShifted = on
         updateLayout()
     }
 
@@ -516,10 +526,14 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private fun handleModifier(key: ComputedKey) {
         when (key.key.action) {
-            KeyAction.SHIFT -> when {
-                capsLock -> capsLock = false
-                isShifted -> { capsLock = true; isShifted = false }
-                else -> isShifted = true
+            KeyAction.SHIFT -> {
+                when {
+                    capsLock -> capsLock = false
+                    autoShifted -> isShifted = false
+                    isShifted -> { capsLock = true; isShifted = false }
+                    else -> isShifted = true
+                }
+                autoShifted = false
             }
             KeyAction.PAGE -> {
                 clearVirtualFocus()
@@ -544,6 +558,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 l.onText(text, key.key.afterConsonant)
                 if (isShifted) {
                     isShifted = false
+                    autoShifted = false
                     updateLayout()
                 }
             }

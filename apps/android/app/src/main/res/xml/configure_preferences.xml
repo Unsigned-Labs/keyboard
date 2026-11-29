@@ -30,6 +30,15 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/settings_text_correction" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="auto_capitalization"
+            android:title="@string/settings_auto_caps"
+            android:summary="@string/settings_auto_caps_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/settings_typing_privacy" app:iconSpaceReserved="false">
         <Preference
             android:key="personal_dictionary"

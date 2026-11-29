@@ -89,6 +89,11 @@ A custom scheme is just another transliteration pack plus an input method that p
 Keys whose characters all appear in the transliteration's inputs are composed and transliterated;
 anything else (punctuation the scheme doesn't use) is typed directly.
 
+Optional typing rules:
+
+- `capitalized_words`: words always written with capitals, such as English `["I", "I'm"]`. When
+  auto-capitalisation is on, a word typed in lower case (`i`) is replaced as it ends.
+
 ## Dictionaries
 
 ```json

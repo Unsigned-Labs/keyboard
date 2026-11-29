@@ -16,6 +16,7 @@ import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
 import `in`.unsigned.keyboard.theme.KeyboardTheme
 import org.json.JSONArray
+import org.json.JSONObject
 
 class UnsignedKeyboardService : InputMethodService() {
 
@@ -32,6 +33,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private var fieldAllowsSuggestions = false
     private var editorLayout: KeyboardLayout? = null
     private var action: EditorKeyAction? = null
+    private var capsMode = 0
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -61,6 +63,7 @@ class UnsignedKeyboardService : InputMethodService() {
         val imeOptions = info?.imeOptions ?: 0
         incognitoRequired = editorRequiresIncognito(inputType, imeOptions)
         fieldAllowsSuggestions = editorAllowsSuggestions(inputType)
+        capsMode = editorCapsMode(inputType)
         action = editorKeyAction(imeOptions, info?.actionId ?: 0, info?.actionLabel)
         keyboardView.setEnterLabel(action?.let { it.customLabel ?: getString(it.label) })
         val temporaryLayout = EditorLayouts.forInputType(inputType)
@@ -73,6 +76,7 @@ class UnsignedKeyboardService : InputMethodService() {
             keyboardView.setLayout(temporaryLayout, "🌐")
             updateSuggestionUi()
         }
+        updateShiftState()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -94,6 +98,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             finishComposing()
         }
+        updateShiftState()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -158,6 +163,38 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setInputMethods(enabled, im.id)
         keyboardView.setLayout(imLayout, im.shortLabel)
         updateSuggestionUi()
+        updateShiftState()
+    }
+
+    private val autoCaps
+        get() = editorLayout == null && prefs.getBoolean(PREF_AUTO_CAPS, true) &&
+            styleUsesAutoCaps(layout?.input == LayoutInput.LATIN, inputMethod?.transliterationId != null)
+
+    private fun updateShiftState() {
+        if (!::keyboardView.isInitialized || composing.isNotEmpty()) return
+        val before = if (autoCaps && capsMode != 0) {
+            currentInputConnection?.getTextBeforeCursor(CAPS_CONTEXT, 0)?.toString()
+        } else null
+        keyboardView.setAutoShift(before != null && Engine.autoCapitalize(before, capsMode))
+    }
+
+    /** Fixes a listed word (English `i` → `I`) as it ends. */
+    private fun capitalizeEndedWord(ic: InputConnection) {
+        val words = inputMethod?.capitalizedWords.orEmpty()
+        if (words.isEmpty() || !autoCaps) return
+        val before = ic.getTextBeforeCursor(CAPS_CONTEXT, 0)?.toString() ?: return
+        val fix = Engine.capitalizedWord(before, before.length < CAPS_CONTEXT, words.toTypedArray())
+            ?.let(::JSONObject) ?: return
+        val length = fix.getInt("length")
+        val text = fix.getString("text")
+        if (composing.isNotEmpty()) {
+            if (length > composing.length) return
+            composing.setLength(composing.length - length)
+            composing.append(text)
+            ic.setComposingText(composing, 1)
+        } else if (ic.deleteSurroundingText(length, 0)) {
+            ic.commitText(text, 1)
+        }
     }
 
     /** Maps the language setting of versions before packs to the matching input method. */
@@ -192,6 +229,7 @@ class UnsignedKeyboardService : InputMethodService() {
             return
         }
 
+        if (endsWord(text)) capitalizeEndedWord(ic)
         finishComposing()
         val current = layout
         if (afterConsonant != null && current != null && current.input == LayoutInput.DIRECT) {
@@ -293,13 +331,16 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun commitWithSeparator(separator: String) {
+        val ic = currentInputConnection ?: return
+        capitalizeEndedWord(ic)
         finishComposing()
-        currentInputConnection?.commitText(separator, 1)
+        ic.commitText(separator, 1)
     }
 
     private fun enter() {
-        finishComposing()
         val ic: InputConnection = currentInputConnection ?: return
+        capitalizeEndedWord(ic)
+        finishComposing()
         val editorAction = action
         if (editorAction != null) ic.performEditorAction(editorAction.id) else ic.commitText("\n", 1)
     }
@@ -311,5 +352,6 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val ENGLISH_INPUT_METHOD = "in.unsigned.input.en"
         private const val CANDIDATE_LIMIT = 8
         private const val MAX_DELETE_CONTEXT = 4096
+        private const val CAPS_CONTEXT = 64
     }
 }

@@ -33,7 +33,8 @@ data class InputMethodInfo(
     val direct: Boolean = false,
     val fallback: Boolean = false,
     val dictionaryId: String? = null,
-    val script: String? = null
+    val script: String? = null,
+    val capitalizedWords: List<String> = emptyList()
 )
 
 /**
@@ -330,7 +331,10 @@ object PackRepository {
                 transliterationId = im.str("transliteration"),
                 language = info.language,
                 dictionaryId = im.str("dictionary"),
-                script = pack.optJSONObject("language")?.str("script")
+                script = pack.optJSONObject("language")?.str("script"),
+                capitalizedWords = im.optJSONArray("capitalized_words")?.let { words ->
+                    (0 until words.length()).map(words::getString)
+                }.orEmpty()
             ).takeIf { hasTypingResources(it, kinds) }?.let {
                 val layout = layout(it.layoutId) ?: return@mapNotNull null
                 it.copy(direct = layout.input == LayoutInput.DIRECT)

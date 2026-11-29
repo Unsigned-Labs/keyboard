@@ -15,6 +15,7 @@ use transliterator::dictionary::word_lookup_key;
 use transliterator::resources::{
     bundle::bundle_report, compare_versions, InputMethodModule, LanguageIdentity,
 };
+use transliterator::text::{self, CapsMode};
 use transliterator::{CandidateKind, CandidateModel, Dictionary, Pack, PackStore};
 use unicode_segmentation::GraphemeCursor;
 use unsigned_resource_format::LayoutInput;
@@ -69,6 +70,65 @@ mod backspace_tests {
         assert_eq!(backspace_utf16_len("🇮🇮🇮", false), -1);
         assert_eq!(backspace_utf16_len("x🇮🇮🇮", true), 2);
         assert_eq!(backspace_utf16_len("x🇮🇮", true), 4);
+    }
+}
+
+fn string_array(env: &mut JNIEnv, array: &JObjectArray) -> Vec<String> {
+    let count = env.get_array_length(array).unwrap_or(0);
+    let mut items = Vec::with_capacity(count as usize);
+    for index in 0..count {
+        let Ok(item) = env.get_object_array_element(array, index) else {
+            break;
+        };
+        let item = JString::from(item);
+        items.push(string(env, &item));
+        let _ = env.delete_local_ref(item);
+    }
+    items
+}
+
+fn utf16_len(text: &str) -> jint {
+    text.encode_utf16().count() as jint
+}
+
+fn caps_mode(mode: jint) -> CapsMode {
+    match mode {
+        1 => CapsMode::Characters,
+        2 => CapsMode::Words,
+        3 => CapsMode::Sentences,
+        _ => CapsMode::None,
+    }
+}
+
+/// Mode: 0 none, 1 characters, 2 words, 3 sentences.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_autoCapitalize(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    mode: jint,
+) -> jboolean {
+    let before = string(&mut env, &before);
+    text::auto_capitalize(&before, caps_mode(mode)).into()
+}
+
+/// `{"length": <UTF-16 units to replace>, "text": <replacement>}`, or null.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_capitalizedWord(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    complete: jboolean,
+    words: JObjectArray,
+) -> jstring {
+    let before = string(&mut env, &before);
+    let words = string_array(&mut env, &words);
+    match text::capitalized_word(&before, complete != 0, &words) {
+        Some((start, fixed)) => java_string(
+            &mut env,
+            json!({"length": utf16_len(&before[start..]), "text": fixed}).to_string(),
+        ),
+        None => std::ptr::null_mut(),
     }
 }
 

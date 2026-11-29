@@ -35,4 +35,8 @@
     <string name="key_options">Keyboard options</string>
     <string name="key_alternate">Type %1$s</string>
     <string name="key_suggestion">Suggestion: %1$s</string>
+
+    <string name="settings_text_correction">Text correction</string>
+    <string name="settings_auto_caps">Auto-capitalization</string>
+    <string name="settings_auto_caps_summary">Capitalize the first word of each sentence, and “I” in English</string>
 </resources>
