@@ -35,7 +35,7 @@ internal object BasicEnglish {
                     Key("?123", action = KeyAction.SYMBOLS, width = 1.5f),
                     Key(",", output = ","),
                     Key("", action = KeyAction.SPACE, width = 5f),
-                    Key(".", output = "."),
+                    Key(".", output = ".", longPress = listOf(",", "?", "!", "'", "\"", ":", ";", "-", "(", ")")),
                     Key("↵", action = KeyAction.ENTER, width = 1.5f)
                 ))
             )))
