@@ -34,6 +34,7 @@ import `in`.unsigned.keyboard.layout.ComputedKey
 import `in`.unsigned.keyboard.layout.KeyAction
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutEngine
+import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.SymbolPages
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.theme.KeyVisualStyle
@@ -86,6 +87,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private var pressedKey: ComputedKey? = null
     private var longPressFired = false
+    private val popup = KeyPopup(this)
 
     private val keyNormalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val keyFunctionalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -119,7 +121,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val repeatDelete = object : Runnable {
         override fun run() {
             if (pressedKey?.key?.action == KeyAction.DELETE) {
-                performHapticFeedback()
+                keyFeedback()
                 listener?.onDelete()
                 handler.postDelayed(this, 50)
             }
@@ -127,7 +129,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
     private val longPress = Runnable {
         val key = pressedKey ?: return@Runnable
-        longPressFired = performKeyLongClick(key)
+        longPressFired = if (key.key.action == null && key.key.longPress.isNotEmpty()) {
+            keyFeedback()
+            popup.show(key.bounds, alternates(key), 0)
+            true
+        } else performKeyLongClick(key)
     }
 
     private val accessibility = object : ExploreByTouchHelper(this) {
@@ -164,6 +170,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 node.isLongClickable = true
                 node.addAction(AccessibilityActionCompat(AccessibilityNodeInfo.ACTION_LONG_CLICK, label))
             }
+            if (key?.key?.action == null) key?.let(::alternates)?.forEachIndexed { i, text ->
+                node.addAction(AccessibilityActionCompat(ALTERNATE_ACTION_START + i, context.getString(R.string.key_alternate, text)))
+            }
         }
 
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
@@ -174,9 +183,14 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 return true
             }
             val key = computedKeys.getOrNull(id) ?: return false
+            alternates(key).getOrNull(action - ALTERNATE_ACTION_START)?.takeIf { key.key.action == null }?.let {
+                keyFeedback()
+                typeAlternate(it)
+                return true
+            }
             return when (action) {
                 AccessibilityNodeInfo.ACTION_CLICK -> {
-                    performHapticFeedback()
+                    keyFeedback()
                     playSoundEffect()
                     activateKey(key)
                     true
@@ -306,6 +320,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             setShadowLayer(4f, 0f, 2f, colorScheme.shadow)
         }
         backgroundPaint.color = colorScheme.keyboardBackground
+        popup.setColors(colorScheme)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -365,7 +380,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val y = key.bounds.centerY() - (paint.descent() + paint.ascent()) / 2
         canvas.drawText(label, key.bounds.centerX(), y, paint)
 
-        key.key.longPress.firstOrNull()?.takeIf { key.key.action == null }?.let { hint ->
+        key.key.longPress.firstOrNull()?.takeIf {
+            key.key.action == null && !(activeLayout.input == LayoutInput.LATIN && it.first().isLetter())
+        }?.let { hint ->
             canvas.drawText(hint, key.bounds.right - 18f, key.bounds.top + 30f, hintPaint)
         }
     }
@@ -465,16 +482,30 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         candidateCells.firstOrNull { it.first.contains(x, y) }?.second
 
     private fun selectCandidate(index: Int) {
-        performHapticFeedback()
+        keyFeedback()
         listener?.onCandidateSelected(index)
     }
 
     private fun performKeyLongClick(key: ComputedKey): Boolean {
         if (longClickLabel(key) == null) return false
-        performHapticFeedback()
+        keyFeedback()
         if (key.key.action == KeyAction.NEXT_INPUT_METHOD) showInputMethodPicker()
-        else listener?.onText(key.key.longPress.first(), null)
+        else typeAlternate(alternates(key).first())
         return true
+    }
+
+    private fun alternates(key: ComputedKey): List<String> {
+        val shifted = isShifted || capsLock
+        return key.key.longPress.map { if (shifted) it.uppercase() else it }.distinct()
+    }
+
+    private fun typeAlternate(text: String) {
+        listener?.onText(text, null)
+        if (isShifted) {
+            isShifted = false
+            autoShifted = false
+            updateLayout()
+        }
     }
 
     private fun activatesOnDown(key: ComputedKey) = when (key.key.action) {
@@ -494,7 +525,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val key = computedKeys.find { it.bounds.contains(event.x, event.y) } ?: return true
                 pressedKey = key
                 longPressFired = false
-                performHapticFeedback()
+                keyFeedback()
                 playSoundEffect()
                 when (key.key.action) {
                     KeyAction.DELETE -> {
@@ -506,11 +537,22 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 }
                 invalidate()
             }
+            MotionEvent.ACTION_MOVE -> {
+                val key = pressedKey ?: return true
+                if (popup.isShowing) popup.select(event.x, event.y, key.bounds.bottom + key.bounds.height())
+            }
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(repeatDelete)
                 handler.removeCallbacks(longPress)
                 val key = pressedKey
                 pressedKey = null
+                if (popup.isShowing) {
+                    val choice = popup.items.getOrNull(popup.selected)
+                    popup.dismiss()
+                    choice?.let(::typeAlternate)
+                    invalidate()
+                    return true
+                }
                 if (key != null && !longPressFired && !activatesOnDown(key) && key.bounds.contains(event.x, event.y)) {
                     activateKey(key)
                 }
@@ -573,6 +615,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private fun cancelPress() {
         handler.removeCallbacks(repeatDelete)
         handler.removeCallbacks(longPress)
+        popup.dismiss()
         pressedKey = null
     }
 
@@ -624,7 +667,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         popup.showAtLocation(this, Gravity.CENTER, 0, 0)
     }
 
-    private fun performHapticFeedback() {
+    private fun keyFeedback() {
         if (!vibrationEnabled) return
         val v = vibrator ?: return
         try {
@@ -649,5 +692,6 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
     private companion object {
         const val CANDIDATE_ID_START = 100_000
+        const val ALTERNATE_ACTION_START = 0x00A0_0000
     }
 }

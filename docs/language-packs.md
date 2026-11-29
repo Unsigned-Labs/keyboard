@@ -69,8 +69,9 @@ A custom scheme is just another transliteration pack plus an input method that p
   `input: direct` keys type their output as is.
 - Key fields: `label` (defaults to `output`), `output`, `shift` (`{label, output}`; Latin keys
   default to upper case), `after_consonant` (typed instead of `output` right after one of
-  `composition.consonants`, so `আ` becomes the sign `া`), `long_press` (the first entry is typed on
-  a long press), `width` in key units, `action` and `target`.
+  `composition.consonants`, so `আ` becomes the sign `া`), `long_press` (alternatives offered in
+  a popup on a long press: slide to one and release; the first is preselected and, unless it is a
+  letter on a Latin layout, drawn as the key's hint), `width` in key units, `action` and `target`.
 - Actions: `shift`, `delete`, `enter`, `space`, `page` (to `target`), `symbols` (the app's own
   numbers and symbols pages) and `next_input_method`.
 - Rows are centred; every key on a page shares one key unit, sized so the widest row fits.
