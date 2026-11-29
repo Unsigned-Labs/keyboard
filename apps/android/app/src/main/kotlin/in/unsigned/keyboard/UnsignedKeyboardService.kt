@@ -45,6 +45,14 @@ class UnsignedKeyboardService : InputMethodService() {
     private var swipeLengths = IntArray(0)
     private var swipeSelected = 0
     private var slideCursor = -1
+    private var displayedComposition = ""
+    private var pendingUndo: VerifiedEdit? = null
+    private val rejectedCorrections = mutableSetOf<Pair<String, String>>()
+
+    private fun resetEditorEdits() {
+        pendingUndo = null
+        rejectedCorrections.clear()
+    }
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -72,6 +80,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        resetEditorEdits()
         PackRepository.ensureLoaded(this)
         applyPreferences()
         composing.clear()
@@ -99,12 +108,14 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        pendingUndo = null
         finishComposing()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
+        resetEditorEdits()
         composing.clear()
         setCandidates(emptyList())
     }
@@ -114,6 +125,7 @@ class UnsignedKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (pendingUndo?.atCursor(newSelStart, newSelEnd) == false) pendingUndo = null
         selectionStart = newSelStart
         selectionEnd = newSelEnd
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
@@ -150,6 +162,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val hasEnglishSuggestions get() = english && (englishDictionary != null || personalWords.isNotEmpty())
 
     private fun toggleIncognito() {
+        pendingUndo = null
         if (incognitoRequired) return
         finishComposing()
         // Persist the user's switch, never their input or private-session language selection.
@@ -170,6 +183,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Switch to an input method, falling back to the first enabled one. */
     private fun activate(id: String?, remember: Boolean = true) {
+        pendingUndo = null
         if (editorLayout != null) return
         finishComposing()
         val enabled = enabledInputMethods()
@@ -247,6 +261,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun typeText(text: String, afterConsonant: String?) {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         if (punctuationTyped && editorLayout == null && prefs.getBoolean(PREF_AUTOSPACE, false)) {
@@ -287,6 +302,15 @@ class UnsignedKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false
+        val undo = pendingUndo
+        pendingUndo = null
+        if (undo != null && undo.matches(ic.snapshot()) && ic.deleteSurroundingText(undo.insertedLength, 0)) {
+            ic.commitText(undo.replacement, 1)
+            inputMethod?.let {
+                if (rejectedCorrections.size < 128) rejectedCorrections.add(it.id to undo.replacement)
+            }
+            return
+        }
         if (composing.isNotEmpty()) {
             composing.deleteCharAt(composing.length - 1)
             if (composing.isEmpty()) {
@@ -323,6 +347,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Holding Backspace long enough deletes whole words. */
     private fun deleteWord() {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false
@@ -338,6 +363,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun selectWordsBack(words: Int) {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         if (swipeAnchor < 0) {
             finishComposing()
@@ -351,6 +377,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun moveCursor(graphemes: Int) {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         finishComposing()
         if (slideCursor < 0) slideCursor = if (graphemes < 0) selectionStart else selectionEnd
@@ -400,6 +427,7 @@ class UnsignedKeyboardService : InputMethodService() {
             ?: im.transliterationId?.let { Engine.transliterate(it, typed) }
             ?: typed)
         setCandidates(list)
+        displayedComposition = shown
         ic.setComposingText(shown, 1)
     }
 
@@ -410,6 +438,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Commits a candidate from the strip, followed by a space. */
     private fun pickCandidate(index: Int) {
+        pendingUndo = null
         if (!suggestionsEnabled || composing.isEmpty()) return
         val ic = currentInputConnection ?: return
         val text = candidates.getOrNull(index) ?: return
@@ -430,6 +459,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         punctuationTyped = false
         val now = SystemClock.uptimeMillis()
@@ -449,7 +479,17 @@ class UnsignedKeyboardService : InputMethodService() {
             prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
             val correction = if (english) Engine.latinCorrection(im.id, typed)
                 else Engine.phoneticCorrection(im.id, typed)
-            correction?.let { ic.setComposingText(it, 1) }
+            if (correction != null && (im.id to displayedComposition) !in rejectedCorrections) {
+                val before = ic.snapshot()
+                val old = displayedComposition
+                val inserted = "$correction "
+                composing.clear()
+                setCandidates(emptyList())
+                if (ic.commitText(inserted, 1)) {
+                    pendingUndo = VerifiedEdit.create(before, ic.snapshot(), old, inserted, old)
+                }
+                return
+            }
         }
         commitWithSeparator(" ")
     }
@@ -462,6 +502,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun enter() {
+        pendingUndo = null
         val ic: InputConnection = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false
