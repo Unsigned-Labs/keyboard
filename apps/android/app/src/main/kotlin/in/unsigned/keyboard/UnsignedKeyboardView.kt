@@ -67,6 +67,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         fun onNextInputMethod()
         fun onInputMethodSelected(id: String)
         fun onCandidateSelected(index: Int)
+        fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean
         fun onToggleIncognito()
     }
 
@@ -660,7 +661,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                     return true
                 }
                 if (key != null && !longPressFired && !activatesOnDown(key) && key.bounds.contains(event.x, event.y)) {
-                    activateKey(key)
+                    activateKey(biasedKey(key, event.x))
                 }
                 invalidate()
             }
@@ -695,6 +696,23 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             else -> {}
         }
         updateLayout()
+    }
+
+    /** Only taps just inside a left/right letter edge can be reassigned. Holds and drag gestures cannot. */
+    private fun biasedKey(primary: ComputedKey, x: Float): ComputedKey {
+        fun letter(key: ComputedKey) = key.key.takeIf { it.action == null }
+            ?.outputFor(isShifted || capsLock)?.singleOrNull()?.takeIf { it in 'a'..'z' || it in 'A'..'Z' }
+        val base = letter(primary) ?: return primary
+        val rect = primary.bounds
+        val left = x < rect.centerX()
+        val distance = if (left) x - rect.left else rect.right - x
+        if (distance > rect.width() * 0.12f || kotlin.math.abs(downX - x) > rect.width() * 0.12f) return primary
+        val next = computedKeys.firstOrNull {
+            it !== primary && it.bounds.top == rect.top && it.bounds.bottom == rect.bottom &&
+                (if (left) rect.left - it.bounds.right else it.bounds.left - rect.right) in 0f..7f
+        } ?: return primary
+        val alt = letter(next) ?: return primary
+        return if (listener?.preferAdjacentLetter(base, alt) == true) next else primary
     }
 
     private fun activateKey(key: ComputedKey) {

@@ -53,6 +53,8 @@ object Engine {
 
     external fun isBlockedWord(inputMethodId: String, word: String, blockOffensive: Boolean): Boolean
 
+    external fun preferAdjacentLetter(inputMethodId: String, prefix: String, primary: Int, alternate: Int): Boolean
+
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String
 }

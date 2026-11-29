@@ -134,6 +134,12 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="smart_key_hit_bias"
+            android:title="@string/pref_smart_hit"
+            android:summary="@string/pref_smart_hit_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="block_offensive_words"
             android:title="@string/pref_block_offensive"
             android:defaultValue="true"

@@ -64,9 +64,46 @@ pub fn latin(dict: &Dictionary, typed: &str) -> Option<String> {
     Some(corrected)
 }
 
+/// An opt-in touch bias must have positive dictionary evidence for only one side.
+pub(crate) fn prefer_adjacent(
+    dict: &Dictionary,
+    prefix: &str,
+    primary: char,
+    alternate: char,
+) -> bool {
+    if !(2..=16).contains(&prefix.len())
+        || !prefix.bytes().all(|c| c.is_ascii_alphabetic())
+        || !primary.is_ascii_alphabetic()
+        || !alternate.is_ascii_alphabetic()
+        || primary.eq_ignore_ascii_case(&alternate)
+    {
+        return false;
+    }
+    let prefix = prefix.to_ascii_lowercase();
+    let primary = format!("{prefix}{}", primary.to_ascii_lowercase());
+    let alternate = format!("{prefix}{}", alternate.to_ascii_lowercase());
+    !dict.has_prefix(&primary)
+        && (dict.count(&alternate).is_some_and(|n| n >= 12)
+            || dict
+                .completions(&alternate, 1)
+                .first()
+                .is_some_and(|(_, n)| *n >= 12))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hit_bias_requires_known_alternate_and_no_primary_evidence() {
+        let dict = Dictionary::from_words(
+            [("hello", 50), ("help", 20), ("held", 2)].map(|(w, n)| (w.into(), n)),
+        );
+        assert!(prefer_adjacent(&dict, "he", 'k', 'l'));
+        assert!(!prefer_adjacent(&dict, "hel", 'p', 'l'));
+        assert!(!prefer_adjacent(&dict, "h", 'w', 'e'));
+        assert!(!prefer_adjacent(&dict, "he", '.', 'l'));
+    }
 
     #[test]
     fn latin_corrects_a_strong_transposition_but_preserves_known_and_ambiguous_words() {

@@ -768,6 +768,29 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_isBlockedWord(
         .into()
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_preferAdjacentLetter(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    prefix: JString,
+    primary: jint,
+    alternate: jint,
+) -> jboolean {
+    let id = string(&mut env, &id);
+    let prefix = string(&mut env, &prefix);
+    let (Some(primary), Some(alternate)) = (
+        char::from_u32(primary as u32),
+        char::from_u32(alternate as u32),
+    ) else {
+        return 0;
+    };
+    state()
+        .active
+        .prefer_adjacent_letter(&id, &prefix, primary, alternate)
+        .into()
+}
+
 /// Ranked candidates for an input method's composing text, as a JSON array of {text, kind}.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_candidates(

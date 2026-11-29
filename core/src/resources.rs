@@ -232,6 +232,30 @@ impl PackStore {
         out
     }
 
+    pub fn prefer_adjacent_letter(
+        &self,
+        method: &str,
+        prefix: &str,
+        primary: char,
+        alternate: char,
+    ) -> bool {
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return false;
+        };
+        if im.input_method.transliteration.is_some()
+            || !im.language.script.eq_ignore_ascii_case("Latn")
+        {
+            return false;
+        }
+        im.input_method
+            .dictionary
+            .as_deref()
+            .and_then(|id| self.dictionaries.get(id))
+            .is_some_and(|dict| {
+                crate::correction::prefer_adjacent(dict, prefix, primary, alternate)
+            })
+    }
+
     /// A high-confidence correction for a Latin input method, not a completion.
     pub fn latin_correction(&self, method: &str, typed: &str) -> Option<String> {
         let Some(Pack::InputMethod(im)) = self.packs.get(method) else {

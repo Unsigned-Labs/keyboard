@@ -16,4 +16,6 @@
     <string name="pref_block_offensive">Block offensive suggestions</string>
     <string name="pref_block_words">Blocked words</string>
     <string name="pref_block_words_summary">Enter one word per line. You can still type these words.</string>
+    <string name="pref_smart_hit">Smart letter taps</string>
+    <string name="pref_smart_hit_summary">Use English dictionary evidence only near the boundary between two letter keys.</string>
 </resources>

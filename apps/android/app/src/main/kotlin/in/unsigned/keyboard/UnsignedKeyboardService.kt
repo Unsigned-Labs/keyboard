@@ -95,6 +95,11 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onInputMethodSelected(id: String) = activate(id)
             override fun onCandidateSelected(index: Int) = pickCandidate(index)
             override fun onToggleIncognito() = toggleIncognito()
+            override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
+                val im = inputMethod ?: return false
+                return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
+                    Engine.preferAdjacentLetter(im.id, composing.toString(), primary.code, alternate.code)
+            }
         })
         applyPreferences()
         return keyboardView
