@@ -92,6 +92,61 @@ pub fn autospace_after_punctuation(before: &str, next: &str) -> bool {
         && next.chars().next().is_some_and(char::is_alphabetic)
 }
 
+fn is_word(segment: &str) -> bool {
+    segment.chars().any(char::is_alphanumeric)
+}
+
+fn is_space(segment: &str) -> bool {
+    segment.chars().all(char::is_whitespace)
+}
+
+/// Where deleting one word back from the end of `before` starts: the spaces before the cursor,
+/// then one word or one run of punctuation. A line break ends the step, so it never joins lines
+/// with the word above. Boundaries are Unicode word boundaries, which never split a grapheme.
+pub fn previous_word_start(before: &str) -> usize {
+    let mut segments = before.split_word_bound_indices().rev().peekable();
+    let mut start = before.len();
+    while let Some(&(i, segment)) = segments.peek() {
+        if !is_space(segment) {
+            break;
+        }
+        start = i;
+        segments.next();
+        if segment.contains('\n') {
+            return start;
+        }
+    }
+    match segments.next() {
+        None => start,
+        Some((i, segment)) if is_word(segment) => i,
+        Some((mut i, _)) => {
+            while let Some(&(j, segment)) = segments.peek() {
+                if is_word(segment) || is_space(segment) {
+                    break;
+                }
+                i = j;
+                segments.next();
+            }
+            i
+        }
+    }
+}
+
+/// The starts of up to `limit` successive word deletions back from the end of `before`.
+pub fn previous_word_starts(before: &str, limit: usize) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut end = before.len();
+    while starts.len() < limit && end > 0 {
+        let start = previous_word_start(&before[..end]);
+        if start == end {
+            break;
+        }
+        starts.push(start);
+        end = start;
+    }
+    starts
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +190,21 @@ mod tests {
         assert!(!autospace_after_punctuation(" .", "t"));
         assert!(!autospace_after_punctuation("hi", "t"));
         assert!(!autospace_after_punctuation("hi,", "("));
+    }
+
+    #[test]
+    fn word_steps_take_spaces_then_a_word_or_punctuation() {
+        fn steps(t: &str) -> Vec<&str> {
+            previous_word_starts(t, 10).into_iter().map(|i| &t[i..]).collect()
+        }
+        assert_eq!(steps("one two  "), ["two  ", "one two  "]);
+        assert_eq!(steps("so... ok"), ["ok", "... ok", "so... ok"]);
+        assert_eq!(steps("আমি ভাষা।"), ["।", "ভাষা।", "আমি ভাষা।"]);
+        assert_eq!(steps("नमस्ते दुनिया"), ["दुनिया", "नमस्ते दुनिया"]);
+        assert_eq!(steps("it's 👍🏽"), ["👍🏽", "it's 👍🏽"]);
+        assert_eq!(steps("line\n  "), ["\n  ", "line\n  "]);
+        assert_eq!(previous_word_start(""), 0);
+        assert_eq!(previous_word_starts("a b c", 2).len(), 2);
     }
 
     #[test]

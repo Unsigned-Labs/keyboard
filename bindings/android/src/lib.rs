@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use jni::objects::{JByteArray, JClass, JObjectArray, JString};
+use jni::objects::{JByteArray, JClass, JIntArray, JObjectArray, JString};
 use jni::sys::{jboolean, jint, jstring};
 use jni::JNIEnv;
 use serde::de::{Error, IgnoredAny, SeqAccess, Visitor};
@@ -152,6 +152,26 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_autospaceAfterPunctuation(
     let before = string(&mut env, &before);
     let next = string(&mut env, &next);
     text::autospace_after_punctuation(&before, &next).into()
+}
+
+/// UTF-16 lengths from the starts of up to `limit` word deletions to the end of `before`.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_wordDeleteLengths<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    before: JString,
+    limit: jint,
+) -> JIntArray<'local> {
+    let before = string(&mut env, &before);
+    let lengths: Vec<jint> = text::previous_word_starts(&before, limit.max(0) as usize)
+        .into_iter()
+        .map(|start| utf16_len(&before[start..]))
+        .collect();
+    let Ok(array) = env.new_int_array(lengths.len() as jint) else {
+        return JIntArray::default();
+    };
+    let _ = env.set_int_array_region(&array, 0, &lengths);
+    array
 }
 
 #[derive(Default)]

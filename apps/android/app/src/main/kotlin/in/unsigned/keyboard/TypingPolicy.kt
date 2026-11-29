@@ -57,6 +57,7 @@ internal const val PREF_LONG_PRESS_DELAY = "long_press_delay_steps"
 internal const val LONG_PRESS_DELAY_STEP_MS = 50
 internal const val PREF_NUMBER_ROW = "number_row"
 internal const val PREF_KEY_PREVIEW = "key_preview"
+internal const val PREF_GESTURE_DELETE = "gesture_delete"
 internal const val PREF_DIGIT_HINTS = "digit_hints"
 
 /** The caps mode the editor asked for, as [Engine.autoCapitalize] takes it. */

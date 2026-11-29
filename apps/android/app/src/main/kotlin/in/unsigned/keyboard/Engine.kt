@@ -38,6 +38,8 @@ object Engine {
     external fun doubleSpaceFullStop(before: String): Boolean
     /** Whether [next] should be typed after a space because [before] ends with punctuation. */
     external fun autospaceAfterPunctuation(before: String, next: String): Boolean
+    /** UTF-16 lengths of up to [limit] successive word deletions back from the end of [before]. */
+    external fun wordDeleteLengths(before: String, limit: Int): IntArray
 
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String

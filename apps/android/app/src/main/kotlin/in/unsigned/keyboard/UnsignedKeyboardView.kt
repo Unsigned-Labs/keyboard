@@ -52,6 +52,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         /** A key that types text. [afterConsonant] is the alternative for direct layouts. */
         fun onText(text: String, afterConsonant: String?)
         fun onDelete()
+        fun onDeleteWord()
+        /** Backspace swipe: select [words] words back from where it started (0 = none). */
+        fun onDeleteSwipe(words: Int)
+        fun onDeleteSwipeEnd(delete: Boolean)
         fun onSpace()
         fun onEnter()
         fun onNextInputMethod()
@@ -90,6 +94,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val popup = KeyPopup(this)
     private val preview = KeyPopup(this)
     private var keyPreview = true
+    private var gestureDelete = true
+    private var downX = 0f
+    private var deleteRepeats = 0
+    private var swipeWords = -1
+    private val swipeThreshold = 16 * context.resources.displayMetrics.density
+    private val swipeWordStep = 24 * context.resources.displayMetrics.density
 
     private val keyNormalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val keyFunctionalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -123,10 +133,16 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val handler = Handler(Looper.getMainLooper())
     private val repeatDelete = object : Runnable {
         override fun run() {
-            if (pressedKey?.key?.action == KeyAction.DELETE) {
+            if (pressedKey?.key?.action == KeyAction.DELETE && swipeWords < 0) {
                 keyFeedback()
-                listener?.onDelete()
-                handler.postDelayed(this, 50)
+                deleteRepeats++
+                if (deleteRepeats > WORD_REPEAT_AFTER) {
+                    listener?.onDeleteWord()
+                    handler.postDelayed(this, 150)
+                } else {
+                    listener?.onDelete()
+                    handler.postDelayed(this, 50)
+                }
             }
         }
     }
@@ -285,6 +301,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     fun setLongPressDelay(ms: Int) {
         longPressDelay = ms.toLong()
+    }
+
+    fun setGestureDelete(enabled: Boolean) {
+        gestureDelete = enabled
     }
 
     fun setKeyPreview(enabled: Boolean) {
@@ -550,12 +570,16 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val key = computedKeys.find { it.bounds.contains(event.x, event.y) } ?: return true
                 pressedKey = key
                 longPressFired = false
+                downX = event.x
+                deleteRepeats = 0
+                swipeWords = -1
                 keyFeedback()
                 playSoundEffect()
                 if (keyPreview && key.key.action == null) preview.show(key.bounds, listOf(displayLabel(key)), -1, 1.3f)
                 when (key.key.action) {
                     KeyAction.DELETE -> {
-                        activateKey(key)
+                        // With swipe-to-delete a tap deletes on release, so a swipe deletes nothing extra.
+                        if (!gestureDelete) activateKey(key)
                         handler.postDelayed(repeatDelete, 400)
                     }
                     KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> activateKey(key)
@@ -566,6 +590,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> {
                 val key = pressedKey ?: return true
                 if (popup.isShowing) popup.select(event.x, event.y, key.bounds.bottom + key.bounds.height())
+                else if (key.key.action == KeyAction.DELETE && gestureDelete && deleteRepeats == 0) trackDeleteSwipe(event.x)
             }
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(repeatDelete)
@@ -573,6 +598,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val key = pressedKey
                 pressedKey = null
                 preview.dismiss()
+                if (key?.key?.action == KeyAction.DELETE) {
+                    when {
+                        swipeWords >= 0 -> listener?.onDeleteSwipeEnd(true)
+                        gestureDelete && deleteRepeats == 0 -> activateKey(key)
+                    }
+                    swipeWords = -1
+                    invalidate()
+                    return true
+                }
                 if (popup.isShowing) {
                     val choice = popup.items.getOrNull(popup.selected)
                     popup.dismiss()
@@ -639,7 +673,21 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         }
     }
 
+    private fun trackDeleteSwipe(x: Float) {
+        val distance = downX - x
+        if (swipeWords < 0 && distance < swipeThreshold) return
+        if (swipeWords < 0) handler.removeCallbacks(repeatDelete)
+        val words = if (distance < swipeThreshold) 0 else ((distance - swipeThreshold) / swipeWordStep).toInt() + 1
+        if (words != swipeWords) {
+            swipeWords = words
+            keyFeedback()
+            listener?.onDeleteSwipe(words)
+        }
+    }
+
     private fun cancelPress() {
+        if (swipeWords >= 0) listener?.onDeleteSwipeEnd(false)
+        swipeWords = -1
         handler.removeCallbacks(repeatDelete)
         handler.removeCallbacks(longPress)
         popup.dismiss()
@@ -720,6 +768,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
     companion object {
         const val DEFAULT_LONG_PRESS_DELAY = 300
+        private const val WORD_REPEAT_AFTER = 20
         private const val CANDIDATE_ID_START = 100_000
         private const val ALTERNATE_ACTION_START = 0x00A0_0000
     }

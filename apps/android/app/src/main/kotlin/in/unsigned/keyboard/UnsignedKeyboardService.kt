@@ -38,6 +38,11 @@ class UnsignedKeyboardService : InputMethodService() {
     private var capsMode = 0
     private var lastSpaceAt = 0L
     private var punctuationTyped = false
+    private var selectionStart = -1
+    private var selectionEnd = -1
+    private var swipeAnchor = -1
+    private var swipeLengths = IntArray(0)
+    private var swipeSelected = 0
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -47,6 +52,9 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setOnKeyboardActionListener(object : UnsignedKeyboardView.Listener {
             override fun onText(text: String, afterConsonant: String?) = typeText(text, afterConsonant)
             override fun onDelete() = delete()
+            override fun onDeleteWord() = deleteWord()
+            override fun onDeleteSwipe(words: Int) = selectWordsBack(words)
+            override fun onDeleteSwipeEnd(delete: Boolean) = endWordSelection(delete)
             override fun onSpace() = space()
             override fun onEnter() = enter()
             override fun onNextInputMethod() = switchToNext()
@@ -68,6 +76,9 @@ class UnsignedKeyboardService : InputMethodService() {
         incognitoRequired = editorRequiresIncognito(inputType, imeOptions)
         fieldAllowsSuggestions = editorAllowsSuggestions(inputType)
         capsMode = editorCapsMode(inputType)
+        selectionStart = info?.initialSelStart ?: -1
+        selectionEnd = info?.initialSelEnd ?: -1
+        swipeAnchor = -1
         action = editorKeyAction(imeOptions, info?.actionId ?: 0, info?.actionLabel)
         keyboardView.setEnterLabel(action?.let { it.customLabel ?: getString(it.label) })
         val temporaryLayout = EditorLayouts.forInputType(inputType)
@@ -99,6 +110,8 @@ class UnsignedKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        selectionStart = newSelStart
+        selectionEnd = newSelEnd
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             finishComposing()
         }
@@ -114,6 +127,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setTheme(if (AppTheme.isDark(this)) KeyboardTheme.DEFAULT_DARK else KeyboardTheme.DEFAULT_LIGHT)
         keyboardView.setFeedbackPreferences(prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true))
         keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
+        keyboardView.setGestureDelete(prefs.getBoolean(PREF_GESTURE_DELETE, true))
         val delaySteps = prefs.getInt(PREF_LONG_PRESS_DELAY, UnsignedKeyboardView.DEFAULT_LONG_PRESS_DELAY / LONG_PRESS_DELAY_STEP_MS)
         keyboardView.setLongPressDelay(delaySteps * LONG_PRESS_DELAY_STEP_MS)
     }
@@ -299,6 +313,44 @@ class UnsignedKeyboardService : InputMethodService() {
         if (!ic.deleteSurroundingTextInCodePoints(1, 0)) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
+    /** Holding Backspace long enough deletes whole words. */
+    private fun deleteWord() {
+        val ic = currentInputConnection ?: return
+        lastSpaceAt = 0
+        punctuationTyped = false
+        if (composing.isNotEmpty() || !ic.getSelectedText(0).isNullOrEmpty()) {
+            composing.clear()
+            ic.commitText("", 1)
+            setCandidates(emptyList())
+            return
+        }
+        val before = ic.getTextBeforeCursor(WORD_CONTEXT, 0)?.toString().orEmpty()
+        val length = Engine.wordDeleteLengths(before, 1).firstOrNull()
+        if (length == null || !ic.deleteSurroundingText(length, 0)) delete()
+    }
+
+    private fun selectWordsBack(words: Int) {
+        val ic = currentInputConnection ?: return
+        if (swipeAnchor < 0) {
+            finishComposing()
+            if (selectionStart < 0) return
+            swipeAnchor = selectionStart
+            val before = ic.getTextBeforeCursor(WORD_CONTEXT, 0)?.toString().orEmpty()
+            swipeLengths = Engine.wordDeleteLengths(before, MAX_SWIPE_WORDS)
+        }
+        swipeSelected = if (words == 0 || swipeLengths.isEmpty()) 0 else swipeLengths[minOf(words, swipeLengths.size) - 1]
+        ic.setSelection(swipeAnchor - swipeSelected, swipeAnchor)
+    }
+
+    private fun endWordSelection(delete: Boolean) {
+        val ic = currentInputConnection
+        if (ic != null && swipeAnchor >= 0) {
+            if (delete && swipeSelected > 0) ic.commitText("", 1) else ic.setSelection(swipeAnchor, swipeAnchor)
+        }
+        swipeAnchor = -1
+        swipeSelected = 0
+    }
+
     /** Phonetic input shows its best transliteration. English stays verbatim until a tap. */
     private fun showComposing(ic: InputConnection) {
         val im = inputMethod ?: return
@@ -394,6 +446,8 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val CANDIDATE_LIMIT = 8
         private const val MAX_DELETE_CONTEXT = 4096
         private const val CAPS_CONTEXT = 64
+        private const val WORD_CONTEXT = 1024
+        private const val MAX_SWIPE_WORDS = 64
         private const val DOUBLE_SPACE_MS = 1100L
     }
 }
