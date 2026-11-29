@@ -142,6 +142,18 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_doubleSpaceFullStop(
     text::double_space_full_stop(&before).into()
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_autospaceAfterPunctuation(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    next: JString,
+) -> jboolean {
+    let before = string(&mut env, &before);
+    let next = string(&mut env, &next);
+    text::autospace_after_punctuation(&before, &next).into()
+}
+
 #[derive(Default)]
 struct EngineState {
     active: PackStore,

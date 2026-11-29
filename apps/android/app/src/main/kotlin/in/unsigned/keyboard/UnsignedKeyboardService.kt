@@ -36,6 +36,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private var action: EditorKeyAction? = null
     private var capsMode = 0
     private var lastSpaceAt = 0L
+    private var punctuationTyped = false
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -217,6 +218,11 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun typeText(text: String, afterConsonant: String?) {
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
+        if (punctuationTyped && editorLayout == null && prefs.getBoolean(PREF_AUTOSPACE, false)) {
+            val before = ic.getTextBeforeCursor(2, 0)?.toString()
+            if (before != null && Engine.autospaceAfterPunctuation(before, text)) ic.commitText(" ", 1)
+        }
+        punctuationTyped = false
         if (editorLayout != null) {
             ic.commitText(text, 1)
             return
@@ -232,7 +238,8 @@ class UnsignedKeyboardService : InputMethodService() {
             return
         }
 
-        if (endsWord(text)) capitalizeEndedWord(ic)
+        punctuationTyped = endsWord(text)
+        if (punctuationTyped) capitalizeEndedWord(ic)
         finishComposing()
         val current = layout
         if (afterConsonant != null && current != null && current.input == LayoutInput.DIRECT) {
@@ -248,6 +255,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun delete() {
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
+        punctuationTyped = false
         if (composing.isNotEmpty()) {
             composing.deleteCharAt(composing.length - 1)
             if (composing.isEmpty()) {
@@ -337,6 +345,7 @@ class UnsignedKeyboardService : InputMethodService() {
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
         val ic = currentInputConnection ?: return
+        punctuationTyped = false
         val now = SystemClock.uptimeMillis()
         val doubled = composing.isEmpty() && now - lastSpaceAt < DOUBLE_SPACE_MS
         lastSpaceAt = now
@@ -361,6 +370,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun enter() {
         val ic: InputConnection = currentInputConnection ?: return
         lastSpaceAt = 0
+        punctuationTyped = false
         capitalizeEndedWord(ic)
         finishComposing()
         val editorAction = action

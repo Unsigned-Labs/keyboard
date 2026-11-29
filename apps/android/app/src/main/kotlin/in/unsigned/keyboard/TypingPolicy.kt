@@ -52,6 +52,7 @@ internal fun editorKeyAction(options: Int, actionId: Int = 0, actionLabel: CharS
 
 internal const val PREF_AUTO_CAPS = "auto_capitalization"
 internal const val PREF_DOUBLE_SPACE = "double_space_period"
+internal const val PREF_AUTOSPACE = "autospace_punctuation"
 
 /** The caps mode the editor asked for, as [Engine.autoCapitalize] takes it. */
 internal fun editorCapsMode(inputType: Int): Int {

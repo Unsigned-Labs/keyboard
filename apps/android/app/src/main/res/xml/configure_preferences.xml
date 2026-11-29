@@ -43,6 +43,12 @@
             android:summary="@string/settings_double_space_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="autospace_punctuation"
+            android:title="@string/settings_autospace"
+            android:summary="@string/settings_autospace_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_typing_privacy" app:iconSpaceReserved="false">

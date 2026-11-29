@@ -36,6 +36,8 @@ object Engine {
     external fun capitalizedWord(before: String, complete: Boolean, words: Array<String>): String?
     /** Whether a second space after [before] becomes a full stop. */
     external fun doubleSpaceFullStop(before: String): Boolean
+    /** Whether [next] should be typed after a space because [before] ends with punctuation. */
+    external fun autospaceAfterPunctuation(before: String, next: String): Boolean
 
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String

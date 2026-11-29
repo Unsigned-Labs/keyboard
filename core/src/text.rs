@@ -81,6 +81,17 @@ pub fn double_space_full_stop(before: &str) -> bool {
         .is_some_and(char::is_alphanumeric)
 }
 
+const AUTOSPACE: &[char] = &['.', ',', '?', '!', ':', ';', '।', '॥'];
+
+/// Whether to insert a space before `next` because `before` ends with punctuation typed right
+/// after a word (`hi,` + `t` → `hi, t`; `3.` + `5` stays `3.5`).
+pub fn autospace_after_punctuation(before: &str, next: &str) -> bool {
+    let mut chars = before.chars().rev();
+    chars.next().is_some_and(|c| AUTOSPACE.contains(&c))
+        && chars.next().is_some_and(|c| !c.is_whitespace())
+        && next.chars().next().is_some_and(char::is_alphabetic)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -112,6 +123,18 @@ mod tests {
         for no in ["", " ", "hello", "hello  ", "hello. ", "hello, ", "ঘৰ। "] {
             assert!(!double_space_full_stop(no), "{no:?}");
         }
+    }
+
+    #[test]
+    fn autospace_only_between_punctuation_and_a_letter() {
+        assert!(autospace_after_punctuation("hi,", "t"));
+        assert!(autospace_after_punctuation("ঘৰ।", "ক"));
+        assert!(autospace_after_punctuation("Hi!", "Y"));
+        assert!(!autospace_after_punctuation("3.", "5"));
+        assert!(!autospace_after_punctuation("hi, ", "t"));
+        assert!(!autospace_after_punctuation(" .", "t"));
+        assert!(!autospace_after_punctuation("hi", "t"));
+        assert!(!autospace_after_punctuation("hi,", "("));
     }
 
     #[test]

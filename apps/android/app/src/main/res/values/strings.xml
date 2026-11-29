@@ -40,5 +40,7 @@
     <string name="settings_auto_caps">Auto-capitalization</string>
     <string name="settings_auto_caps_summary">Capitalize the first word of each sentence, and “I” in English</string>
     <string name="settings_double_space">Double-space full stop</string>
+    <string name="settings_autospace">Autospace after punctuation</string>
+    <string name="settings_autospace_summary">Add a space after , . ? ! : ; when you start the next word</string>
     <string name="settings_double_space_summary">Two taps on the space bar type a full stop and a space (। in Indic scripts)</string>
 </resources>
