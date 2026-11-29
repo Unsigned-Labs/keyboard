@@ -12,6 +12,7 @@ import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
+import `in`.unsigned.keyboard.layout.withDigits
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
@@ -76,7 +77,7 @@ class UnsignedKeyboardService : InputMethodService() {
         } else {
             setCandidates(emptyList())
             keyboardView.setInputMethods(emptyList(), null)
-            keyboardView.setLayout(temporaryLayout, "🌐")
+            keyboardView.setLayout(withDigitKeys(temporaryLayout), "🌐")
             updateSuggestionUi()
         }
         updateShiftState()
@@ -166,10 +167,15 @@ class UnsignedKeyboardService : InputMethodService() {
         if (remember && !incognito && !im.fallback) prefs.edit().putString(PREF_INPUT_METHOD, im.id).apply()
 
         keyboardView.setInputMethods(enabled, im.id)
-        keyboardView.setLayout(imLayout, im.shortLabel)
+        keyboardView.setLayout(withDigitKeys(imLayout), im.shortLabel)
         updateSuggestionUi()
         updateShiftState()
     }
+
+    private fun withDigitKeys(layout: KeyboardLayout): KeyboardLayout =
+        if (layout.id == EditorLayouts.PAD_ID) layout else {
+            layout.withDigits(prefs.getBoolean(PREF_NUMBER_ROW, false), prefs.getBoolean(PREF_DIGIT_HINTS, true))
+        }
 
     private val autoCaps
         get() = editorLayout == null && prefs.getBoolean(PREF_AUTO_CAPS, true) &&

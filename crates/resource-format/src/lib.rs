@@ -395,6 +395,9 @@ pub struct KeyboardLayout {
     pub composition: Composition,
     /// The first page is shown first.
     pub pages: Vec<LayoutPage>,
+    /// The script's digits 0 to 9, for the number row and the top-row digit hints.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub digits: Vec<String>,
 }
 
 impl KeyboardLayout {
@@ -405,6 +408,17 @@ impl KeyboardLayout {
                 format!("{path}.pages"),
                 "must have at least one page",
             ));
+        }
+        if !self.digits.is_empty() {
+            if self.digits.len() != 10 {
+                return Err(ValidationError::new(
+                    format!("{path}.digits"),
+                    "must list ten digits, 0 to 9",
+                ));
+            }
+            for (i, digit) in self.digits.iter().enumerate() {
+                validate_non_empty(digit, &format!("{path}.digits[{i}]"))?;
+            }
         }
         let ids: HashSet<&str> = self.pages.iter().map(|p| p.id.as_str()).collect();
         if ids.len() != self.pages.len() {
@@ -895,6 +909,19 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("target"), "{err}");
+    }
+
+    #[test]
+    fn layout_digits_list_zero_to_nine() {
+        let digits = r#""digits": ["০","১","২","৩","৪","৫","৬","৭","৮","৯"], "pages""#;
+        let ok = LAYOUT.replace("\"pages\"", digits);
+        let Pack::KeyboardLayout(layout) = Pack::from_json_slice(ok.as_bytes()).unwrap() else {
+            panic!("expected a layout")
+        };
+        assert_eq!(layout.layout.digits[1], "১");
+        let short = ok.replace(r#","৯""#, "");
+        let err = Pack::from_json_slice(short.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("layout.digits"), "{err}");
     }
 
     #[test]

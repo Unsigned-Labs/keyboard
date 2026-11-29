@@ -378,18 +378,29 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             style == KeyVisualStyle.FUNCTIONAL -> textSecondaryPaint
             else -> textPrimaryPaint
         }
-        paint.textSize = if (style == KeyVisualStyle.FUNCTIONAL) 44f else 56f
+        val hint = key.key.longPress.firstOrNull()?.takeIf {
+            key.key.action == null && !(activeLayout.input == LayoutInput.LATIN && it.first().isLetter())
+        }
+        paint.textSize = when {
+            hint != null -> (key.bounds.height() * 0.69f).coerceAtMost(44f)
+            style == KeyVisualStyle.FUNCTIONAL -> 44f
+            else -> 56f
+        }
         val maxWidth = key.bounds.width() * 0.8f
         while (paint.measureText(label) > maxWidth && paint.textSize > 20f) paint.textSize -= 2f
 
-        val y = key.bounds.centerY() - (paint.descent() + paint.ascent()) / 2
+        val labelCenter = if (hint == null) key.bounds.centerY() else key.bounds.top + key.bounds.height() * 0.62f
+        val y = labelCenter - (paint.descent() + paint.ascent()) / 2
         canvas.drawText(label, key.bounds.centerX(), y, paint)
 
-        key.key.longPress.firstOrNull()?.takeIf {
-            key.key.action == null && !(activeLayout.input == LayoutInput.LATIN && it.first().isLetter())
-        }?.let { hint ->
-            canvas.drawText(hint, key.bounds.right - 18f, key.bounds.top + 30f, hintPaint)
-        }
+        if (hint != null) drawKeyHint(canvas, key, hint)
+    }
+
+    private fun drawKeyHint(canvas: Canvas, key: ComputedKey, hint: String) {
+        hintPaint.textSize = (key.bounds.height() * 0.3f).coerceAtMost(28f)
+        val halfWidth = hintPaint.measureText(hint) / 2
+        canvas.drawText(hint, key.bounds.right - 5f - halfWidth, key.bounds.top - hintPaint.ascent(), hintPaint)
+        hintPaint.textSize = 28f
     }
 
     /** The strip and key geometry are computed before drawing or hit-testing either. */

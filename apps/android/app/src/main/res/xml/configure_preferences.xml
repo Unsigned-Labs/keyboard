@@ -52,6 +52,18 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_keys" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="number_row"
+            android:title="@string/settings_number_row"
+            android:summary="@string/settings_number_row_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="digit_hints"
+            android:title="@string/settings_digit_hints"
+            android:summary="@string/settings_digit_hints_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
         <SeekBarPreference
             android:key="long_press_delay_steps"
             android:title="@string/settings_long_press_delay"

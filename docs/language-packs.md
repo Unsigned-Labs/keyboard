@@ -72,6 +72,8 @@ A custom scheme is just another transliteration pack plus an input method that p
   `composition.consonants`, so `আ` becomes the sign `া`), `long_press` (alternatives offered in
   a popup on a long press: slide to one and release; the first is preselected and, unless it is a
   letter on a Latin layout, drawn as the key's hint), `width` in key units, `action` and `target`.
+- `digits` (optional): the script's ten digits, 0 to 9. The number row and the digit hints on
+  the top letter row use them, with the Latin digit on long press; without it they are 0–9.
 - Actions: `shift`, `delete`, `enter`, `space`, `page` (to `target`), `symbols` (the app's own
   numbers and symbols pages) and `next_input_method`.
 - Rows are centred; every key on a page shares one key unit, sized so the widest row fits.

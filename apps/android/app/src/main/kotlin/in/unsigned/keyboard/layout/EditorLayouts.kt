@@ -5,6 +5,8 @@ import `in`.unsigned.keyboard.packs.BasicEnglish
 
 /** Transient layouts selected by the editor, never by the saved typing-style setting. */
 internal object EditorLayouts {
+    const val PAD_ID = "editor:pad"
+
     fun forInputType(type: Int): KeyboardLayout? {
         val variation = type and InputType.TYPE_MASK_VARIATION
         return when (type and InputType.TYPE_MASK_CLASS) {
@@ -54,6 +56,6 @@ internal object EditorLayouts {
         } else {
             listOf(fullRow(chars(left + "0" + right) + listOf(delete, enter)))
         }
-        return KeyboardLayout("editor:pad", "Number pad", LayoutInput.LATIN, emptySet(), listOf(LayoutPage("pad", rows)))
+        return KeyboardLayout(PAD_ID, "Number pad", LayoutInput.LATIN, emptySet(), listOf(LayoutPage("pad", rows)))
     }
 }

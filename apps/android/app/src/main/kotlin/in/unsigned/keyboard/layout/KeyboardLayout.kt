@@ -54,7 +54,9 @@ data class KeyboardLayout(
     val name: String,
     val input: LayoutInput,
     val consonants: Set<String>,
-    val pages: List<LayoutPage>
+    val pages: List<LayoutPage>,
+    /** The script's digits 0 to 9, or empty for Latin digits. */
+    val digits: List<String> = emptyList()
 ) {
     fun page(id: String?): LayoutPage = pages.firstOrNull { it.id == id } ?: pages.first()
 
@@ -70,6 +72,7 @@ data class KeyboardLayout(
                 name = layout.getString("name"),
                 input = if (layout.getString("input") == "direct") LayoutInput.DIRECT else LayoutInput.LATIN,
                 consonants = consonants.strings().toSet(),
+                digits = layout.optJSONArray("digits").strings(),
                 pages = layout.getJSONArray("pages").objects().map { page ->
                     LayoutPage(
                         id = page.getString("id"),
@@ -103,6 +106,32 @@ data class KeyboardLayout(
         private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
         private fun JSONArray?.strings() = if (this == null) emptyList() else (0 until length()).map { getString(it) }
     }
+}
+
+/**
+ * Adds digits to the first page: a number row above the letters, or else (with [hints]) each
+ * digit as the first long-press alternative of the top row's first ten keys. Script digits come
+ * first, with the Latin digit after them.
+ */
+fun KeyboardLayout.withDigits(numberRow: Boolean, hints: Boolean): KeyboardLayout {
+    if (!numberRow && !hints) return this
+    val latin = (1..10).map { (it % 10).toString() }
+    val script = digits.takeIf { it.size == 10 }?.let { d -> (1..10).map { d[it % 10] } }
+    fun alternates(i: Int) = if (script == null) listOf(latin[i]) else listOf(script[i], latin[i])
+    val first = pages.first()
+    val rows = if (numberRow) {
+        val row = (script ?: latin).mapIndexed { i, d -> Key(d, output = d, longPress = alternates(i).drop(1)) }
+        listOf(KeyRow(row)) + first.rows
+    } else {
+        var next = 0
+        val top = first.rows.first()
+        val keys = top.keys.map { key ->
+            if (key.action != null || next >= 10) key
+            else key.copy(longPress = (alternates(next++) + key.longPress).distinct())
+        }
+        listOf(top.copy(keys = keys)) + first.rows.drop(1)
+    }
+    return copy(pages = listOf(first.copy(rows = rows)) + pages.drop(1))
 }
 
 /** Numbers and symbols pages shared by every layout. */
