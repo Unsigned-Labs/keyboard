@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use unsigned_resource_format::ValidationError;
 
+use crate::dictionary::word_lookup_key;
 use crate::{Candidate, CandidateModel, Dictionary, Transliterator};
 
 pub use unsigned_resource_format::{
@@ -277,6 +278,46 @@ impl PackStore {
         crate::correction::confident(scores, 5.0)
     }
 
+    /// Rank pack and local pair counts without modifying either source.
+    pub fn next_words(
+        &self,
+        method: &str,
+        previous: &str,
+        learned: &[(String, u32)],
+        limit: usize,
+    ) -> Vec<String> {
+        let mut scores: HashMap<String, u64> = HashMap::new();
+        if let Some(Pack::InputMethod(im)) = self.packs.get(method) {
+            if let Some(Pack::Dictionary(dict)) = im
+                .input_method
+                .dictionary
+                .as_deref()
+                .and_then(|id| self.packs.get(id))
+            {
+                let key = word_lookup_key(&dict.language.tag, &previous.to_lowercase());
+                if let Some(pairs) = dict
+                    .dictionary
+                    .bigrams
+                    .get(previous)
+                    .or_else(|| dict.dictionary.bigrams.get(&key))
+                {
+                    scores.extend(pairs.iter().map(|(word, count)| (word.clone(), *count)));
+                }
+            }
+        }
+        for (word, count) in learned.iter().filter(|(_, count)| *count > 0) {
+            let score = scores.entry(word.clone()).or_default();
+            *score = score.saturating_add(u64::from(*count) * 3);
+        }
+        let mut ranked: Vec<_> = scores.into_iter().collect();
+        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        ranked
+            .into_iter()
+            .take(limit)
+            .map(|(word, _)| word)
+            .collect()
+    }
+
     /// Ranked candidates for what was typed with an input method: dictionary words, the exact
     /// transliteration, completions and the input itself. See [`CandidateModel::candidates`].
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> Vec<Candidate> {
@@ -326,6 +367,35 @@ impl PackStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn optional_bigrams_rank_with_local_counts_and_round_trip() {
+        let mut store = PackStore::new();
+        store
+            .load(include_bytes!("../../modules/languages/en/input-en.json"))
+            .unwrap();
+        let mut pack: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../../modules/languages/en/dictionary.json"))
+                .unwrap();
+        let method = "in.unsigned.input.en";
+        store.load(pack.to_string().as_bytes()).unwrap();
+        assert!(store.next_words(method, "hello", &[], 3).is_empty());
+        pack["dictionary"] = serde_json::json!({"words":{"hello":50,"there":30,"world":20}, "bigrams":{"hello":{"there":8,"world":3}}});
+        store.load(pack.to_string().as_bytes()).unwrap();
+        assert_eq!(
+            store.next_words(method, "Hello", &[], 3),
+            ["there", "world"]
+        );
+        assert_eq!(
+            store.next_words(method, "hello", &[("world".into(), 3)], 3),
+            ["world", "there"]
+        );
+        let id = pack["resource"]["id"].as_str().unwrap();
+        let json: serde_json::Value = serde_json::from_str(&store.pack_json(id).unwrap()).unwrap();
+        assert_eq!(json["dictionary"]["bigrams"], pack["dictionary"]["bigrams"]);
+        pack["dictionary"]["bigrams"]["hello"]["missing"] = 1.into();
+        assert!(store.load(pack.to_string().as_bytes()).is_err());
+    }
+
     #[test]
     fn phonetic_typos_only_override_unknown_readings() {
         let mut store = PackStore::new();

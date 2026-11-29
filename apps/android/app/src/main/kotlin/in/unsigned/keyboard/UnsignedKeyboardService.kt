@@ -46,6 +46,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private var swipeSelected = 0
     private var slideCursor = -1
     private var displayedComposition = ""
+    private var predictionSuffix: String? = null
     private var pendingUndo: VerifiedEdit? = null
     private val rejectedCorrections = mutableSetOf<Pair<String, String>>()
 
@@ -126,6 +127,10 @@ class UnsignedKeyboardService : InputMethodService() {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (pendingUndo?.atCursor(newSelStart, newSelEnd) == false) pendingUndo = null
+        if (predictionSuffix != null && (newSelStart != newSelEnd ||
+            currentInputConnection?.getTextBeforeCursor(predictionSuffix!!.length, 0)?.toString() != predictionSuffix)) {
+            setCandidates(emptyList())
+        }
         selectionStart = newSelStart
         selectionEnd = newSelEnd
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
@@ -172,7 +177,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun updateSuggestionUi() {
         keyboardView.setPrivacyState(incognito, incognitoRequired)
-        keyboardView.setSuggestionStripVisible(suggestionsEnabled && (hasEnglishSuggestions || alphabet.isNotEmpty()))
+        keyboardView.setSuggestionStripVisible(suggestionsEnabled)
     }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {
@@ -304,6 +309,7 @@ class UnsignedKeyboardService : InputMethodService() {
         punctuationTyped = false
         val undo = pendingUndo
         pendingUndo = null
+        if (composing.isEmpty()) setCandidates(emptyList())
         if (undo != null && undo.matches(ic.snapshot()) && ic.deleteSurroundingText(undo.insertedLength, 0)) {
             ic.commitText(undo.replacement, 1)
             inputMethod?.let {
@@ -432,6 +438,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun setCandidates(list: List<String>) {
+        predictionSuffix = null
         candidates = list
         if (::keyboardView.isInitialized) keyboardView.setCandidates(list)
     }
@@ -439,14 +446,24 @@ class UnsignedKeyboardService : InputMethodService() {
     /** Commits a candidate from the strip, followed by a space. */
     private fun pickCandidate(index: Int) {
         pendingUndo = null
-        if (!suggestionsEnabled || composing.isEmpty()) return
+        if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
         val text = candidates.getOrNull(index) ?: return
-        ic.setComposingText(text, 1)
-        ic.finishComposingText()
+        if (composing.isEmpty()) {
+            val suffix = predictionSuffix ?: return
+            if (!ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) return
+        }
         composing.clear()
         setCandidates(emptyList())
-        ic.commitText(" ", 1)
+        if (ic.commitText("$text ", 1)) wordCommitted(text)
+    }
+
+    private fun wordCommitted(word: String) {
+        val im = inputMethod ?: return
+        if (!suggestionsEnabled || word.isBlank() || !prefs.getBoolean(PREF_NEXT_WORD, true)) return
+        val json = JSONArray(Engine.nextWords(im.id, word, "[]", CANDIDATE_LIMIT))
+        setCandidates((0 until json.length()).map(json::getString))
+        if (candidates.isNotEmpty()) predictionSuffix = "$word "
     }
 
     private fun finishComposing() {
@@ -468,6 +485,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (doubled && editorLayout == null && prefs.getBoolean(PREF_DOUBLE_SPACE, true)) {
             val before = ic.getTextBeforeCursor(CAPS_CONTEXT, 0)?.toString()
             if (before != null && Engine.doubleSpaceFullStop(before) && ic.deleteSurroundingText(1, 0)) {
+                setCandidates(emptyList())
                 ic.commitText(inputMethod?.fullStop.orEmpty().ifEmpty { "." } + " ", 1)
                 lastSpaceAt = 0
                 return
@@ -487,6 +505,7 @@ class UnsignedKeyboardService : InputMethodService() {
                 setCandidates(emptyList())
                 if (ic.commitText(inserted, 1)) {
                     pendingUndo = VerifiedEdit.create(before, ic.snapshot(), old, inserted, old)
+                    wordCommitted(correction)
                 }
                 return
             }
@@ -496,9 +515,10 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun commitWithSeparator(separator: String) {
         val ic = currentInputConnection ?: return
+        val word = displayedComposition.takeIf { composing.isNotEmpty() }
         capitalizeEndedWord(ic)
         finishComposing()
-        ic.commitText(separator, 1)
+        if (ic.commitText(separator, 1) && word != null) wordCommitted(word)
     }
 
     private fun enter() {

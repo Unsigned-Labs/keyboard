@@ -733,6 +733,25 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_phoneticCorrection(
         .map_or(std::ptr::null_mut(), |word| java_string(&mut env, word))
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_nextWords(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    previous: JString,
+    learned: JString,
+    limit: jint,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let previous = string(&mut env, &previous);
+    let raw = string(&mut env, &learned);
+    let learned: Vec<(String, u32)> = serde_json::from_str(&raw).unwrap_or_default();
+    let words = state()
+        .active
+        .next_words(&id, &previous, &learned, limit.clamp(0, 32) as usize);
+    java_string(&mut env, serde_json::to_string(&words).unwrap())
+}
+
 /// Ranked candidates for an input method's composing text, as a JSON array of {text, kind}.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_candidates(

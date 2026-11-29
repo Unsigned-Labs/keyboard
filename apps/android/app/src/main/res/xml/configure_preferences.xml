@@ -134,6 +134,11 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="next_word_prediction"
+            android:title="@string/pref_next_word"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="autocorrect"
             android:title="@string/pref_autocorrect"
             android:defaultValue="true"

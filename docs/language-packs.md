@@ -175,3 +175,12 @@ Assamese, Bangla and Hindi each have three typing styles in **Languages & typing
 A signed registry for downloading packs, autocorrect from the keys around the one pressed, learning
 the user's own words, swipe typing and voice. These add pack kinds and engine features; the header
 and validation above stay the same.
+
+### Optional dictionary bigrams
+
+`dictionary.bigrams` maps a previous word to an object of following words and positive
+integer counts, e.g. `{"good":{"morning":42}}`. Both words must appear in
+`dictionary.words`. A previous word may have up to 512 followers, and a pack may have
+up to 250,000 pairs. Omit the member for a unigram-only dictionary (including the current
+bundled dictionaries). User-learned pairs are combined at runtime and are never exported
+into a language pack.
