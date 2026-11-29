@@ -100,3 +100,4 @@ internal fun blockWords(text: String): Set<String> = text.lineSequence().map(::b
 internal const val PREF_LEARNING = "on_device_learning"
 internal const val PREF_NEXT_WORD = "next_word_prediction"
 internal const val PREF_AUTOCORRECT = "autocorrect"
+internal const val PREF_PASTE_UNDO = "backspace_undoes_paste"

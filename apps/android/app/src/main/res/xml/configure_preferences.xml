@@ -171,6 +171,12 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="backspace_undoes_paste"
+            android:title="@string/pref_paste_undo"
+            android:summary="@string/pref_paste_undo_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="incognito_mode"
             android:title="@string/settings_incognito"
             android:summary="@string/settings_incognito_summary"

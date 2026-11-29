@@ -20,4 +20,6 @@
     <string name="pref_smart_hit_summary">Use English dictionary evidence only near the boundary between two letter keys.</string>
     <string name="pref_secondary_language">Secondary prediction language</string>
     <string name="pref_secondary_off">Off</string>
+    <string name="pref_paste_undo">Backspace removes pasted text</string>
+    <string name="pref_paste_undo_summary">Right after pasting, one Backspace removes the whole pasted text.</string>
 </resources>

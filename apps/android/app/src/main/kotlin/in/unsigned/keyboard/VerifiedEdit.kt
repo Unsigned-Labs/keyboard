@@ -31,5 +31,13 @@ internal class VerifiedEdit private constructor(
             if (after != EditorSnapshot(expected, end, end)) return null
             return VerifiedEdit(after, inserted.length, replacement)
         }
+
+        /** Text that appeared just before a collapsed cursor; undoing it restores nothing. */
+        fun insertion(previousCursor: Int, after: EditorSnapshot?, inserted: String): VerifiedEdit? {
+            if (after == null || inserted.isEmpty() || after.start != after.end) return null
+            if (after.start != previousCursor + inserted.length) return null
+            if (!after.text.regionMatches(previousCursor, inserted, 0, inserted.length)) return null
+            return VerifiedEdit(after, inserted.length, "")
+        }
     }
 }

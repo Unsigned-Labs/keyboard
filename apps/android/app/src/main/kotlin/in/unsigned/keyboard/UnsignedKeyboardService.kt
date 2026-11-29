@@ -1,5 +1,6 @@
 package `in`.unsigned.keyboard
 
+import android.content.ClipboardManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -132,6 +133,16 @@ class UnsignedKeyboardService : InputMethodService() {
         return true
     }
 
+    /** A collapsed cursor that jumped over exactly the clipboard text, with nothing else changed. */
+    private fun detectPaste(from: Int, length: Int) {
+        if (!prefs.getBoolean(PREF_PASTE_UNDO, false) || incognitoRequired || length > 4096) return
+        val ic = currentInputConnection ?: return
+        val clip = getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount == 1 } ?: return
+        val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+        if (text.length != length) return
+        VerifiedEdit.insertion(from, ic.snapshot(), text)?.let { pendingUndo = it }
+    }
+
     private fun clearInlineAutofill() {
         if (!::keyboardView.isInitialized) return
         inlineAutofill.clear()
@@ -193,6 +204,8 @@ class UnsignedKeyboardService : InputMethodService() {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (pendingUndo?.atCursor(newSelStart, newSelEnd) == false) pendingUndo = null
+        if (oldSelStart == oldSelEnd && newSelStart == newSelEnd && newSelStart > oldSelStart &&
+            candidatesEnd < 0 && composing.isEmpty()) detectPaste(oldSelStart, newSelStart - oldSelStart)
         if (predictionSuffix != null && (newSelStart != newSelEnd ||
             currentInputConnection?.getTextBeforeCursor(predictionSuffix!!.length, 0)?.toString() != predictionSuffix)) {
             setCandidates(emptyList())
@@ -409,6 +422,7 @@ class UnsignedKeyboardService : InputMethodService() {
         pendingUndo = null
         if (composing.isEmpty()) setCandidates(emptyList())
         if (undo != null && undo.matches(ic.snapshot()) && ic.deleteSurroundingText(undo.insertedLength, 0)) {
+            if (undo.replacement.isEmpty()) return
             ic.commitText(undo.replacement, 1)
             inputMethod?.let {
                 if (rejectedCorrections.size < 128) rejectedCorrections.add(it.id to undo.replacement)
