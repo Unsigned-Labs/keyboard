@@ -265,6 +265,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     fun setInputMethods(all: List<InputMethodInfo>, currentId: String?) {
         inputMethods = all
         currentInputMethodId = currentId
+        accessibility.invalidateRoot()
+        invalidate()
     }
 
     fun setEnterLabel(label: String?) {
@@ -413,6 +415,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         canvas.drawRoundRect(key.bounds, 12f, 12f, background)
 
         val label = displayLabel(key)
+        if (key.key.action == KeyAction.SPACE && label.isEmpty()) return drawStyleName(canvas, key)
         if (label.isEmpty()) return
         val paint = when {
             style == KeyVisualStyle.ACTION || pressed -> textOnActionPaint
@@ -443,6 +446,20 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         canvas.drawText(hint, key.bounds.right - 5f - halfWidth, key.bounds.top - hintPaint.ascent(), hintPaint)
         hintPaint.textSize = 28f
     }
+
+    private fun drawStyleName(canvas: Canvas, key: ComputedKey) {
+        val name = currentStyleName ?: return
+        hintPaint.textSize = 32f
+        val maxWidth = key.bounds.width() * 0.9f
+        val text = if (hintPaint.measureText(name) <= maxWidth) name else {
+            name.take(hintPaint.breakText(name, true, maxWidth - hintPaint.measureText("…"), null)) + "…"
+        }
+        val y = key.bounds.centerY() - (hintPaint.descent() + hintPaint.ascent()) / 2
+        canvas.drawText(text, key.bounds.centerX(), y, hintPaint)
+        hintPaint.textSize = 28f
+    }
+
+    private val currentStyleName get() = inputMethods.firstOrNull { it.id == currentInputMethodId }?.name
 
     /** The strip and key geometry are computed before drawing or hit-testing either. */
     private fun updateCandidateCells() {
@@ -503,7 +520,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             else -> R.string.key_shift
         })
         KeyAction.DELETE -> context.getString(R.string.key_delete)
-        KeyAction.SPACE -> context.getString(R.string.key_space)
+        KeyAction.SPACE -> currentStyleName?.let { context.getString(R.string.key_space_style, it) }
+            ?: context.getString(R.string.key_space)
         KeyAction.ENTER -> enterLabel ?: context.getString(R.string.key_enter)
         KeyAction.SYMBOLS -> context.getString(if (showingSymbols) R.string.key_letters else R.string.key_symbols)
         KeyAction.PAGE -> when (key.key.target) {
@@ -519,6 +537,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private fun longClickLabel(key: ComputedKey): String? = when (key.key.action) {
         KeyAction.NEXT_INPUT_METHOD -> context.getString(R.string.key_options)
+        KeyAction.SPACE -> context.getString(R.string.key_choose_style).takeIf { inputMethods.isNotEmpty() }
         null -> key.key.longPress.firstOrNull()?.let { context.getString(R.string.key_alternate, it) }
         else -> null
     }
@@ -546,7 +565,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private fun performKeyLongClick(key: ComputedKey): Boolean {
         if (longClickLabel(key) == null) return false
         keyFeedback()
-        if (key.key.action == KeyAction.NEXT_INPUT_METHOD) showInputMethodPicker()
+        if (key.key.action == KeyAction.NEXT_INPUT_METHOD || key.key.action == KeyAction.SPACE) showInputMethodPicker()
         else typeAlternate(alternates(key).first())
         return true
     }

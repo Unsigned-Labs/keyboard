@@ -27,6 +27,8 @@
     <string name="key_caps_lock_on">Caps lock on</string>
     <string name="key_delete">Backspace</string>
     <string name="key_space">Space</string>
+    <string name="key_space_style">Space, %1$s</string>
+    <string name="key_choose_style">Choose typing style</string>
     <string name="key_letters">Letters</string>
     <string name="key_symbols">Symbols</string>
     <string name="key_more_symbols">More symbols</string>
