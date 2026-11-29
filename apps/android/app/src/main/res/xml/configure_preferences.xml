@@ -71,6 +71,12 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="space_cursor"
+            android:title="@string/settings_space_cursor"
+            android:summary="@string/settings_space_cursor_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="key_preview"
             android:title="@string/settings_key_preview"
             android:summary="@string/settings_key_preview_summary"

@@ -19,6 +19,7 @@ import `in`.unsigned.keyboard.theme.AppTheme
 import `in`.unsigned.keyboard.theme.KeyboardTheme
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 class UnsignedKeyboardService : InputMethodService() {
 
@@ -43,6 +44,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private var swipeAnchor = -1
     private var swipeLengths = IntArray(0)
     private var swipeSelected = 0
+    private var slideCursor = -1
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -55,6 +57,8 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onDeleteWord() = deleteWord()
             override fun onDeleteSwipe(words: Int) = selectWordsBack(words)
             override fun onDeleteSwipeEnd(delete: Boolean) = endWordSelection(delete)
+            override fun onCursorMove(graphemes: Int) = moveCursor(graphemes)
+            override fun onCursorMoveEnd() { slideCursor = -1 }
             override fun onSpace() = space()
             override fun onEnter() = enter()
             override fun onNextInputMethod() = switchToNext()
@@ -128,6 +132,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setFeedbackPreferences(prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true))
         keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
         keyboardView.setGestureDelete(prefs.getBoolean(PREF_GESTURE_DELETE, true))
+        keyboardView.setSpaceCursor(prefs.getBoolean(PREF_SPACE_CURSOR, true))
         val delaySteps = prefs.getInt(PREF_LONG_PRESS_DELAY, UnsignedKeyboardView.DEFAULT_LONG_PRESS_DELAY / LONG_PRESS_DELAY_STEP_MS)
         keyboardView.setLongPressDelay(delaySteps * LONG_PRESS_DELAY_STEP_MS)
     }
@@ -340,6 +345,23 @@ class UnsignedKeyboardService : InputMethodService() {
         }
         swipeSelected = if (words == 0 || swipeLengths.isEmpty()) 0 else swipeLengths[minOf(words, swipeLengths.size) - 1]
         ic.setSelection(swipeAnchor - swipeSelected, swipeAnchor)
+    }
+
+    private fun moveCursor(graphemes: Int) {
+        val ic = currentInputConnection ?: return
+        finishComposing()
+        if (slideCursor < 0) slideCursor = if (graphemes < 0) selectionStart else selectionEnd
+        if (slideCursor < 0 || graphemes == 0) return
+        val count = abs(graphemes)
+        val window = count * 16 + 32
+        val units = if (graphemes < 0) {
+            -Engine.graphemeLength(ic.getTextBeforeCursor(window, 0)?.toString().orEmpty(), false, count)
+        } else {
+            Engine.graphemeLength(ic.getTextAfterCursor(window, 0)?.toString().orEmpty(), true, count)
+        }
+        if (units == 0) return
+        slideCursor += units
+        ic.setSelection(slideCursor, slideCursor)
     }
 
     private fun endWordSelection(delete: Boolean) {

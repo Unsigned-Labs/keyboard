@@ -40,6 +40,8 @@ import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.theme.KeyVisualStyle
 import `in`.unsigned.keyboard.theme.KeyboardColorScheme
 import `in`.unsigned.keyboard.theme.KeyboardTheme
+import kotlin.math.abs
+import kotlin.math.sign
 
 /** Draws whichever layout pack is active and reports what the user pressed. */
 class UnsignedKeyboardView @JvmOverloads constructor(
@@ -56,6 +58,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         /** Backspace swipe: select [words] words back from where it started (0 = none). */
         fun onDeleteSwipe(words: Int)
         fun onDeleteSwipeEnd(delete: Boolean)
+        /** Space-bar slide: move the cursor by [graphemes] (negative = left). */
+        fun onCursorMove(graphemes: Int)
+        fun onCursorMoveEnd()
         fun onSpace()
         fun onEnter()
         fun onNextInputMethod()
@@ -95,6 +100,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val preview = KeyPopup(this)
     private var keyPreview = true
     private var gestureDelete = true
+    private var spaceCursor = true
+    private var cursorSteps: Int? = null
+    private val cursorStep = 12 * context.resources.displayMetrics.density
     private var downX = 0f
     private var deleteRepeats = 0
     private var swipeWords = -1
@@ -305,6 +313,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     fun setGestureDelete(enabled: Boolean) {
         gestureDelete = enabled
+    }
+
+    fun setSpaceCursor(enabled: Boolean) {
+        spaceCursor = enabled
     }
 
     fun setKeyPreview(enabled: Boolean) {
@@ -573,6 +585,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 downX = event.x
                 deleteRepeats = 0
                 swipeWords = -1
+                cursorSteps = null
                 keyFeedback()
                 playSoundEffect()
                 if (keyPreview && key.key.action == null) preview.show(key.bounds, listOf(displayLabel(key)), -1, 1.3f)
@@ -591,6 +604,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val key = pressedKey ?: return true
                 if (popup.isShowing) popup.select(event.x, event.y, key.bounds.bottom + key.bounds.height())
                 else if (key.key.action == KeyAction.DELETE && gestureDelete && deleteRepeats == 0) trackDeleteSwipe(event.x)
+                else if (key.key.action == KeyAction.SPACE && spaceCursor && !longPressFired) trackCursorSlide(event.x)
             }
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(repeatDelete)
@@ -598,6 +612,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val key = pressedKey
                 pressedKey = null
                 preview.dismiss()
+                if (cursorSteps != null) {
+                    cursorSteps = null
+                    listener?.onCursorMoveEnd()
+                    invalidate()
+                    return true
+                }
                 if (key?.key?.action == KeyAction.DELETE) {
                     when {
                         swipeWords >= 0 -> listener?.onDeleteSwipeEnd(true)
@@ -685,7 +705,23 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         }
     }
 
+    private fun trackCursorSlide(x: Float) {
+        val distance = x - downX
+        val previousSteps = cursorSteps
+        if (previousSteps == null) {
+            if (abs(distance) < swipeThreshold) return
+            handler.removeCallbacks(longPress)
+        }
+        val travel = (abs(distance) - swipeThreshold).coerceAtLeast(0f)
+        val steps = (sign(distance) * travel / cursorStep).toInt()
+        val delta = steps - (previousSteps ?: 0)
+        if (delta != 0) listener?.onCursorMove(delta)
+        cursorSteps = steps
+    }
+
     private fun cancelPress() {
+        if (cursorSteps != null) listener?.onCursorMoveEnd()
+        cursorSteps = null
         if (swipeWords >= 0) listener?.onDeleteSwipeEnd(false)
         swipeWords = -1
         handler.removeCallbacks(repeatDelete)

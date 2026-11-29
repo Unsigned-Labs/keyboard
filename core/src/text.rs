@@ -147,6 +147,15 @@ pub fn previous_word_starts(before: &str, limit: usize) -> Vec<usize> {
     starts
 }
 
+/// Bytes covered by `count` grapheme clusters at the start of `text` (`forward`) or at its end.
+pub fn grapheme_steps(text: &str, forward: bool, count: usize) -> usize {
+    if forward {
+        text.graphemes(true).take(count).map(str::len).sum()
+    } else {
+        text.graphemes(true).rev().take(count).map(str::len).sum()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,6 +214,16 @@ mod tests {
         assert_eq!(steps("line\n  "), ["\n  ", "line\n  "]);
         assert_eq!(previous_word_start(""), 0);
         assert_eq!(previous_word_starts("a b c", 2).len(), 2);
+    }
+
+    #[test]
+    fn cursor_steps_cover_whole_graphemes() {
+        assert_eq!(grapheme_steps("ক্ষা", true, 1), "ক্ষা".len());
+        assert_eq!(grapheme_steps("ab👩‍💻", false, 1), "👩‍💻".len());
+        assert_eq!(grapheme_steps("ab👩‍💻", false, 2), "b👩‍💻".len());
+        assert_eq!(grapheme_steps("নমস্কাৰ", true, 2), "নম".len());
+        assert_eq!(grapheme_steps("a", true, 5), 1);
+        assert_eq!(grapheme_steps("", false, 1), 0);
     }
 
     #[test]

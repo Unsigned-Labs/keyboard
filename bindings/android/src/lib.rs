@@ -174,6 +174,21 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_wordDeleteLengths<'local>(
     array
 }
 
+/// UTF-16 units of `count` grapheme clusters at the start of `text` (`forward`) or at its end.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_graphemeLength(
+    mut env: JNIEnv,
+    _class: JClass,
+    text: JString,
+    forward: jboolean,
+    count: jint,
+) -> jint {
+    let text = string(&mut env, &text);
+    let forward = forward != 0;
+    let bytes = text::grapheme_steps(&text, forward, count.max(0) as usize);
+    utf16_len(if forward { &text[..bytes] } else { &text[text.len() - bytes..] })
+}
+
 #[derive(Default)]
 struct EngineState {
     active: PackStore,

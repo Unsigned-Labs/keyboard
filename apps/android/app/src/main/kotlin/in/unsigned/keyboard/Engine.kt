@@ -40,6 +40,8 @@ object Engine {
     external fun autospaceAfterPunctuation(before: String, next: String): Boolean
     /** UTF-16 lengths of up to [limit] successive word deletions back from the end of [before]. */
     external fun wordDeleteLengths(before: String, limit: Int): IntArray
+    /** UTF-16 units of [count] grapheme clusters at the start of [text] ([forward]) or at its end. */
+    external fun graphemeLength(text: String, forward: Boolean, count: Int): Int
 
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
