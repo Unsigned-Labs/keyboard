@@ -42,6 +42,8 @@
     <string name="settings_number_row_summary">Show a row of digits above the letters</string>
     <string name="settings_digit_hints">Long-press for digits</string>
     <string name="settings_digit_hints_summary">Long-press the top letter row to type digits when the number row is off</string>
+    <string name="settings_key_preview">Pop-up on keypress</string>
+    <string name="settings_key_preview_summary">Show a larger copy of the key you press</string>
     <string name="settings_long_press_delay">Key long-press delay</string>
     <string name="settings_milliseconds">%1$d ms</string>
     <string name="settings_auto_caps">Auto-capitalization</string>

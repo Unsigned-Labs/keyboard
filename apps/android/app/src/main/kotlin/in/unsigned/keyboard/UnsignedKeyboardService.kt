@@ -113,6 +113,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun applyPreferences() {
         keyboardView.setTheme(if (AppTheme.isDark(this)) KeyboardTheme.DEFAULT_DARK else KeyboardTheme.DEFAULT_LIGHT)
         keyboardView.setFeedbackPreferences(prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true))
+        keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
         val delaySteps = prefs.getInt(PREF_LONG_PRESS_DELAY, UnsignedKeyboardView.DEFAULT_LONG_PRESS_DELAY / LONG_PRESS_DELAY_STEP_MS)
         keyboardView.setLongPressDelay(delaySteps * LONG_PRESS_DELAY_STEP_MS)
     }

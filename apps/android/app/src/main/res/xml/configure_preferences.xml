@@ -64,6 +64,12 @@
             android:summary="@string/settings_digit_hints_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="key_preview"
+            android:title="@string/settings_key_preview"
+            android:summary="@string/settings_key_preview_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
         <SeekBarPreference
             android:key="long_press_delay_steps"
             android:title="@string/settings_long_press_delay"

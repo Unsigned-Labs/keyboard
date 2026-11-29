@@ -88,6 +88,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var pressedKey: ComputedKey? = null
     private var longPressFired = false
     private val popup = KeyPopup(this)
+    private val preview = KeyPopup(this)
+    private var keyPreview = true
 
     private val keyNormalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val keyFunctionalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -132,6 +134,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val key = pressedKey ?: return@Runnable
         longPressFired = if (key.key.action == null && key.key.longPress.isNotEmpty()) {
             keyFeedback()
+            preview.dismiss()
             popup.show(key.bounds, alternates(key), 0)
             true
         } else performKeyLongClick(key)
@@ -284,6 +287,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         longPressDelay = ms.toLong()
     }
 
+    fun setKeyPreview(enabled: Boolean) {
+        keyPreview = enabled
+        if (!enabled) preview.dismiss()
+    }
+
     fun setFeedbackPreferences(vibration: Boolean, sound: Boolean) {
         vibrationEnabled = vibration
         soundEnabled = sound
@@ -326,6 +334,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         }
         backgroundPaint.color = colorScheme.keyboardBackground
         popup.setColors(colorScheme)
+        preview.setColors(colorScheme)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -543,6 +552,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 longPressFired = false
                 keyFeedback()
                 playSoundEffect()
+                if (keyPreview && key.key.action == null) preview.show(key.bounds, listOf(displayLabel(key)), -1, 1.3f)
                 when (key.key.action) {
                     KeyAction.DELETE -> {
                         activateKey(key)
@@ -562,6 +572,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 handler.removeCallbacks(longPress)
                 val key = pressedKey
                 pressedKey = null
+                preview.dismiss()
                 if (popup.isShowing) {
                     val choice = popup.items.getOrNull(popup.selected)
                     popup.dismiss()
@@ -632,6 +643,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         handler.removeCallbacks(repeatDelete)
         handler.removeCallbacks(longPress)
         popup.dismiss()
+        preview.dismiss()
         pressedKey = null
     }
 
