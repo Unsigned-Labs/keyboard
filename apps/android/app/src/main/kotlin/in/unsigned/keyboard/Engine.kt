@@ -47,6 +47,7 @@ object Engine {
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
 
     external fun latinCorrection(inputMethodId: String, typed: String): String?
+    external fun phoneticCorrection(inputMethodId: String, typed: String): String?
 
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String

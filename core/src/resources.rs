@@ -233,6 +233,50 @@ impl PackStore {
         crate::correction::latin(dict, typed)
     }
 
+    /// Correct a probable repeated key or adjacent transposition without changing known readings.
+    pub fn phonetic_correction(&self, method: &str, typed: &str) -> Option<String> {
+        if !(4..=24).contains(&typed.len()) || !typed.bytes().all(|c| c.is_ascii_alphabetic()) {
+            return None;
+        }
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return None;
+        };
+        let (transliterator, model) = self
+            .transliterators
+            .get(im.input_method.transliteration.as_deref()?)?;
+        let dict = self
+            .dictionaries
+            .get(im.input_method.dictionary.as_deref()?)?;
+        let baseline = self.candidates(method, typed, 1).into_iter().next()?;
+        if dict.count(&baseline.text).is_some() {
+            return None;
+        }
+        let mut scores = HashMap::new();
+        for (i, pair) in typed.as_bytes().windows(2).enumerate() {
+            let mut changed = typed.as_bytes().to_vec();
+            let cost = if pair[0] == pair[1] {
+                changed.remove(i);
+                0.5
+            } else {
+                changed.swap(i, i + 1);
+                2.0
+            };
+            let edited = std::str::from_utf8(&changed).ok()?;
+            let exact = transliterator.transliterate(edited);
+            for (output, reading_cost) in model.word_readings(edited, &exact, dict) {
+                if output == baseline.text {
+                    continue;
+                }
+                if let Some(count) = dict.count(&output) {
+                    let score = (count as f64).ln() - cost - reading_cost;
+                    let old = scores.entry(output).or_insert(score);
+                    *old = f64::max(*old, score);
+                }
+            }
+        }
+        crate::correction::confident(scores, 5.0)
+    }
+
     /// Ranked candidates for what was typed with an input method: dictionary words, the exact
     /// transliteration, completions and the input itself. See [`CandidateModel::candidates`].
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> Vec<Candidate> {
@@ -282,6 +326,26 @@ impl PackStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn phonetic_typos_only_override_unknown_readings() {
+        let mut store = PackStore::new();
+        for bytes in [
+            include_bytes!("../../modules/languages/as/dictionary.json").as_slice(),
+            include_bytes!("../../modules/languages/as/input-phonetic.json").as_slice(),
+            include_bytes!("../../modules/languages/as/transliteration.json").as_slice(),
+        ] {
+            store.load(bytes).unwrap();
+        }
+        let method = "in.unsigned.input.as.phonetic";
+        assert_eq!(
+            store.phonetic_correction(method, "bhaxaa").as_deref(),
+            Some("ভাষা")
+        );
+        for raw in ["bhaxa", "mo.i", "qqqzz", "'bhaxa'"] {
+            assert_eq!(store.phonetic_correction(method, raw), None, "{raw}");
+        }
+    }
+
     use super::*;
 
     const ASSAMESE: &[u8] = include_bytes!("../../modules/languages/as/transliteration.json");

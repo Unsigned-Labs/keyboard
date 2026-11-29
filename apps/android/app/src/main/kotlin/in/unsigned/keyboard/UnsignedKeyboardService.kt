@@ -445,9 +445,11 @@ class UnsignedKeyboardService : InputMethodService() {
         }
         val typed = composing.toString()
         val im = inputMethod
-        if (suggestionsEnabled && english && typed.isNotEmpty() && im != null &&
+        if (suggestionsEnabled && typed.isNotEmpty() && im != null &&
             prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
-            Engine.latinCorrection(im.id, typed)?.let { ic.setComposingText(it, 1) }
+            val correction = if (english) Engine.latinCorrection(im.id, typed)
+                else Engine.phoneticCorrection(im.id, typed)
+            correction?.let { ic.setComposingText(it, 1) }
         }
         commitWithSeparator(" ")
     }
