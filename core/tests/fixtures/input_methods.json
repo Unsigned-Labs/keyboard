@@ -1,0 +1,125 @@
+{
+  "in.unsigned.input.as.latin": {
+    "input_method": {
+      "dictionary": null,
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "অসমীয়া (Latin)",
+      "short_label": "AS",
+      "transliteration": null
+    },
+    "language": "as",
+    "script": "Latn"
+  },
+  "in.unsigned.input.as.native": {
+    "input_method": {
+      "dictionary": null,
+      "full_stop": "।",
+      "layout": "in.unsigned.layout.as.native",
+      "name": "অসমীয়া (বৰ্ণমালা)",
+      "short_label": "ক",
+      "transliteration": null
+    },
+    "language": "as",
+    "script": "Beng"
+  },
+  "in.unsigned.input.as.phonetic": {
+    "input_method": {
+      "dictionary": "in.unsigned.dictionary.as",
+      "full_stop": "।",
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "অসমীয়া (ফ'নেটিক)",
+      "short_label": "অ",
+      "transliteration": "in.unsigned.transliteration.as"
+    },
+    "language": "as",
+    "script": "Beng"
+  },
+  "in.unsigned.input.bn.latin": {
+    "input_method": {
+      "dictionary": null,
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "বাংলা (Latin)",
+      "short_label": "BN",
+      "transliteration": null
+    },
+    "language": "bn",
+    "script": "Latn"
+  },
+  "in.unsigned.input.bn.native": {
+    "input_method": {
+      "dictionary": null,
+      "full_stop": "।",
+      "layout": "in.unsigned.layout.bn.native",
+      "name": "বাংলা (বর্ণমালা)",
+      "short_label": "ব",
+      "transliteration": null
+    },
+    "language": "bn",
+    "script": "Beng"
+  },
+  "in.unsigned.input.bn.phonetic": {
+    "input_method": {
+      "dictionary": "in.unsigned.dictionary.bn",
+      "full_stop": "।",
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "বাংলা (ফোনেটিক)",
+      "short_label": "বা",
+      "transliteration": "in.unsigned.transliteration.bn"
+    },
+    "language": "bn",
+    "script": "Beng"
+  },
+  "in.unsigned.input.en": {
+    "input_method": {
+      "capitalized_words": [
+        "I",
+        "I'm",
+        "I'd",
+        "I'll",
+        "I've"
+      ],
+      "dictionary": "in.unsigned.dictionary.en",
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "English",
+      "short_label": "EN",
+      "transliteration": null
+    },
+    "language": "en",
+    "script": "Latn"
+  },
+  "in.unsigned.input.hi.latin": {
+    "input_method": {
+      "dictionary": null,
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "हिन्दी (Latin)",
+      "short_label": "HI",
+      "transliteration": null
+    },
+    "language": "hi",
+    "script": "Latn"
+  },
+  "in.unsigned.input.hi.native": {
+    "input_method": {
+      "dictionary": null,
+      "full_stop": "।",
+      "layout": "in.unsigned.layout.hi.native",
+      "name": "हिन्दी (देवनागरी)",
+      "short_label": "ह",
+      "transliteration": null
+    },
+    "language": "hi",
+    "script": "Deva"
+  },
+  "in.unsigned.input.hi.phonetic": {
+    "input_method": {
+      "dictionary": "in.unsigned.dictionary.hi",
+      "full_stop": "।",
+      "layout": "in.unsigned.layout.qwerty",
+      "name": "हिन्दी (फ़ोनेटिक)",
+      "short_label": "हि",
+      "transliteration": "in.unsigned.transliteration.hi"
+    },
+    "language": "hi",
+    "script": "Deva"
+  }
+}

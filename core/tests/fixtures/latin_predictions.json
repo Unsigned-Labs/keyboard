@@ -1,0 +1,831 @@
+{
+  "I": [],
+  "I'": [
+    "i'm",
+    "i'd",
+    "i'll",
+    "i've"
+  ],
+  "I'm": [
+    "i'm"
+  ],
+  "a": [],
+  "ad": [
+    "ad",
+    "add",
+    "added",
+    "adding",
+    "addition",
+    "additional",
+    "address",
+    "address's"
+  ],
+  "adr": [
+    "adrift",
+    "adroit",
+    "adroitly",
+    "adrenaline",
+    "adrenaline's",
+    "adrenal",
+    "adrenal's",
+    "adrenals"
+  ],
+  "adre": [
+    "adrenaline",
+    "adrenaline's",
+    "adrenal",
+    "adrenal's",
+    "adrenals",
+    "adrenalin's",
+    "adrenergic"
+  ],
+  "adres": [],
+  "adress": [],
+  "b": [],
+  "be": [
+    "be",
+    "bear",
+    "bear's",
+    "bearing",
+    "bears",
+    "beautiful",
+    "became",
+    "because"
+  ],
+  "bec": [
+    "became",
+    "because",
+    "become",
+    "becomes",
+    "becoming",
+    "beckon",
+    "beckoned",
+    "beckoning"
+  ],
+  "becu": [],
+  "becua": [],
+  "becuas": [],
+  "becuase": [],
+  "br": [
+    "bracket",
+    "bracket's",
+    "brackets",
+    "branch",
+    "branch's",
+    "branches",
+    "brand",
+    "breach"
+  ],
+  "bro": [
+    "broadcast",
+    "broadcasting",
+    "broadcasts",
+    "broke",
+    "broken",
+    "brother",
+    "brought",
+    "brown"
+  ],
+  "brow": [
+    "brow",
+    "brown",
+    "browse",
+    "browsed",
+    "browses",
+    "browsing",
+    "brow's",
+    "browbeat"
+  ],
+  "brown": [
+    "brown",
+    "brown's",
+    "browned",
+    "browner",
+    "brownest",
+    "brownie",
+    "brownie's",
+    "brownies"
+  ],
+  "d": [],
+  "do": [
+    "do",
+    "document",
+    "document's",
+    "documentation",
+    "documented",
+    "documenting",
+    "documents",
+    "doe"
+  ],
+  "don": [
+    "don",
+    "don't",
+    "done",
+    "don's",
+    "donate",
+    "donated",
+    "donates",
+    "donating"
+  ],
+  "dont": [],
+  "f": [],
+  "fo": [
+    "folk",
+    "folk's",
+    "folks",
+    "follow",
+    "followed",
+    "following",
+    "follows",
+    "food"
+  ],
+  "fox": [
+    "fox",
+    "fox's",
+    "foxed",
+    "foxes",
+    "foxier",
+    "foxiest",
+    "foxing",
+    "foxy"
+  ],
+  "g": [],
+  "go": [
+    "go",
+    "go's",
+    "goes",
+    "going",
+    "gone",
+    "good",
+    "goods",
+    "got"
+  ],
+  "gov": [
+    "government",
+    "governor",
+    "govern",
+    "governed",
+    "governing",
+    "government's",
+    "governments",
+    "governs"
+  ],
+  "gove": [
+    "government",
+    "governor",
+    "govern",
+    "governed",
+    "governing",
+    "government's",
+    "governments",
+    "governs"
+  ],
+  "gover": [
+    "government",
+    "governor",
+    "govern",
+    "governed",
+    "governing",
+    "government's",
+    "governments",
+    "governs"
+  ],
+  "goverm": [],
+  "goverme": [],
+  "govermen": [],
+  "goverment": [],
+  "h": [],
+  "he": [
+    "he",
+    "he's",
+    "head",
+    "head's",
+    "headed",
+    "header",
+    "heading",
+    "heads"
+  ],
+  "heL": [
+    "held",
+    "hell",
+    "hello",
+    "help",
+    "helped",
+    "helpful",
+    "helping",
+    "helps"
+  ],
+  "heLL": [
+    "hell",
+    "hello",
+    "hell's",
+    "hellish",
+    "hello's",
+    "hellos",
+    "hellebore",
+    "hellebore's"
+  ],
+  "hel": [
+    "held",
+    "hell",
+    "hello",
+    "help",
+    "helped",
+    "helpful",
+    "helping",
+    "helps"
+  ],
+  "hell": [
+    "hell",
+    "hello",
+    "hell's",
+    "hellish",
+    "hello's",
+    "hellos",
+    "hellebore",
+    "hellebore's"
+  ],
+  "hello": [
+    "hello",
+    "hello's",
+    "hellos"
+  ],
+  "helo": [
+    "helot",
+    "helot's",
+    "helots"
+  ],
+  "i": [],
+  "im": [
+    "image",
+    "image's",
+    "images",
+    "imagination",
+    "imagine",
+    "immediate",
+    "immediately",
+    "impact"
+  ],
+  "it": [
+    "it",
+    "it's",
+    "item",
+    "item's",
+    "items",
+    "its",
+    "itself",
+    "italic"
+  ],
+  "it'": [
+    "it's",
+    "it'd",
+    "it'll"
+  ],
+  "it's": [
+    "it's"
+  ],
+  "j": [],
+  "ju": [
+    "judge",
+    "judgement",
+    "judgment",
+    "jump",
+    "jump's",
+    "jumps",
+    "junk",
+    "just"
+  ],
+  "jum": [
+    "jump",
+    "jump's",
+    "jumps",
+    "jumped",
+    "jumping",
+    "jumble",
+    "jumble's",
+    "jumbled"
+  ],
+  "jump": [
+    "jump",
+    "jump's",
+    "jumps",
+    "jumped",
+    "jumping",
+    "jumper",
+    "jumper's",
+    "jumpers"
+  ],
+  "jumps": [
+    "jumps",
+    "jumpsuit",
+    "jumpsuit's",
+    "jumpsuits"
+  ],
+  "k": [],
+  "ke": [
+    "keen",
+    "keep",
+    "keep's",
+    "keeping",
+    "keeps",
+    "kept",
+    "key",
+    "key's"
+  ],
+  "key": [
+    "key",
+    "key's",
+    "keyboard",
+    "keys",
+    "keyboard's",
+    "keyboards",
+    "keyed",
+    "keying"
+  ],
+  "keyb": [
+    "keyboard",
+    "keyboard's",
+    "keyboards",
+    "keyboarded",
+    "keyboarding",
+    "keybinding",
+    "keybindings",
+    "keyboarder"
+  ],
+  "keybo": [
+    "keyboard",
+    "keyboard's",
+    "keyboards",
+    "keyboarded",
+    "keyboarding",
+    "keyboarder",
+    "keyboarder's",
+    "keyboarders"
+  ],
+  "keyboa": [
+    "keyboard",
+    "keyboard's",
+    "keyboards",
+    "keyboarded",
+    "keyboarding",
+    "keyboarder",
+    "keyboarder's",
+    "keyboarders"
+  ],
+  "keyboar": [
+    "keyboard",
+    "keyboard's",
+    "keyboards",
+    "keyboarded",
+    "keyboarding",
+    "keyboarder",
+    "keyboarder's",
+    "keyboarders"
+  ],
+  "keyboard": [
+    "keyboard",
+    "keyboard's",
+    "keyboards",
+    "keyboarded",
+    "keyboarding",
+    "keyboarder",
+    "keyboarder's",
+    "keyboarders"
+  ],
+  "l": [],
+  "la": [
+    "la",
+    "label",
+    "label's",
+    "labeled",
+    "labeling",
+    "labelled",
+    "labelling",
+    "labels"
+  ],
+  "lan": [
+    "land",
+    "landed",
+    "landing",
+    "lands",
+    "language",
+    "language's",
+    "languages",
+    "land's"
+  ],
+  "lang": [
+    "language",
+    "language's",
+    "languages",
+    "languid",
+    "languish",
+    "languished",
+    "languishes",
+    "languishing"
+  ],
+  "langu": [
+    "language",
+    "language's",
+    "languages",
+    "languid",
+    "languish",
+    "languished",
+    "languishes",
+    "languishing"
+  ],
+  "langua": [
+    "language",
+    "language's",
+    "languages"
+  ],
+  "languag": [
+    "language",
+    "language's",
+    "languages"
+  ],
+  "language": [
+    "language",
+    "language's",
+    "languages"
+  ],
+  "o": [],
+  "oc": [
+    "occasion",
+    "occasion's",
+    "occasional",
+    "occasionally",
+    "occasions",
+    "occupied",
+    "occupies",
+    "occupy"
+  ],
+  "occ": [
+    "occasion",
+    "occasion's",
+    "occasional",
+    "occasionally",
+    "occasions",
+    "occupied",
+    "occupies",
+    "occupy"
+  ],
+  "occu": [
+    "occupied",
+    "occupies",
+    "occupy",
+    "occupying",
+    "occur",
+    "occurred",
+    "occurring",
+    "occurs"
+  ],
+  "occur": [
+    "occur",
+    "occurred",
+    "occurring",
+    "occurs",
+    "occurrence",
+    "occurrence's",
+    "occurrences"
+  ],
+  "occure": [],
+  "occured": [],
+  "q": [],
+  "qu": [
+    "qualified",
+    "qualifies",
+    "qualify",
+    "qualifying",
+    "quality",
+    "quantities",
+    "quantity",
+    "quantity's"
+  ],
+  "qui": [
+    "quick",
+    "quicker",
+    "quickest",
+    "quickly",
+    "quiet",
+    "quietly",
+    "quit",
+    "quite"
+  ],
+  "quic": [
+    "quick",
+    "quicker",
+    "quickest",
+    "quickly",
+    "quiche",
+    "quick's",
+    "quicken",
+    "quickened"
+  ],
+  "quick": [
+    "quick",
+    "quicker",
+    "quickest",
+    "quickly",
+    "quick's",
+    "quicken",
+    "quickened",
+    "quickening"
+  ],
+  "r": [],
+  "re": [
+    "re",
+    "reach",
+    "reach's",
+    "reached",
+    "reaches",
+    "reaching",
+    "react",
+    "reaction"
+  ],
+  "rec": [
+    "recall",
+    "receive",
+    "received",
+    "receives",
+    "receiving",
+    "recent",
+    "recently",
+    "reception"
+  ],
+  "reci": [
+    "recipe",
+    "recipe's",
+    "recipes",
+    "recipient",
+    "recipient's",
+    "recipients",
+    "reciprocal",
+    "reciprocal's"
+  ],
+  "recie": [],
+  "reciev": [],
+  "recieve": [],
+  "s": [],
+  "se": [
+    "search",
+    "searched",
+    "searches",
+    "searching",
+    "season",
+    "second",
+    "second's",
+    "secondary"
+  ],
+  "sep": [
+    "separate",
+    "separately",
+    "separated",
+    "separates",
+    "separating",
+    "separation",
+    "separator",
+    "separator's"
+  ],
+  "sepe": [],
+  "seper": [],
+  "sepera": [],
+  "seperat": [],
+  "seperate": [],
+  "t": [],
+  "te": [
+    "tea",
+    "teach",
+    "teacher",
+    "teaches",
+    "teaching",
+    "team",
+    "technical",
+    "technique"
+  ],
+  "teh": [],
+  "th": [
+    "than",
+    "thank",
+    "thanks",
+    "that",
+    "that's",
+    "the",
+    "their",
+    "them"
+  ],
+  "the": [
+    "the",
+    "their",
+    "them",
+    "themselves",
+    "then",
+    "theoretical",
+    "theory",
+    "there"
+  ],
+  "ther": [
+    "there",
+    "there's",
+    "thereby",
+    "therefore",
+    "therapy",
+    "thereabouts",
+    "thereafter",
+    "therein"
+  ],
+  "there": [
+    "there",
+    "there's",
+    "thereby",
+    "therefore",
+    "thereabouts",
+    "thereafter",
+    "therein",
+    "thereof"
+  ],
+  "thi": [
+    "thin",
+    "thing",
+    "thing's",
+    "things",
+    "think",
+    "thinking",
+    "thinks",
+    "third"
+  ],
+  "thie": [
+    "thief",
+    "thief's",
+    "thieve",
+    "thieves",
+    "thieved",
+    "thievery",
+    "thievery's",
+    "thieving"
+  ],
+  "thier": [],
+  "ty": [
+    "tying",
+    "type",
+    "type's",
+    "typed",
+    "types",
+    "typical",
+    "typing",
+    "typeset"
+  ],
+  "typ": [
+    "type",
+    "type's",
+    "typed",
+    "types",
+    "typical",
+    "typing",
+    "typeset",
+    "typesets"
+  ],
+  "typi": [
+    "typical",
+    "typing",
+    "typically",
+    "typified",
+    "typifies",
+    "typify",
+    "typifying",
+    "typist"
+  ],
+  "typin": [
+    "typing",
+    "typing's"
+  ],
+  "typing": [
+    "typing",
+    "typing's"
+  ],
+  "u": [],
+  "un": [
+    "unable",
+    "unacceptable",
+    "unaware",
+    "uncertain",
+    "unclear",
+    "under",
+    "undergraduate",
+    "undergraduate's"
+  ],
+  "unt": [
+    "until",
+    "untidy",
+    "unto",
+    "untrue",
+    "untangle",
+    "untangled",
+    "untangles",
+    "untangling"
+  ],
+  "unti": [
+    "until",
+    "untidy",
+    "untidier",
+    "untidiest",
+    "untie",
+    "untied",
+    "unties",
+    "untiring"
+  ],
+  "until": [
+    "until"
+  ],
+  "untill": [],
+  "w": [],
+  "wi": [
+    "wide",
+    "widely",
+    "wider",
+    "widespread",
+    "widest",
+    "wife",
+    "wild",
+    "will"
+  ],
+  "wie": [
+    "wield",
+    "wielded",
+    "wielding",
+    "wields",
+    "wiener",
+    "wiener's",
+    "wieners",
+    "wienie"
+  ],
+  "wier": [],
+  "wierd": [],
+  "wo": [
+    "woman",
+    "woman's",
+    "women",
+    "won",
+    "won's",
+    "won't",
+    "wonder",
+    "wondered"
+  ],
+  "won": [
+    "won",
+    "won's",
+    "won't",
+    "wonder",
+    "wondered",
+    "wonderful",
+    "wondering",
+    "wonders"
+  ],
+  "wond": [
+    "wonder",
+    "wondered",
+    "wonderful",
+    "wondering",
+    "wonders",
+    "wonder's",
+    "wonderfully",
+    "wondrous"
+  ],
+  "wonde": [
+    "wonder",
+    "wondered",
+    "wonderful",
+    "wondering",
+    "wonders",
+    "wonder's",
+    "wonderfully",
+    "wonderland"
+  ],
+  "wonder": [
+    "wonder",
+    "wondered",
+    "wonderful",
+    "wondering",
+    "wonders",
+    "wonder's",
+    "wonderfully",
+    "wonderland"
+  ],
+  "wonderf": [
+    "wonderful",
+    "wonderfully",
+    "wonderfulness",
+    "wonderfulness's"
+  ],
+  "wonderfu": [
+    "wonderful",
+    "wonderfully",
+    "wonderfulness",
+    "wonderfulness's"
+  ],
+  "wonderful": [
+    "wonderful",
+    "wonderfully",
+    "wonderfulness",
+    "wonderfulness's"
+  ]
+}

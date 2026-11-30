@@ -1,0 +1,2779 @@
+{
+  "in.unsigned.layout.symbols": {
+    "name": "Symbols",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "numbers",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "1",
+                "output": "1",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "2",
+                "output": "2",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "3",
+                "output": "3",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "4",
+                "output": "4",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "5",
+                "output": "5",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "6",
+                "output": "6",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "7",
+                "output": "7",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "8",
+                "output": "8",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "9",
+                "output": "9",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "0",
+                "output": "0",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "@",
+                "output": "@",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "#",
+                "output": "#",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "$",
+                "output": "$",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "%",
+                "output": "%",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "&",
+                "output": "&",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "-",
+                "output": "-",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "+",
+                "output": "+",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "(",
+                "output": "(",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ")",
+                "output": ")",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "=\\<",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "page",
+                "target": "symbols"
+              },
+              {
+                "label": "*",
+                "output": "*",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "\"",
+                "output": "\"",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "'",
+                "output": "'",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ":",
+                "output": ":",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ";",
+                "output": ";",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "!",
+                "output": "!",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "?",
+                "output": "?",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "delete",
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "ABC",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "symbols",
+                "target": null
+              },
+              {
+                "label": "🌐",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "next_input_method",
+                "target": null
+              },
+              {
+                "label": ",",
+                "output": ",",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 4.0,
+                "action": "space",
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "symbols",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "[",
+                "output": "[",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "]",
+                "output": "]",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "{",
+                "output": "{",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "}",
+                "output": "}",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "#",
+                "output": "#",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "%",
+                "output": "%",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "^",
+                "output": "^",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "*",
+                "output": "*",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "+",
+                "output": "+",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "=",
+                "output": "=",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "_",
+                "output": "_",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "\\",
+                "output": "\\",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "|",
+                "output": "|",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "~",
+                "output": "~",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "<",
+                "output": "<",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ">",
+                "output": ">",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "€",
+                "output": "€",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "£",
+                "output": "£",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "¥",
+                "output": "¥",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "₹",
+                "output": "₹",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "?123",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "page",
+                "target": "numbers"
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ",",
+                "output": ",",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "?",
+                "output": "?",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "!",
+                "output": "!",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "'",
+                "output": "'",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "\"",
+                "output": "\"",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "`",
+                "output": "`",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "delete",
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "ABC",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "symbols",
+                "target": null
+              },
+              {
+                "label": "🌐",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "next_input_method",
+                "target": null
+              },
+              {
+                "label": ",",
+                "output": ",",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 4.0,
+                "action": "space",
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.pad.numeric": {
+    "name": "Number pad",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "pad",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "1",
+                "output": "1",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "2",
+                "output": "2",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "3",
+                "output": "3",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "4",
+                "output": "4",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "5",
+                "output": "5",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "6",
+                "output": "6",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "7",
+                "output": "7",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "8",
+                "output": "8",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "9",
+                "output": "9",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "0",
+                "output": "0",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "delete",
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.pad.numeric-signed": {
+    "name": "Number pad",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "pad",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "1",
+                "output": "1",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "2",
+                "output": "2",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "3",
+                "output": "3",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "4",
+                "output": "4",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "5",
+                "output": "5",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "6",
+                "output": "6",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "7",
+                "output": "7",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "8",
+                "output": "8",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "9",
+                "output": "9",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "-",
+                "output": "-",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "0",
+                "output": "0",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": "delete",
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.pad.decimal": {
+    "name": "Number pad",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "pad",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "1",
+                "output": "1",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "2",
+                "output": "2",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "3",
+                "output": "3",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "4",
+                "output": "4",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "5",
+                "output": "5",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "6",
+                "output": "6",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "7",
+                "output": "7",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "8",
+                "output": "8",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "9",
+                "output": "9",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "0",
+                "output": "0",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": "delete",
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.75,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.pad.decimal-signed": {
+    "name": "Number pad",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "pad",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "1",
+                "output": "1",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "2",
+                "output": "2",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "3",
+                "output": "3",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "4",
+                "output": "4",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "5",
+                "output": "5",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "6",
+                "output": "6",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "7",
+                "output": "7",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "8",
+                "output": "8",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "9",
+                "output": "9",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "-",
+                "output": "-",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.6,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "0",
+                "output": "0",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.6,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.6,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.6,
+                "action": "delete",
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 0.6,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.pad.tel": {
+    "name": "Number pad",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "pad",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "1",
+                "output": "1",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "2",
+                "output": "2",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "3",
+                "output": "3",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "4",
+                "output": "4",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "5",
+                "output": "5",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "6",
+                "output": "6",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "7",
+                "output": "7",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "8",
+                "output": "8",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "9",
+                "output": "9",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "*",
+                "output": "*",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "0",
+                "output": "0",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [
+                  "+"
+                ],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "#",
+                "output": "#",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "delete",
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.email": {
+    "name": "Basic English",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "letters",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "q",
+                "output": "q",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "w",
+                "output": "w",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "e",
+                "output": "e",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "r",
+                "output": "r",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "t",
+                "output": "t",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "y",
+                "output": "y",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "u",
+                "output": "u",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "i",
+                "output": "i",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "o",
+                "output": "o",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "p",
+                "output": "p",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.5,
+            "keys": [
+              {
+                "label": "a",
+                "output": "a",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "s",
+                "output": "s",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "d",
+                "output": "d",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "f",
+                "output": "f",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "g",
+                "output": "g",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "h",
+                "output": "h",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "j",
+                "output": "j",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "k",
+                "output": "k",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "l",
+                "output": "l",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "⇧",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "shift",
+                "target": null
+              },
+              {
+                "label": "z",
+                "output": "z",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "x",
+                "output": "x",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "c",
+                "output": "c",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "v",
+                "output": "v",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "b",
+                "output": "b",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "n",
+                "output": "n",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "m",
+                "output": "m",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "delete",
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "?123",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "symbols",
+                "target": null
+              },
+              {
+                "label": "🌐",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "next_input_method",
+                "target": null
+              },
+              {
+                "label": "@",
+                "output": "@",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 3.0,
+                "action": "space",
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ".com",
+                "output": ".com",
+                "shift": {
+                  "label": ".com",
+                  "output": ".com"
+                },
+                "after_consonant": null,
+                "long_press": [
+                  ".org",
+                  ".net",
+                  ".edu",
+                  ".gov"
+                ],
+                "width": 1.5,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.url": {
+    "name": "Basic English",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "letters",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "q",
+                "output": "q",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "w",
+                "output": "w",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "e",
+                "output": "e",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "r",
+                "output": "r",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "t",
+                "output": "t",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "y",
+                "output": "y",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "u",
+                "output": "u",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "i",
+                "output": "i",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "o",
+                "output": "o",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "p",
+                "output": "p",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.5,
+            "keys": [
+              {
+                "label": "a",
+                "output": "a",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "s",
+                "output": "s",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "d",
+                "output": "d",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "f",
+                "output": "f",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "g",
+                "output": "g",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "h",
+                "output": "h",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "j",
+                "output": "j",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "k",
+                "output": "k",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "l",
+                "output": "l",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "⇧",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "shift",
+                "target": null
+              },
+              {
+                "label": "z",
+                "output": "z",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "x",
+                "output": "x",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "c",
+                "output": "c",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "v",
+                "output": "v",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "b",
+                "output": "b",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "n",
+                "output": "n",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "m",
+                "output": "m",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "delete",
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "?123",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "symbols",
+                "target": null
+              },
+              {
+                "label": "🌐",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "next_input_method",
+                "target": null
+              },
+              {
+                "label": "/",
+                "output": "/",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 3.0,
+                "action": "space",
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": ".com",
+                "output": ".com",
+                "shift": {
+                  "label": ".com",
+                  "output": ".com"
+                },
+                "after_consonant": null,
+                "long_press": [
+                  ".org",
+                  ".net",
+                  ".edu",
+                  ".gov"
+                ],
+                "width": 1.5,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.password": {
+    "name": "Basic English",
+    "input": "latin",
+    "composition": {
+      "consonants": []
+    },
+    "pages": [
+      {
+        "id": "letters",
+        "rows": [
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "q",
+                "output": "q",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "w",
+                "output": "w",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "e",
+                "output": "e",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "r",
+                "output": "r",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "t",
+                "output": "t",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "y",
+                "output": "y",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "u",
+                "output": "u",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "i",
+                "output": "i",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "o",
+                "output": "o",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "p",
+                "output": "p",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.5,
+            "keys": [
+              {
+                "label": "a",
+                "output": "a",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "s",
+                "output": "s",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "d",
+                "output": "d",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "f",
+                "output": "f",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "g",
+                "output": "g",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "h",
+                "output": "h",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "j",
+                "output": "j",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "k",
+                "output": "k",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "l",
+                "output": "l",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "⇧",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "shift",
+                "target": null
+              },
+              {
+                "label": "z",
+                "output": "z",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "x",
+                "output": "x",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "c",
+                "output": "c",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "v",
+                "output": "v",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "b",
+                "output": "b",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "n",
+                "output": "n",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "m",
+                "output": "m",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "⌫",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "delete",
+                "target": null
+              }
+            ]
+          },
+          {
+            "offset": 0.0,
+            "keys": [
+              {
+                "label": "?123",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "symbols",
+                "target": null
+              },
+              {
+                "label": "🌐",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": "next_input_method",
+                "target": null
+              },
+              {
+                "label": ",",
+                "output": ",",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 4.0,
+                "action": "space",
+                "target": null
+              },
+              {
+                "label": ".",
+                "output": ".",
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "width": 1.0,
+                "action": null,
+                "target": null
+              },
+              {
+                "label": "↵",
+                "output": null,
+                "shift": null,
+                "after_consonant": null,
+                "long_press": [],
+                "width": 1.5,
+                "action": "enter",
+                "target": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
