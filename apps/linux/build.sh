@@ -15,6 +15,11 @@ cd -
 echo "Building IBus engine..."
 cargo build --release
 
+# Bundled packs (index.json + one ZIP per pack)
+echo "Building packs..."
+rm -rf packs
+cargo run --release --manifest-path ../../crates/packtool/Cargo.toml -- build ../../packs packs --platform linux
+
 echo ""
 echo "Build completed successfully!"
 echo ""
