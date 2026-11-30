@@ -5,7 +5,7 @@ import `in`.unsigned.keyboard.theme.KeyVisualStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_METHOD, EMOJI }
+enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_METHOD, EMOJI, ARROW }
 
 enum class LayoutInput { LATIN, DIRECT }
 
@@ -145,6 +145,14 @@ fun KeyboardLayout.withEmojiKey(enabled: Boolean): KeyboardLayout {
             })
         })
     })
+}
+
+/** Adds a row of ← ↑ ↓ → keys below the first page. */
+fun KeyboardLayout.withArrowRow(enabled: Boolean): KeyboardLayout {
+    if (!enabled) return this
+    val row = KeyRow(listOf("left", "up", "down", "right").map { Key("", action = KeyAction.ARROW, target = it) })
+    val first = pages.first()
+    return copy(pages = listOf(first.copy(rows = first.rows + row)) + pages.drop(1))
 }
 
 /** Numbers and symbols pages shared by every layout. */

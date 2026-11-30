@@ -102,6 +102,8 @@
     <string name="edit_end">End of line</string>
     <string name="settings_emoji_suggestions">Emoji suggestions</string>
     <string name="settings_emoji_suggestions_summary">Suggest emoji for words as you type</string>
+    <string name="settings_arrow_row">Arrow keys</string>
+    <string name="settings_arrow_row_summary">Show a row of arrow keys below the letters</string>
     <string name="settings_clipboard_history">Clipboard history</string>
     <string name="settings_clipboard_history_summary">Keep text you copy for an hour so you can paste it again. Never keeps copies marked sensitive, from private fields or while incognito.</string>
     <string name="settings_clipboard_chip">Recently copied text in suggestions</string>

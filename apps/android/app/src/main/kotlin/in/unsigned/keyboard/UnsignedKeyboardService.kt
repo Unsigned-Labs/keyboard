@@ -27,6 +27,7 @@ import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.withDigits
 import `in`.unsigned.keyboard.layout.withEmojiKey
+import `in`.unsigned.keyboard.layout.withArrowRow
 import `in`.unsigned.keyboard.panels.CLIP_CHIP_MS
 import `in`.unsigned.keyboard.panels.ClipboardPanel
 import `in`.unsigned.keyboard.panels.EditCommand
@@ -133,6 +134,7 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onToggleIncognito() = toggleIncognito()
             override fun onToolbarAction(id: String) = toolbarAction(id)
             override fun onEmojiKey() = showEmojiPanel()
+            override fun onArrowKey(direction: String) = arrowKey(direction)
             override fun onClipChip() = pasteClipChip()
             override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
                 val im = inputMethod ?: return false
@@ -425,6 +427,18 @@ class UnsignedKeyboardService : InputMethodService() {
         currentInputConnection?.sendKeyEvent(KeyEvent(now, now, action, code, 0, meta, -1, 0, flags))
     }
 
+    private fun arrowKey(direction: String) {
+        val command = when (direction) {
+            "left" -> EditCommand.LEFT
+            "right" -> EditCommand.RIGHT
+            "up" -> EditCommand.UP
+            "down" -> EditCommand.DOWN
+            else -> return
+        }
+        if (searchTarget != null) return
+        editCommand(command, false)
+    }
+
     // Clipboard watching: history and the recent-copy chip, never for sensitive or private copies.
     private val clipboardManager by lazy { getSystemService(ClipboardManager::class.java) }
     private var recentClip: String? = null
@@ -692,7 +706,8 @@ class UnsignedKeyboardService : InputMethodService() {
         if (remember && !incognito && !im.fallback) prefs.edit().putString(PREF_INPUT_METHOD, im.id).apply()
 
         keyboardView.setInputMethods(enabled, im.id)
-        keyboardView.setLayout(withDigitKeys(imLayout).withEmojiKey(prefs.getBoolean(PREF_EMOJI_KEY, true)), im.shortLabel)
+        keyboardView.setLayout(withDigitKeys(imLayout).withEmojiKey(prefs.getBoolean(PREF_EMOJI_KEY, true))
+            .withArrowRow(prefs.getBoolean(PREF_ARROW_ROW, false)), im.shortLabel)
         updateSuggestionUi()
         updateShiftState()
     }

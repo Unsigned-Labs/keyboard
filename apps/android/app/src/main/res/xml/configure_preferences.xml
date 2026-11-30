@@ -53,6 +53,12 @@
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="arrow_row"
+            android:title="@string/settings_arrow_row"
+            android:summary="@string/settings_arrow_row_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="clipboard_history"
             android:title="@string/settings_clipboard_history"
             android:summary="@string/settings_clipboard_history_summary"

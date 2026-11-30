@@ -73,6 +73,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         fun onToggleIncognito()
         fun onToolbarAction(id: String)
         fun onEmojiKey()
+        fun onArrowKey(direction: String)
         fun onClipChip()
     }
 
@@ -177,6 +178,13 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                     handler.postDelayed(this, 50)
                 }
             }
+        }
+    }
+    private val repeatArrow = object : Runnable {
+        override fun run() {
+            val key = pressedKey?.takeIf { it.key.action == KeyAction.ARROW } ?: return
+            listener?.onArrowKey(key.key.target.orEmpty())
+            handler.postDelayed(this, 60)
         }
     }
     private val longPress = Runnable {
@@ -494,6 +502,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
         val label = displayLabel(key)
         if (key.key.action == KeyAction.EMOJI) return drawIcon(canvas, key.bounds, R.drawable.ic_kb_emoji, false, true)
+        if (key.key.action == KeyAction.ARROW) return drawIcon(canvas, key.bounds, arrowIcon(key.key.target), false, true)
         if (key.key.action == KeyAction.SPACE && label.isEmpty()) return drawStyleName(canvas, key)
         if (label.isEmpty()) return
         val paint = when {
@@ -720,6 +729,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         })
         KeyAction.DELETE -> context.getString(R.string.key_delete)
         KeyAction.EMOJI -> context.getString(R.string.panel_emoji)
+        KeyAction.ARROW -> context.getString(when (key.key.target) {
+            "left" -> R.string.edit_left
+            "right" -> R.string.edit_right
+            "up" -> R.string.edit_up
+            else -> R.string.edit_down
+        })
         KeyAction.SPACE -> currentStyleName?.let { context.getString(R.string.key_space_style, it) }
             ?: context.getString(R.string.key_space)
         KeyAction.ENTER -> enterLabel ?: context.getString(R.string.key_enter)
@@ -785,8 +800,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
 
     private fun activatesOnDown(key: ComputedKey) = when (key.key.action) {
-        KeyAction.DELETE, KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> true
+        KeyAction.DELETE, KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS, KeyAction.ARROW -> true
         else -> false
+    }
+
+    private fun arrowIcon(target: String?) = when (target) {
+        "left" -> R.drawable.ic_kb_arrow_left
+        "right" -> R.drawable.ic_kb_arrow_right
+        "up" -> R.drawable.ic_kb_arrow_up
+        else -> R.drawable.ic_kb_arrow_down
     }
 
     // The clickable targets are the virtual buttons, not the canvas view itself.
@@ -820,6 +842,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                         handler.postDelayed(repeatDelete, 400)
                     }
                     KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> activateKey(key)
+                    KeyAction.ARROW -> {
+                        activateKey(key)
+                        handler.postDelayed(repeatArrow, 400)
+                    }
                     else -> handler.postDelayed(longPress, longPressDelay)
                 }
                 invalidate()
@@ -832,7 +858,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(repeatDelete)
-                        handler.removeCallbacks(longPress)
+                handler.removeCallbacks(repeatArrow)
+                handler.removeCallbacks(longPress)
                 val key = pressedKey
                 pressedKey = null
                 preview.dismiss()
@@ -931,6 +958,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             KeyAction.NEXT_INPUT_METHOD -> if (inputMethods.isEmpty()) showInputMethodPicker() else l.onNextInputMethod()
             KeyAction.DELETE -> l.onDelete()
             KeyAction.EMOJI -> l.onEmojiKey()
+            KeyAction.ARROW -> l.onArrowKey(key.key.target.orEmpty())
             KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> handleModifier(key)
         }
     }
@@ -967,6 +995,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         if (swipeWords >= 0) listener?.onDeleteSwipeEnd(false)
         swipeWords = -1
         handler.removeCallbacks(repeatDelete)
+        handler.removeCallbacks(repeatArrow)
         handler.removeCallbacks(longPress)
         popup.dismiss()
         preview.dismiss()
