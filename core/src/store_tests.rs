@@ -15,7 +15,9 @@ fn store(ids: &[&str]) -> PackStore {
 /// The English pack with another word list.
 fn english_words(combined: &str) -> Vec<u8> {
     let mut files = read_zip(&pack("in.unsigned.dictionary.en")).unwrap();
-    let manifest: Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
+    let mut manifest: Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
+    // This fixture replaces the entire vocabulary; it has no source-count supplement.
+    manifest.dictionary.as_mut().unwrap().frequency_counts = None;
     build_pack(manifest, vec![("words.combined".into(), combined.as_bytes().to_vec())]).unwrap().1
 }
 

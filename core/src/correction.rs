@@ -2,7 +2,7 @@ use crate::Dictionary;
 use std::collections::HashMap;
 
 /// One ASCII edit; bounded by the caller. Transpositions cost less than substitutions.
-fn edits(input: &str) -> HashMap<String, f64> {
+fn edits(input: &str, alphabet: &[char]) -> HashMap<String, f64> {
     let mut out = HashMap::new();
     let mut add = |word: String, cost: f64| {
         if word != input {
@@ -12,7 +12,7 @@ fn edits(input: &str) -> HashMap<String, f64> {
     };
     for i in 0..=input.len() {
         let (left, right) = input.split_at(i);
-        for c in 'a'..='z' {
+        for c in alphabet.iter().filter(|c| c.is_ascii_lowercase()) {
             add(format!("{left}{c}{right}"), 1.5);
             if !right.is_empty() {
                 add(format!("{left}{c}{}", &right[1..]), 2.0);
@@ -50,7 +50,7 @@ pub fn latin(dict: &Dictionary, typed: &str) -> Option<String> {
     if dict.count(&key).is_some() {
         return None;
     }
-    let scores = edits(&key)
+    let scores = edits(&key, dict.alphabet())
         .into_iter()
         .filter_map(|(word, cost)| {
             let count = dict.count(&word)?;

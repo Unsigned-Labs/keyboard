@@ -17,12 +17,11 @@ internal data class WordScope private constructor(val language: String, val scri
     }
 }
 
-internal val InputMethodInfo.englishSuggestions: Boolean
-    get() = !direct && transliterationId == null && language?.substringBefore('-').equals("en", ignoreCase = true) &&
-        script.equals("Latn", ignoreCase = true)
+internal val InputMethodInfo.latinSuggestions: Boolean
+    get() = !direct && transliterationId == null && script.equals("Latn", ignoreCase = true)
 
 internal val InputMethodInfo.personalWordScope: WordScope?
-    get() = if (englishSuggestions || transliterationId != null || !script.equals("Latn", ignoreCase = true))
+    get() = if (latinSuggestions || transliterationId != null || !script.equals("Latn", ignoreCase = true))
         WordScope.of(language, script) else null
 
 internal fun Context.personalDictionary() = PersonalDictionary(File(noBackupFilesDir, "personal-words"))

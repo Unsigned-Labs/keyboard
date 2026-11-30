@@ -624,10 +624,15 @@ impl Pack {
                 Payload::Transliteration(schema)
             }
             ResourceKind::InputMethod => Payload::InputMethod(manifest.input_method.clone().expect("validated")),
-            ResourceKind::Dictionary => Payload::Dictionary(combined::parse(
-                text("words.combined")?,
-                manifest.dictionary.as_ref().expect("validated"),
-            )?),
+            ResourceKind::Dictionary => {
+                let options = manifest.dictionary.as_ref().expect("validated");
+                let mut dictionary = combined::parse(text("words.combined")?, options)?;
+                if let Some(path) = &options.frequency_counts {
+                    let counts = file(path).ok_or_else(|| ValidationError::new("dictionary.frequency_counts", "must name a hashed file in files"))?;
+                    combined::apply_counts(&mut dictionary, counts, options.frequency_scale)?;
+                }
+                Payload::Dictionary(dictionary)
+            }
             ResourceKind::Emoji => Payload::Emoji(emoji::parse_emoji_test(text("emoji-test.txt")?)?),
             ResourceKind::EmojiAnnotations => Payload::EmojiAnnotations(emoji::parse_annotations(
                 required("annotations.json"),

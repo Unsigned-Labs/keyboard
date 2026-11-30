@@ -38,66 +38,23 @@ fn bundled_store() -> PackStore {
     store
 }
 
-/// Word lists are AOSP combined lists now: counts are log-quantised to `f` steps of the pack's
-/// `frequency_scale` (about 5%). Candidates must stay the same except where that quantisation
-/// explains a change: two dictionary words may swap, and a word may drop out of the top 8 for
-/// another, only if their old counts are less than one step apart. Everything else (exact
-/// transliterations, the Latin input, the order of words further apart) must not move.
+/// Original raw counts are optional metadata; the standard .combined list remains the lexicon.
+/// Reading through all pack layers must preserve the old candidate order exactly.
 #[test]
-fn phonetic_candidates_are_unchanged_up_to_frequency_steps() {
+fn phonetic_candidates_are_unchanged() {
     let store = bundled_store();
-    let expected = fixture("candidates.json");
-    let counts = fixture("candidate_counts.json");
     let mut differences = Vec::new();
-    let mut changed_inputs = 0;
-    let mut total = 0;
-    for (method, inputs) in expected.as_object().unwrap() {
-        let dictionary = method.replace("input", "dictionary").replace(".phonetic", "");
-        let scale = store.get(&dictionary).unwrap().manifest.dictionary.as_ref().unwrap().frequency_scale;
-        let old = |text: &str| counts[method][text].as_f64();
-        let tied = |a: &str, b: &str| match (old(a), old(b)) {
-            (Some(x), Some(y)) => (x.max(y) / x.min(y)).ln() < scale,
-            _ => false,
-        };
+    for (method, inputs) in fixture("candidates.json").as_object().unwrap() {
         for (input, want) in inputs.as_object().unwrap() {
-            total += 1;
-            let want: Vec<(String, String)> = serde_json::from_value(want.clone()).unwrap();
-            let got: Vec<(String, String)> = store
-                .candidates(method, input, 8)
-                .into_iter()
+            let got: Vec<(String, String)> = store.candidates(method, input, 8).into_iter()
                 .map(|c| (c.text, serde_json::to_value(c.kind).unwrap().as_str().unwrap().to_string()))
                 .collect();
-            if got == want {
-                continue;
-            }
-            changed_inputs += 1;
-            let fixed = |list: &[(String, String)]| -> Vec<(String, String)> {
-                list.iter().filter(|(t, _)| old(t).is_none()).cloned().collect()
-            };
-            if fixed(&want) != fixed(&got) {
-                differences.push(format!("{method} {input}: non-dictionary candidates moved: {want:?} -> {got:?}"));
-                continue;
-            }
-            let position = |list: &[(String, String)], text: &str| list.iter().position(|(t, _)| t == text);
-            for (i, (a, _)) in want.iter().enumerate() {
-                for (b, _) in &want[i + 1..] {
-                    if let (Some(pa), Some(pb)) = (position(&got, a), position(&got, b)) {
-                        if pb < pa && !tied(a, b) {
-                            differences.push(format!("{method} {input}: {b} overtook {a}"));
-                        }
-                    }
-                }
-                if position(&got, a).is_none() {
-                    let added: Vec<&String> = got.iter().map(|(t, _)| t).filter(|t| position(&want, t).is_none()).collect();
-                    if !added.iter().any(|b| tied(a, b)) {
-                        differences.push(format!("{method} {input}: {a} dropped for {added:?}"));
-                    }
-                }
+            if json!(got) != *want {
+                differences.push(format!("{method} {input}: {want} -> {}", json!(got)));
             }
         }
     }
-    eprintln!("{changed_inputs} of {total} inputs reordered within one frequency step");
-    assert!(differences.is_empty(), "{}", differences.join("\n"));
+    assert!(differences.is_empty(), "{} changed inputs:\n{}", differences.len(), differences.join("\n"));
 }
 
 #[test]

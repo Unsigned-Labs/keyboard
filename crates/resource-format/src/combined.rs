@@ -35,6 +35,10 @@ pub enum DictionaryFlag {
 pub struct DictionaryOptions {
     /// Natural-log units per `f` step.
     pub frequency_scale: f64,
+    /// Optional hashed JSON metadata preserving source counts beyond AOSP's 8-bit frequency.
+    /// It cannot add words, pairs or flags to the standard word list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency_counts: Option<String>,
     /// `canonical`: an apostrophe between two letters of the pack's script (ASCII `'`, `’` or `ʼ`)
     /// is one character for lookups, so `নহ’লে` finds `নহ'লে`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -155,6 +159,36 @@ pub fn parse(text: &str, options: &DictionaryOptions) -> Result<Dictionary, Vali
     Ok(dictionary)
 }
 
+/// Apply optional source-count metadata only to entries already in the AOSP list, and only
+/// within its frequency bin. This preserves exact ranking without defining a second lexicon.
+pub fn apply_counts(dictionary: &mut Dictionary, bytes: &[u8], scale: f64) -> Result<(), ValidationError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Counts {
+        words: HashMap<String, u64>,
+        #[serde(default)]
+        bigrams: HashMap<String, HashMap<String, u64>>,
+    }
+    let counts: Counts = serde_json::from_slice(bytes)
+        .map_err(|e| ValidationError::new("dictionary.frequency_counts", e.to_string()))?;
+    let apply = |existing: Option<&mut u64>, source: u64| -> Result<(), ValidationError> {
+        let existing = existing.ok_or_else(|| ValidationError::new("dictionary.frequency_counts", "unknown word or pair"))?;
+        let quantised = count(((source as f64).ln() / scale).round().min(255.0) as u32, scale);
+        if source == 0 || quantised != *existing {
+            return Err(ValidationError::new("dictionary.frequency_counts", "count is outside its AOSP frequency bin"));
+        }
+        *existing = source;
+        Ok(())
+    };
+    for (word, source) in counts.words { apply(dictionary.words.get_mut(&word), source)?; }
+    for (previous, followers) in counts.bigrams {
+        for (next, source) in followers {
+            apply(dictionary.bigrams.get_mut(&previous).and_then(|m| m.get_mut(&next)), source)?;
+        }
+    }
+    Ok(())
+}
+
 /// Write a word list in the combined format, most frequent first (ties alphabetical).
 /// Returns the text and the scale to put in the manifest: the largest count gets `f=255`.
 pub fn write(dictionary: &Dictionary, locale: &str, description: &str, version: u32) -> (String, f64) {
@@ -193,7 +227,7 @@ mod tests {
     const LIST: &str = "dictionary=main:en,locale=en,description=Test,version=1\n word=hello,f=255\n  bigram=there,f=128\n word=there,f=128,originalFreq=128\n word=damn,f=60,possibly_offensive=true\n word=ain't,f=10,not_a_word=true\n  shortcut=is not,f=whitelist\n";
 
     fn options() -> DictionaryOptions {
-        DictionaryOptions { frequency_scale: 0.05, word_apostrophe: None }
+        DictionaryOptions { frequency_scale: 0.05, frequency_counts: None, word_apostrophe: None }
     }
 
     #[test]
@@ -224,6 +258,30 @@ mod tests {
     }
 
     #[test]
+    fn source_counts_preserve_precision_inside_a_frequency_bin() {
+        let original = Dictionary { words: HashMap::from([("hello".into(), 1000), ("there".into(), 999)]), ..Default::default() };
+        let (text, scale) = write(&original, "en", "Test", 1);
+        let mut back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None }).unwrap();
+        assert_eq!(back.words["there"], 1000); // 8-bit quantisation loses this distinction.
+        apply_counts(&mut back, br#"{"words":{"hello":1000,"there":999}}"#, scale).unwrap();
+        assert_eq!(back.words, original.words);
+    }
+
+    #[test]
+    fn source_counts_cannot_add_words_pairs_or_change_frequency_bins() {
+        for bytes in [
+            br#"{"words":{"unknown":100}}"#.as_slice(),
+            br#"{"words":{"hello":1}}"#,
+            br#"{"words":{"hello":0}}"#,
+            br#"{"words":{},"bigrams":{"hello":{"unknown":100}}}"#,
+            br#"{"words":{},"flags":{"hello":["offensive"]}}"#,
+        ] {
+            let mut dictionary = parse(LIST, &options()).unwrap();
+            assert!(apply_counts(&mut dictionary, bytes, 0.05).is_err());
+        }
+    }
+
+    #[test]
     fn written_lists_read_back_with_the_same_ranking() {
         let mut d = Dictionary::default();
         for (w, c) in [("আৰু", 368_563u64), ("কৰা", 155_459), ("নদী", 2_310), ("কম", 19)] {
@@ -232,7 +290,7 @@ mod tests {
         d.flags.insert("কম".into(), vec![DictionaryFlag::Offensive]);
         let (text, scale) = write(&d, "as", "Assamese words", 1);
         assert!(text.starts_with("dictionary=main:as,locale=as,description=Assamese words,version=1\n word=আৰু,f=255\n"));
-        let back = parse(&text, &DictionaryOptions { frequency_scale: scale, word_apostrophe: None }).unwrap();
+        let back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None }).unwrap();
         for (w, c) in &d.words {
             let ratio = back.words[w] as f64 / *c as f64;
             assert!((0.97..1.03).contains(&ratio), "{w}: {} vs {c}", back.words[w]);

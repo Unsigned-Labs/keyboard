@@ -38,6 +38,7 @@ pub fn word_lookup_key(canonical: Option<Script>, word: &str) -> String {
 /// Words sorted by text, so prefix queries are a binary search away.
 pub struct Dictionary {
     words: Vec<(String, u64)>,
+    alphabet: Vec<char>,
 }
 
 impl Dictionary {
@@ -59,8 +60,14 @@ impl Dictionary {
         let mut words: Vec<(String, u64)> = words.into_iter().collect();
         words.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         words.dedup_by(|a, b| a.0 == b.0);
-        Self { words }
+        let mut alphabet: Vec<char> = words.iter().flat_map(|(word, _)| word.chars()).collect();
+        alphabet.sort_unstable();
+        alphabet.dedup();
+        Self { words, alphabet }
     }
+
+    /// Letters and punctuation actually used in this installed word list.
+    pub fn alphabet(&self) -> &[char] { &self.alphabet }
 
     pub fn len(&self) -> usize {
         self.words.len()

@@ -16,9 +16,15 @@
       "path": "words.combined",
       "sha256": "daab2e110d9966d709baae0cdd3d57a47a5cc183816c843c739c7925afd532da",
       "size": 1707072
+    },
+    {
+      "path": "frequency-counts.json",
+      "sha256": "50d5ec9de3960d0f68742874bbfafc4e91718a16413aa847c2343e71c2aef258",
+      "size": 1443886
     }
   ],
   "dictionary": {
-    "frequency_scale": 0.057225119295883836
+    "frequency_scale": 0.057225119295883836,
+    "frequency_counts": "frequency-counts.json"
   }
 }

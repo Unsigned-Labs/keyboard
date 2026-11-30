@@ -7,7 +7,6 @@ use crate::store::PackStore;
 use crate::Dictionary;
 
 const MAX_WORD_LENGTH: usize = 32;
-const EDIT_ALPHABET: &str = "abcdefghijklmnopqrstuvwxyz'";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -84,7 +83,7 @@ fn corrections(dictionary: &Dictionary, word: &str, limit: usize, exclude: &[Str
     for i in 0..chars.len() {
         let (before, after) = (&chars[..i], &chars[i + 1..]);
         take(joined(before) + &joined(after));
-        for c in EDIT_ALPHABET.chars() {
+        for c in dictionary.alphabet() {
             take(format!("{}{c}{}", joined(before), joined(after)));
         }
         if i + 1 < chars.len() {
@@ -92,7 +91,7 @@ fn corrections(dictionary: &Dictionary, word: &str, limit: usize, exclude: &[Str
         }
     }
     for i in 0..=chars.len() {
-        for c in EDIT_ALPHABET.chars() {
+        for c in dictionary.alphabet() {
             take(format!("{}{c}{}", joined(&chars[..i]), joined(&chars[i..])));
         }
     }

@@ -618,7 +618,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val incognito get() = isIncognito(manualIncognito, incognitoRequired)
     private val suggestionsEnabled
         get() = editorLayout == null && !incognito && fieldAllowsSuggestions && prefs.getBoolean(PREF_SUGGESTIONS, true)
-    private val english get() = inputMethod?.englishSuggestions == true
+    private val english get() = inputMethod?.latinSuggestions == true
     private var personalWords = emptyList<String>()
     private val hasEnglishSuggestions get() = english && (inputMethod?.dictionaryId != null || personalWords.isNotEmpty())
 
