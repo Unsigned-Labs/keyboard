@@ -33,6 +33,7 @@ pub struct PackStore {
     transliterators: HashMap<String, (Transliterator, CandidateModel)>,
     words: HashMap<String, WordList>,
     emoji: OnceLock<Option<EmojiIndex>>,
+    gestures: OnceLock<HashMap<String, Vec<crate::gesture::GestureWord>>>,
 }
 
 impl PackStore {
@@ -48,6 +49,7 @@ impl PackStore {
 
     /// Add a parsed pack, replacing one with the same id.
     pub fn insert(&mut self, mut pack: Pack) -> PackInfo {
+        self.gestures = OnceLock::new();
         let info = pack.info();
         self.remove(&info.id);
         match &mut pack.payload {
@@ -91,6 +93,7 @@ impl PackStore {
     }
 
     pub fn remove(&mut self, id: &str) {
+        self.gestures = OnceLock::new();
         if let Some(pack) = self.packs.remove(id) {
             if matches!(pack.kind(), ResourceKind::Emoji | ResourceKind::EmojiAnnotations) {
                 self.emoji = OnceLock::new();
@@ -123,6 +126,28 @@ impl PackStore {
 
     fn word_list(&self, method: &InputMethod) -> Option<&WordList> {
         method.dictionary.as_deref().and_then(|id| self.words.get(id))
+    }
+
+    /// Decode using only the active method's installed dictionary and actual visible geometry.
+    pub fn gesture(&self, id: &str, request: &crate::gesture::GestureRequest) -> crate::gesture::GestureResult {
+        let indexes = self.gestures.get_or_init(|| {
+            let mut indexes = HashMap::new();
+            for (id, pack) in &self.packs {
+                let Payload::InputMethod(method) = &pack.payload else { continue; };
+                let Some(layout) = self.layout(&method.layout) else { continue; };
+                if layout.input != LayoutInput::Latin || layout.role != LayoutRole::Letters || method.transliteration.is_some() { continue; }
+                let Some(list) = self.word_list(method) else { continue; };
+                let words = list.lookup.entries().filter_map(|(word, count)| {
+                    let flags = list.flags.get(&word.to_lowercase()).copied().unwrap_or_default();
+                    let reading = word.to_lowercase();
+                    if flags.0 || !(2..=32).contains(&reading.len()) || !reading.chars().all(|c|c.is_ascii_alphabetic()) { return None; }
+                    Some(crate::gesture::GestureWord {text:word.to_string(), reading, count, offensive:flags.1})
+                }).collect();
+                indexes.insert(id.clone(), words);
+            }
+            indexes
+        });
+        indexes.get(id).map(|words|crate::gesture::decode(words,request)).unwrap_or_default()
     }
 
     fn numbering(&self) -> Option<&NumberingData> {

@@ -1,4 +1,5 @@
 pub mod candidates;
+pub mod gesture;
 pub mod clipboard;
 mod correction;
 pub mod authoring;

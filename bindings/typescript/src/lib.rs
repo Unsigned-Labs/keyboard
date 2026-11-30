@@ -119,6 +119,11 @@ impl PackStore {
     }
 
     #[napi]
+    pub fn gesture(&self, id: String, request: String) -> napi::Result<String> {
+        self.inner.gesture(&id, &request).map_err(error)
+    }
+
+    #[napi]
     pub fn layout(&self, id: String) -> Option<String> {
         self.inner.layout(&id)
     }

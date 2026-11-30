@@ -25,6 +25,13 @@ impl Engine {
         &self.store
     }
 
+    /// Bounded JSON bridge shared by JNI, wasm and Node. Invalid requests are errors.
+    pub fn gesture(&self, id: &str, request: &str) -> Result<String, String> {
+        if request.len() > 256_000 { return Err("Gesture request too large".into()); }
+        let request: crate::gesture::GestureRequest = serde_json::from_str(request).map_err(|e|e.to_string())?;
+        Ok(to_json(&self.store.gesture(id, &request)))
+    }
+
     /// Load the packs in use again after adding packs or changing the state.
     pub fn rebuild(&mut self) {
         self.store = self.manager.build_store();

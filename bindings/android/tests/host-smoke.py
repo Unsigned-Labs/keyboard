@@ -23,7 +23,11 @@ classes = app / 'build/tmp/kotlin-classes/debug'
 cp = os.pathsep.join([str(classes), *jars])
 with tempfile.TemporaryDirectory(prefix='unsigned-jni-smoke-') as output:
     subprocess.run([javac, '-cp', cp, '-d', output, str(Path(__file__).with_name('EngineSmoke.java')),
-                    str(Path(__file__).with_name('NativeLayoutSmoke.java'))], check=True)
+                    str(Path(__file__).with_name('NativeLayoutSmoke.java')),
+                    str(Path(__file__).with_name('GestureSmoke.java'))], check=True)
+    subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
+                    '-cp', os.pathsep.join([output, cp]), 'GestureSmoke',
+                    os.environ.get('GESTURE_PACK_FIXTURE_DIR', str(app / 'build/generated/packAssets/packs'))], check=True)
     if os.environ.get('BANGLA_PACK_FIXTURE_DIR'):
         subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
                         '-cp', os.pathsep.join([output, cp]), 'NativeLayoutSmoke', os.environ['BANGLA_PACK_FIXTURE_DIR'],
