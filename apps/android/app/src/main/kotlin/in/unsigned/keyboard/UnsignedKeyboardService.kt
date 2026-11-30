@@ -54,6 +54,7 @@ import kotlin.math.abs
 class UnsignedKeyboardService : InputMethodService() {
 
     private lateinit var keyboardView: UnsignedKeyboardView
+    private lateinit var modeFrame: `in`.unsigned.keyboard.layout.KeyboardModeFrame
     private lateinit var panelFrame: FrameLayout
     private var mediaPanel: MediaPanel? = null
     private var clipboardPanel: ClipboardPanel? = null
@@ -115,6 +116,8 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     override fun onCreateInputView(): View {
         PackRepository.ensureLoaded(this)
         keyboardView = UnsignedKeyboardView(this)
@@ -154,7 +157,9 @@ class UnsignedKeyboardService : InputMethodService() {
         val keysFrame = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 keys.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
+                val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) keys.measuredHeight
+                    else MeasureSpec.getSize(heightMeasureSpec)
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(minOf(keys.measuredHeight, available), MeasureSpec.EXACTLY))
             }
         }.apply {
             addView(keyboardView)
@@ -163,10 +168,21 @@ class UnsignedKeyboardService : InputMethodService() {
                 FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
         }
         searchFrame = FrameLayout(this).apply { visibility = View.GONE }
-        return LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(searchFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(keysFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        return `in`.unsigned.keyboard.layout.KeyboardModeFrame(this, content).also { modeFrame = it }
+    }
+
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (::modeFrame.isInitialized && modeFrame.mode == `in`.unsigned.keyboard.layout.KeyboardMode.FLOATING) {
+            outInsets.contentTopInsets = modeFrame.bottom
+            outInsets.visibleTopInsets = modeFrame.bottom
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.set(modeFrame.touchBounds())
         }
     }
 
@@ -601,6 +617,10 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun applyPreferences() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        keyboardView.setGeometry(prefs.getInt(if (landscape) "height_landscape" else "height_portrait", 100),
+            prefs.getString("keyboard_mode", "FULL") == "SPLIT")
+        if (::modeFrame.isInitialized) modeFrame.requestLayout()
         keyboardView.setTheme(if (AppTheme.isDark(this)) KeyboardTheme.DEFAULT_DARK else KeyboardTheme.DEFAULT_LIGHT)
         keyboardView.setFeedbackPreferences(
             prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true),

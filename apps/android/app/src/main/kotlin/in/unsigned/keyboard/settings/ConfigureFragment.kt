@@ -83,6 +83,9 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
                 val name = preference.entries[preference.findIndexOfValue(value)]
                 getString(R.string.settings_theme_summary, name)
             }
+        for (key in listOf("height_portrait", "height_landscape", "floating_width")) {
+            showSeekValue(key) { getString(R.string.settings_percent, it) }
+        }
         showSeekValue(PREF_LONG_PRESS_DELAY) { getString(R.string.settings_milliseconds, it * LONG_PRESS_DELAY_STEP_MS) }
         showSeekValue(PREF_VIBRATION_MS) {
             if (it == 0) getString(R.string.settings_system_default) else getString(R.string.settings_milliseconds, it)

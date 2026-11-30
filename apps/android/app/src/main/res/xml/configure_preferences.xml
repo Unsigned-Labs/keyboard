@@ -21,6 +21,15 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_appearance" app:iconSpaceReserved="false">
+        <ListPreference android:key="keyboard_mode" android:title="@string/settings_keyboard_mode"
+            android:entries="@array/keyboard_mode_names" android:entryValues="@array/keyboard_mode_codes"
+            android:defaultValue="FULL" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="height_portrait" android:title="@string/height_portrait"
+            android:defaultValue="100" android:max="150" app:min="70" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="height_landscape" android:title="@string/height_landscape"
+            android:defaultValue="100" android:max="150" app:min="70" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="floating_width" android:title="@string/floating_width"
+            android:defaultValue="70" android:max="100" app:min="50" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
         <ListPreference
             android:key="theme"
             android:title="@string/settings_theme"

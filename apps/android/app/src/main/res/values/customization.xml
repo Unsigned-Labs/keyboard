@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_keyboard_mode">Keyboard mode</string>
+    <string name="mode_full">Full width</string>
+    <string name="mode_left">One-handed left</string>
+    <string name="mode_right">One-handed right</string>
+    <string name="mode_split">Split</string>
+    <string name="mode_floating">Floating</string>
+    <string name="height_portrait">Portrait key height</string>
+    <string name="height_landscape">Landscape key height</string>
+    <string name="floating_width">Floating keyboard width</string>
+    <string name="mode_move">Drag to move keyboard</string>
+    <string name="mode_move_left">Move keyboard left</string>
+    <string name="mode_move_right">Move keyboard right</string>
+    <string name="mode_move_up">Move keyboard up</string>
+    <string name="mode_move_down">Move keyboard down</string>
+    <string name="mode_smaller">Make keyboard narrower</string>
+    <string name="mode_larger">Make keyboard wider</string>
+    <string-array name="keyboard_mode_names">
+        <item>@string/mode_full</item><item>@string/mode_left</item><item>@string/mode_right</item>
+        <item>@string/mode_split</item><item>@string/mode_floating</item>
+    </string-array>
+    <string-array name="keyboard_mode_codes"><item>FULL</item><item>LEFT</item><item>RIGHT</item><item>SPLIT</item><item>FLOATING</item></string-array>
+</resources>

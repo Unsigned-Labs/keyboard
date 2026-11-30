@@ -460,10 +460,20 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         preview.setColors(colorScheme)
     }
 
+    private var heightPercent = 100
+    private var splitMode = false
+
+    fun setGeometry(percent: Int, split: Boolean) {
+        heightPercent = percent
+        splitMode = split
+        requestLayout()
+        updateLayout()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val rowHeightDp = 52
+        val rowHeightDp = `in`.unsigned.keyboard.layout.KeyboardGeometry.rowHeight(heightPercent)
         val height = (rowCount * rowHeightDp * context.resources.displayMetrics.density + stripHeight).toInt()
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -476,7 +486,14 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val top = stripHeight
         val engine = LayoutEngine(width, (height - top).toInt().coerceAtLeast(0))
         computedKeys = engine.computeLayout(activeLayout.page(pageId), rowCount, isShifted || capsLock).map {
-            it.copy(bounds = RectF(it.bounds).apply { offset(0f, top) })
+            it.copy(bounds = RectF(it.bounds).apply {
+                if (splitMode) {
+                    val span = `in`.unsigned.keyboard.layout.KeyboardGeometry.splitSpan(left, right, width.toFloat(), width * .14f)
+                    left = span.left
+                    right = span.right
+                }
+                offset(0f, top)
+            })
         }
         updateCandidateCells()
         accessibility.invalidateRoot()
