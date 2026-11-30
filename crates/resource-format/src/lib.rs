@@ -26,6 +26,7 @@ pub mod content;
 pub mod emoji;
 pub mod index;
 pub mod layout;
+pub mod literal;
 pub mod theme;
 
 use std::collections::{HashMap, HashSet};

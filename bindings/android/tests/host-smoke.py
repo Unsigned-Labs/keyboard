@@ -22,7 +22,12 @@ javac = str(Path(java_home) / 'bin/javac') if java_home else 'javac'
 classes = app / 'build/tmp/kotlin-classes/debug'
 cp = os.pathsep.join([str(classes), *jars])
 with tempfile.TemporaryDirectory(prefix='unsigned-jni-smoke-') as output:
-    subprocess.run([javac, '-cp', cp, '-d', output, str(Path(__file__).with_name('EngineSmoke.java'))], check=True)
+    subprocess.run([javac, '-cp', cp, '-d', output, str(Path(__file__).with_name('EngineSmoke.java')),
+                    str(Path(__file__).with_name('NativeLayoutSmoke.java'))], check=True)
+    if os.environ.get('BANGLA_PACK_FIXTURE_DIR'):
+        subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
+                        '-cp', os.pathsep.join([output, cp]), 'NativeLayoutSmoke', os.environ['BANGLA_PACK_FIXTURE_DIR'],
+                        str(root / 'bindings/tests/bangla-native-cases.json'), str(app / 'build/generated/packAssets/packs')], check=True)
     subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
                     '-cp', os.pathsep.join([output, cp]), 'EngineSmoke', str(app / 'build/generated/packAssets/packs'),
                     *([os.environ['PACK_FIXTURE_DIR']] if os.environ.get('PACK_FIXTURE_DIR') else [])], check=True)

@@ -424,6 +424,22 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_inputMethodJson(mut env: JNIE
 
 /// The layout projection with CLDR digits, or null.
 #[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_directEdit(
+    mut env: JNIEnv, _class: JClass, id: JString, before: JString, context: JString, input: JString, backspace: jboolean,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let before = string(&mut env, &before);
+    let context = string(&mut env, &context);
+    let input = string(&mut env, &input);
+    let result = state().engine.direct_edit(&id, &before, &context, &input, backspace != 0);
+    match result {
+        Ok(json) => java_string(&mut env, &json),
+        Err(message) => { let _ = env.throw_new("java/lang/IllegalArgumentException", message); std::ptr::null_mut() }
+    }
+}
+
+/// The layout projection with CLDR digits, or null.
+#[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_layout(mut env: JNIEnv, _class: JClass, id: JString) -> jstring {
     let id = string(&mut env, &id);
     let json = state().engine.layout(&id);

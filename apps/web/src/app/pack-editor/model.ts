@@ -37,7 +37,7 @@ export type Manifest = {
 };
 export type LayoutPack = {
   manifest: Manifest;
-  layout: { name: string; input: "latin" | "direct"; role?: string; pages: LayoutPage[]; [key: string]: unknown };
+  layout: { name: string; input: "latin" | "direct"; role?: string; pages: LayoutPage[]; composition?: { consonants?: string[]; transforms?: { from: string; to: string }[][] }; [key: string]: unknown };
 };
 export type SchemePack = { manifest: Manifest; schema: unknown };
 export type DictionaryPack = { manifest: Manifest; words: Record<string, number> };

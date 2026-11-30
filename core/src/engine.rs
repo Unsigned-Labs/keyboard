@@ -102,6 +102,15 @@ impl Engine {
         self.store.layout(id).map(|l| to_json(&l))
     }
 
+    /// Shared suffix edit for a direct CLDR layout. Context is opaque and editor-local.
+    pub fn direct_edit(&self, id: &str, before: &str, context: &str, input: &str, backspace: bool) -> Result<String, String> {
+        let layout = self.store.layout(id).ok_or("layout is not active")?;
+        if layout.input != unsigned_resource_format::LayoutInput::Direct {
+            return Err("direct edits require a direct layout".into());
+        }
+        crate::direct::edit(id, &layout, before, context, input, backspace).map(|e| to_json(&e))
+    }
+
     /// The layout pack id for a role (`symbols`, `numeric`, `email`…).
     pub fn layout_for_role(&self, role: &str) -> Option<String> {
         let role = serde_json::from_value(json!(role)).ok()?;

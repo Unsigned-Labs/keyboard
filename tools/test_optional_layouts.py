@@ -17,6 +17,18 @@ def output(layout, layer, position):
 
 
 class OptionalLayoutTests(unittest.TestCase):
+    def test_modern_jatiyo_dead_key_and_altgr_are_distinct(self):
+        self.assertEqual(output('bn.jatiyo', 'base', (2, 4)), '্\\m{dead}')
+        self.assertEqual(output('bn.jatiyo', 'altgr', (2, 4)), '্')
+        self.assertEqual(output('bn.jatiyo', 'altgr', (2, 6)), 'ক্ষ')
+        self.assertEqual(output('bn.jatiyo', 'base', (3, 1)), 'ো')
+
+    def test_unijoy_dead_key_and_non_dead_altgr_are_distinct(self):
+        self.assertEqual(output('bn.unijoy', 'base', (2, 4)), '্\\m{dead}')
+        self.assertEqual(output('bn.unijoy', 'altgr', (2, 4)), '্')
+        self.assertEqual(output('bn.unijoy', 'altgr', (2, 0)), 'ঋ')
+        self.assertEqual(output('bn.unijoy', 'altgr', (3, 0)), '‍্য')
+
     def test_assamese_inscript_distinct_ra_wa_and_shift_conjunct(self):
         self.assertEqual(output('as.inscript', 'base', (2, 6)), 'ৰ')  # j
         self.assertEqual(output('as.inscript', 'base', (3, 4)), 'ৱ')  # b
@@ -47,7 +59,7 @@ class OptionalLayoutTests(unittest.TestCase):
 
     def test_native_extras_are_not_in_any_default_catalog(self):
         catalog = json.loads((ROOT / 'packs/catalog.json').read_text())
-        for layout in ('as.inscript', 'bn.inscript', 'hi.inscript', 'bn.probhat'):
+        for layout in ('as.inscript', 'bn.inscript', 'hi.inscript', 'bn.probhat', 'bn.jatiyo', 'bn.unijoy'):
             pack_id = f'in.unsigned.layout.{layout}'
             self.assertFalse((ROOT / 'packs' / pack_id).exists())
             self.assertNotIn(pack_id, json.dumps(catalog))

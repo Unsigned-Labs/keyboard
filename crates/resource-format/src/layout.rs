@@ -11,7 +11,9 @@
 //! - `output=" "` is the space bar; leading `gap` keys indent a row;
 //! - `longPressKeyIds` lists the long-press alternatives (`longPressDefaultKeyId` first);
 //! - `transform from="($[set])X" to="$1Y"` types Y instead of X right after a character in `set`
-//!   (the vowel sign after a consonant). Other transforms are refused.
+//!   (the vowel sign after a consonant);
+//! - normalization-disabled layouts may instead use ordered literal/marker transform groups.
+//!   Other transform syntax is refused rather than silently approximated.
 //!
 //! Apps never read the XML: they get [`KeyboardLayout`], the same projection as before, from the core.
 
@@ -165,6 +167,9 @@ pub struct Composition {
     /// Characters after which `after_consonant` outputs apply.
     #[serde(default)]
     pub consonants: Vec<String>,
+    /// Ordered CLDR simple-transform groups. Literal/marker subset, normalization disabled.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transforms: Vec<Vec<crate::literal::LiteralTransform>>,
 }
 
 /// The runtime projection apps render.
@@ -189,6 +194,23 @@ fn err(path: impl Into<String>, message: impl Into<String>) -> ValidationError {
 
 impl KeyboardLayout {
     pub fn validate(&self, path: &str) -> Result<(), ValidationError> {
+        if self.composition.transforms.len() > 16 || self.composition.transforms.iter().map(Vec::len).sum::<usize>() > 4096 {
+            return Err(err(path, "literal transform program exceeds limits"));
+        }
+        for group in &self.composition.transforms {
+            if group.is_empty() { return Err(err(path, "empty transform group")); }
+            for rule in group { rule.validate().map_err(|e| err(path, e))?; }
+        }
+        for page in &self.pages {
+            for key in page.rows.iter().flat_map(|r| &r.keys) {
+                for output in key.output.iter().chain(key.shift.iter().map(|s| &s.output)).chain(key.long_press.iter()) {
+                    if output.contains("\\m{") {
+                        if self.composition.transforms.is_empty() { return Err(err(path, "marker output requires literal transforms")); }
+                        crate::literal::projection_atoms(output).map_err(|e| err(path, e))?;
+                    }
+                }
+            }
+        }
         if self.name.trim().is_empty() {
             return Err(err(format!("{path}.name"), "cannot be empty"));
         }
@@ -279,6 +301,15 @@ fn is_mark(c: char) -> bool {
         | 0x09CB..=0x09CD | 0x09D7 | 0x09E2..=0x09E3 | 0x09FE | 0x200C..=0x200D | 0xFE00..=0xFE0F)
 }
 
+fn escape_output_attr(text: &str) -> String {
+    if !text.contains("\\m{") { return escape_attr(text); }
+    // Named marker escapes are syntax, not a literal backslash followed by text.
+    crate::literal::projection_atoms(text).expect("validated key markers").iter().map(|a| match a {
+        crate::literal::Atom::Text(c) => escape_attr(&c.to_string()),
+        crate::literal::Atom::Marker(id) => format!("\\m{{{id}}}"),
+    }).collect()
+}
+
 fn escape_attr(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -340,8 +371,15 @@ pub fn parse_cldr(xml: &str, options: &LayoutOptions) -> Result<KeyboardLayout, 
             Some(w) => w.parse::<f32>().map_err(|_| err(&kp, "width must be a number"))?,
             None => 1.0,
         };
+        let output = node.attribute("output").map(|o| unescape(o, &kp)).transpose()?;
+        if output.as_ref().is_some_and(|o| o.contains("\\m{")) {
+            let atoms = crate::literal::parse(node.attribute("output").unwrap(), false).map_err(|e| err(&kp, e))?;
+            if atoms.windows(3).any(|w| w == [crate::literal::Atom::Text('\\'), crate::literal::Atom::Text('m'), crate::literal::Atom::Text('{')]) {
+                return Err(err(&kp, "literal marker-looking output is outside the supported subset"));
+            }
+        }
         let def = KeyDef {
-            output: node.attribute("output").map(|o| unescape(o, &kp)).transpose()?,
+            output,
             gap: node.attribute("gap") == Some("true"),
             width,
             layer: node.attribute("layerId").map(str::to_string),
@@ -415,7 +453,35 @@ pub fn parse_cldr(xml: &str, options: &LayoutOptions) -> Result<KeyboardLayout, 
     }
     let mut after: HashMap<String, String> = HashMap::new();
     let mut consonant_set: Option<String> = None;
-    for (i, node) in root.descendants().filter(|n| n.has_tag_name("transform")).enumerate() {
+    let mut literal_groups: Vec<Vec<crate::literal::LiteralTransform>> = Vec::new();
+    let literal_mode = child("settings").and_then(|n| n.attribute("normalization")) == Some("disabled");
+    if literal_mode {
+        for transforms in root.children().filter(|n| n.has_tag_name("transforms")) {
+            if transforms.attribute("type") != Some("simple") {
+                return Err(err(p, "only simple literal transforms are supported"));
+            }
+            for group in transforms.children().filter(|n| n.is_element()) {
+                if !group.has_tag_name("transformGroup") {
+                    return Err(err(p, "literal transforms require transformGroup"));
+                }
+                let mut rules = Vec::new();
+                for node in group.children().filter(|n| n.is_element()) {
+                    if !node.has_tag_name("transform") || node.attributes().any(|a| !["from", "to"].contains(&a.name())) {
+                        return Err(err(p, "unsupported literal transform element or attribute"));
+                    }
+                    let rule = crate::literal::LiteralTransform {
+                        from: node.attribute("from").ok_or_else(|| err(p, "transform needs from"))?.into(),
+                        to: node.attribute("to").ok_or_else(|| err(p, "transform needs to"))?.into(),
+                    };
+                    rule.validate().map_err(|e| err(p, e))?;
+                    rules.push(rule);
+                }
+                if rules.is_empty() { return Err(err(p, "empty transform group")); }
+                literal_groups.push(rules);
+            }
+        }
+    }
+    for (i, node) in root.descendants().filter(|n| !literal_mode && n.has_tag_name("transform")).enumerate() {
         let tp = format!("{p}/transforms/transform[{i}]");
         let parent_type = node.ancestors().find(|n| n.has_tag_name("transforms")).and_then(|n| n.attribute("type"));
         if parent_type != Some("simple") {
@@ -553,8 +619,11 @@ pub fn parse_cldr(xml: &str, options: &LayoutOptions) -> Result<KeyboardLayout, 
                     }
                     None => None,
                 };
+                let marker_label = if output.contains("\\m{") {
+                    Some(crate::literal::visible(&crate::literal::projection_atoms(&output).map_err(|e| err(&rp, e))?))
+                } else { None };
                 out.push(LayoutKey {
-                    label: label.or_else(|| output_displays.get(&output).cloned()).filter(|l| *l != output),
+                    label: label.or_else(|| output_displays.get(&output).cloned()).or(marker_label).filter(|l| *l != output),
                     after_consonant: after.get(&output).cloned(),
                     output: Some(output),
                     shift,
@@ -572,11 +641,21 @@ pub fn parse_cldr(xml: &str, options: &LayoutOptions) -> Result<KeyboardLayout, 
         name,
         input: options.input,
         role: options.role,
-        composition: Composition { consonants },
+        composition: Composition { consonants, transforms: literal_groups },
         pages,
         digits: vec![],
     };
     layout.validate("layout")?;
+    for key in layout.pages.iter().flat_map(|p| &p.rows).flat_map(|r| &r.keys) {
+        for output in key.output.iter().chain(key.shift.iter().map(|s| &s.output)).chain(key.long_press.iter()) {
+            if output.contains("\\m{") {
+                if layout.composition.transforms.is_empty() {
+                    return Err(err(p, "marker output requires normalization-disabled literal transforms"));
+                }
+                crate::literal::projection_atoms(output).map_err(|e| err(p, e))?;
+            }
+        }
+    }
     Ok(layout)
 }
 
@@ -705,11 +784,11 @@ pub fn write_cldr(layout: &KeyboardLayout, locale: &str) -> Result<(String, Layo
                             }
                             let mut alt_ids = Vec::new();
                             for alt in &key.long_press {
-                                alt_ids.push(define(text_id(alt), format!(" output=\"{}\"", escape_attr(alt)), None));
+                                alt_ids.push(define(text_id(alt), format!(" output=\"{}\"", escape_output_attr(alt)), None));
                             }
                             let lp = if alt_ids.is_empty() { String::new() } else { format!(" longPressKeyIds=\"{}\"", alt_ids.join(" ")) };
                             let display = label.filter(|l| *l != output);
-                            define(text_id(&output), format!(" output=\"{}\"{lp}{w}", escape_attr(&output)), display)
+                            define(text_id(&output), format!(" output=\"{}\"{lp}{w}", escape_output_attr(&output)), display)
                         }
                     };
                     ids.push(id);
@@ -727,6 +806,9 @@ pub fn write_cldr(layout: &KeyboardLayout, locale: &str) -> Result<(String, Layo
         escape_attr(locale)
     ));
     xml.push_str(&format!("  <info name=\"{}\"/>\n", escape_attr(&layout.name)));
+    if !layout.composition.transforms.is_empty() {
+        xml.push_str("  <settings normalization=\"disabled\"/>\n");
+    }
     if !displays.is_empty() {
         xml.push_str("  <displays>\n");
         for (id, display) in &displays {
@@ -743,6 +825,9 @@ pub fn write_cldr(layout: &KeyboardLayout, locale: &str) -> Result<(String, Layo
         xml.push_str(&format!("  <variables>\n    <set id=\"consonants\" value=\"{}\"/>\n  </variables>\n", set.join(" ")));
     }
     if !transforms.is_empty() {
+        if !layout.composition.transforms.is_empty() {
+            return Err(err("layout", "cannot mix literal groups and consonant projection transforms"));
+        }
         if layout.composition.consonants.is_empty() {
             return Err(err("layout.composition", "after_consonant keys need consonants"));
         }
@@ -755,6 +840,18 @@ pub fn write_cldr(layout: &KeyboardLayout, locale: &str) -> Result<(String, Layo
             ));
         }
         xml.push_str("    </transformGroup>\n  </transforms>\n");
+    }
+    if !layout.composition.transforms.is_empty() {
+        let attr = |s: &str| s.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;");
+        xml.push_str("  <transforms type=\"simple\">\n");
+        for group in &layout.composition.transforms {
+            xml.push_str("    <transformGroup>\n");
+            for rule in group {
+                xml.push_str(&format!("      <transform from=\"{}\" to=\"{}\"/>\n", attr(&rule.from), attr(&rule.to)));
+            }
+            xml.push_str("    </transformGroup>\n");
+        }
+        xml.push_str("  </transforms>\n");
     }
     xml.push_str("</keyboard3>\n");
     let options = LayoutOptions { input: layout.input, role: layout.role, frame, numbering: None };
