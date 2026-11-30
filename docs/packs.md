@@ -1,6 +1,6 @@
 # Authoring keyboard packs
 
-A pack is a **ZIP with `pack.json` and data files**. The same Rust loader validates and resolves packs on Android, Linux, the CLI, web and the extension. No executable code, legacy JSON imports, migrations, aliases, registry or signatures are supported in this version. A ZIP containing several pack ZIPs can install a complete typing style in one transaction.
+A pack is a **ZIP with `pack.json` and data files**. The same Rust loader validates and resolves packs on Android, Linux, the CLI, web and the extension. No executable code, legacy JSON imports, migrations, aliases or signatures are supported. An optional read-only HTTP registry serves these same standard packs; see [registry.md](registry.md). A ZIP containing several pack ZIPs can install a complete typing style in one transaction.
 
 ## Formats
 
