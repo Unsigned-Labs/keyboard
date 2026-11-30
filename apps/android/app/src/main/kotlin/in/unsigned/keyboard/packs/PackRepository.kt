@@ -2,17 +2,17 @@ package `in`.unsigned.keyboard.packs
 
 import android.content.Context
 import android.net.Uri
-import android.util.JsonReader
-import android.util.JsonToken
 import android.util.Log
 import `in`.unsigned.keyboard.Engine
-import `in`.unsigned.keyboard.EnglishDictionary
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
+import `in`.unsigned.keyboard.layout.LayoutRole
+import `in`.unsigned.keyboard.theme.KeyboardColorScheme
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** A pack as the core lists it. */
 data class PackInfo(
     val id: String,
     val kind: String,
@@ -20,7 +20,17 @@ data class PackInfo(
     val name: String,
     val language: String?,
     val imported: Boolean,
-    val dependencies: List<String> = emptyList()
+    val dependencies: List<String> = emptyList(),
+    /** False for the packs every install keeps (QWERTY, symbols, pads, themes, emoji, CLDR data). */
+    val removable: Boolean = true,
+    val disabled: Boolean = false,
+    /** A removed bundled pack that can be restored. */
+    val removed: Boolean = false,
+    /** An imported pack used instead of the bundled one with the same id. */
+    val replacesBundled: Boolean = false,
+    val active: Boolean = true,
+    /** Why an enabled pack can't be used. */
+    val problem: String? = null
 )
 
 data class InputMethodInfo(
@@ -38,23 +48,30 @@ data class InputMethodInfo(
     val fullStop: String = "."
 )
 
+/** What importing a file would do, decided by the core. */
+internal data class ImportPlan(
+    val revision: Long,
+    val bytes: ByteArray,
+    val packs: List<PlannedPack>,
+    val needsConfirmation: Boolean
+)
+
+internal data class PlannedPack(val id: String, val name: String, val version: String, val status: String, val replaces: String?)
+
 /**
- * Packs bundled in the APK (assets/packs, copied from the repo's modules/ folder) plus packs the
- * user imported from files (filesDir/packs). The settings screen and the keyboard run in the same
- * process and share this state.
+ * The app's file IO around the core pack manager: bundled packs from assets/packs (index.json and
+ * pack ZIPs written by packtool), imported packs as filesDir/packs/<id>.zip, and the user's removed
+ * and switched-off packs in filesDir/packs/state.json. Which packs load, what may be removed or
+ * switched off, and what an import does are decided in the core, as on every platform.
  */
 object PackRepository {
     private const val ASSET_DIR = "packs"
+    private const val STATE_FILE = "state.json"
 
     private var loaded = false
     private var revision = 0L
-    private var importedIds = emptySet<String>()
+    private var defaultInputMethod: String? = null
     private val layoutCache = mutableMapOf<String, KeyboardLayout>()
-    private val englishDictionaries = mutableMapOf<String, EnglishDictionary>()
-    private var factoryPacks: Map<String, FactoryPack>? = null
-    private var removedFactoryIds = emptySet<String>()
-
-    private data class FactoryPack(val info: PackInfo, val path: String)
 
     @Synchronized
     fun ensureLoaded(context: Context) {
@@ -63,299 +80,189 @@ object PackRepository {
 
     @Synchronized
     fun reload(context: Context) {
-        val imports = try {
-            importStore(context).read()
-        } catch (e: Exception) {
-            // Don't let damaged import storage prevent the keyboard from starting. Keep it
-            // untouched on disk; a later import will report the storage failure instead.
-            Log.w("PackRepository", "Couldn't read imported resources", e)
-            emptyMap()
+        Engine.reset()
+        val index = JSONObject(context.assets.open("$ASSET_DIR/index.json").use { it.readBytes().decodeToString() })
+        defaultInputMethod = index.optString("default_input_method").ifEmpty { null }
+        val packs = index.getJSONArray("packs")
+        for (i in 0 until packs.length()) {
+            val entry = packs.getJSONObject(i)
+            val bytes = context.assets.open("$ASSET_DIR/${entry.getString("file")}").use { it.readBounded(MAX_PACK_FILE_BYTES) }
+            Engine.addBundled(bytes, entry.getBoolean("removable"))
         }
-        val removed = FactoryPackRemovals(context.filesDir).read()
-        try {
-            stage(context, imports, removed)
-        } catch (e: Exception) {
-            if (imports.isEmpty()) throw e
-            // An old snapshot may fit alone but no longer fit alongside factory packs.
-            // Keep it intact rather than silently dropping some imported entries.
-            Log.w("PackRepository", "Couldn't stage imported resources", e)
-            stage(context, emptyMap(), removed)
+        for (file in importedFiles(context)) {
+            // A damaged import must not stop the keyboard from starting; it stays on disk.
+            runCatching { Engine.addImported(file.readBounded()) }
+                .onFailure { Log.w("PackRepository", "Skipped ${file.name}", it) }
         }
+        val state = stateFile(context)
+        if (state.isFile) {
+            runCatching { Engine.setState(state.readText()) }
+                .onFailure { Log.w("PackRepository", "Ignored $STATE_FILE", it) }
+        }
+        Engine.rebuild()
+        changed()
+        loaded = true
     }
 
-    private fun stage(
-        context: Context,
-        imports: Map<String, ByteArray>,
-        removed: Set<String> = removedFactoryIds,
-        required: Set<String> = emptySet(),
-        publish: () -> Unit = {}
-    ) {
-        val factories = factoryPacks ?: loadFactoryCatalog(context).also { factoryPacks = it }
-        val stagedIds = mutableSetOf<String>()
-        val budget = PackBudget()
-        imports.values.forEach { budget.add(it.size.toLong()) }
-        Engine.beginStaging()
+    private fun changed() {
+        layoutCache.clear()
+        revision++
+    }
+
+    private fun packDir(context: Context) = File(context.filesDir, ASSET_DIR)
+    private fun stateFile(context: Context) = File(packDir(context), STATE_FILE)
+    private fun importedFile(context: Context, id: String): File {
+        require(ID.matches(id)) { "Invalid pack id" }
+        return File(packDir(context), "$id.zip")
+    }
+
+    private fun importedFiles(context: Context): List<File> = packDir(context).listFiles().orEmpty()
+        .filter { it.isFile && it.extension == "zip" && ID.matches(it.nameWithoutExtension) }
+        .sortedBy { it.name }
+
+    private fun File.readBounded(): ByteArray = inputStream().use { it.readBounded(MAX_PACK_FILE_BYTES) }
+
+    /** Write via a temporary file and a same-directory rename, so a file is never half written. */
+    private fun writeAtomically(target: File, bytes: ByteArray) {
+        val dir = target.parentFile!!
+        check(dir.isDirectory || dir.mkdirs()) { "Couldn't create ${dir.name}" }
+        val temporary = File.createTempFile("write-", ".tmp", dir)
         try {
-            factories.values.filterNot { it.info.id in removed }.forEach { factory ->
-                Engine.stagePack(context.assets.open(factory.path).use(budget::read))
+            temporary.outputStream().use { stream ->
+                stream.write(bytes)
+                stream.fd.sync()
             }
-            for ((id, bytes) in imports) {
-                try {
-                    val fields = declaredResource(bytes)
-                    require(fields["id"] == id) { "Imported resource ID does not match: $id" }
-                    require(factories[id]?.let { it.info.kind == fields["kind"] } != false) {
-                        "$id is already used by a different kind of resource"
-                    }
-                    val info = JSONObject(Engine.stagePack(bytes))
-                    require(info.getString("version") == fields["version"]) {
-                        "A newer version (${info.getString("version")}) of ${info.getString("name")} is already installed"
-                    }
-                    stagedIds += id
-                } catch (e: Exception) {
-                    // Legacy imports that no longer validate are skipped, but a newly
-                    // imported resource must load or the entire proposed change is rejected.
-                    if (id in required) throw e
-                }
-            }
-            if (required.isNotEmpty()) Engine.validateStaging(required.toTypedArray())
-            publish()
-            Engine.finishStaging(true)
-            importedIds = stagedIds
-            removedFactoryIds = removed
-            layoutCache.clear()
-            englishDictionaries.clear()
-            revision++
-            loaded = true
+            check(temporary.renameTo(target)) { "Couldn't save ${target.name}" }
         } finally {
-            Engine.finishStaging(false)
+            temporary.delete()
         }
     }
 
-    private fun loadFactoryCatalog(context: Context): Map<String, FactoryPack> = buildMap {
-        fun visit(dir: String) {
-            for (entry in context.assets.list(dir).orEmpty().sorted()) {
-                val path = "$dir/$entry"
-                if (!entry.endsWith(".json")) {
-                    visit(path)
-                } else {
-                    val info = JsonReader(context.assets.open(path).reader(Charsets.UTF_8)).use(::readFactoryInfo)
-                    put(info.id, FactoryPack(info, path))
-                }
-            }
-        }
-        visit(ASSET_DIR)
-    }
+    private fun saveState(context: Context) = writeAtomically(stateFile(context), Engine.state().encodeToByteArray())
 
-    /** Read the display metadata without loading removed resources into the engine or parsing word lists. */
-    private fun readFactoryInfo(reader: JsonReader): PackInfo = with(reader) {
-        var resource = emptyMap<String, String>()
-        var language = emptyMap<String, String>()
-        var layoutName: String? = null
-        var methodName: String? = null
-        fun name() = when (resource["kind"]) {
-            "keyboard_layout" -> layoutName
-            "input_method" -> methodName
-            "dictionary" -> language["name"]?.let { "$it dictionary" }
-            "transliteration" -> language["name"]?.let { "$it transliteration" }
-            else -> null
-        }
-        beginObject()
-        while (hasNext()) {
-            when (nextName()) {
-                "resource" -> resource = readStringFields(setOf("id", "kind", "version"))
-                "language" -> if (peek() == JsonToken.BEGIN_OBJECT) {
-                    language = readStringFields(setOf("tag", "name"))
-                } else {
-                    skipValue()
-                }
-                "layout" -> layoutName = readStringFields(setOf("name"))["name"]
-                "input_method" -> methodName = readStringFields(setOf("name"))["name"]
-                else -> skipValue()
-            }
-            if (name() != null && language.isNotEmpty()) break
-        }
-        PackInfo(
-            id = resource.getValue("id"), kind = resource.getValue("kind"),
-            version = resource.getValue("version"), name = checkNotNull(name()),
-            language = language["tag"], imported = false
-        )
-    }
-
-    private fun JsonReader.readStringFields(keys: Set<String>): Map<String, String> = buildMap {
-        beginObject()
-        while (hasNext()) {
-            val field = nextName()
-            if (field in keys && peek() == JsonToken.STRING) put(field, nextString()) else skipValue()
-        }
-        endObject()
-    }
-
-    private fun declaredResource(bytes: ByteArray): Map<String, String> =
-        JsonReader(bytes.inputStream().reader(Charsets.UTF_8)).use { reader ->
-            reader.beginObject()
-            while (reader.hasNext()) {
-                if (reader.nextName() == "resource") {
-                    return@use reader.readStringFields(setOf("id", "kind", "version"))
-                }
-                reader.skipValue()
-            }
-            emptyMap()
-        }
-
-    private fun importStore(context: Context) = ImportedPacks(File(context.filesDir, "packs"))
-
-    /** Read and validate a whole document without touching installed state. */
+    /** Read a file and ask the core what importing it would do, without changing anything. */
     internal fun prepareImport(context: Context, uri: Uri): Result<ImportPlan> = runCatching {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBounded(MAX_PACK_FILE_BYTES) }
             ?: throw IllegalArgumentException("Couldn't read the file")
-
-        val inspected = JSONObject(Engine.inspectImport(bytes))
-        val report = inspected.getJSONObject("report")
-        val resources = report.getJSONArray("resources")
-        val ranges = inspected.getJSONArray("ranges")
-        val warnings = report.getJSONArray("warnings")
-        val seen = mutableSetOf<String>()
-        val incoming = (0 until resources.length()).mapNotNull { index ->
-            val resource = resources.getJSONObject(index)
-            val id = resource.getString("id")
-            if (!seen.add(id)) return@mapNotNull null
-            val range = ranges.getJSONArray(index)
-            val start = range.getInt(0)
-            val end = range.getInt(1)
-            val body = if (start == 0 && end == bytes.size) bytes else bytes.copyOfRange(start, end)
-            IncomingPack(id, resource.getString("kind"), resource.getString("version"), body)
-        }
-        require(incoming.isNotEmpty()) { "The bundle does not contain any resources" }
-        describeImport(context, inspected.getBoolean("bundle"), incoming, (0 until warnings.length()).map(warnings::getString))
+        planImport(context, bytes)
     }
 
     @Synchronized
-    private fun describeImport(context: Context, bundle: Boolean, incoming: List<IncomingPack>, warnings: List<String>): ImportPlan {
+    private fun planImport(context: Context, bytes: ByteArray): ImportPlan {
         ensureLoaded(context)
-        val installed = packs().associateBy { it.id }
-        val factories = factoryPacks.orEmpty()
-        val compareIds = incoming.filter { installed[it.id]?.let { active -> active.imported && active.version == it.version } == true }
-            .mapTo(mutableSetOf()) { it.id }
-        val stored = if (compareIds.isEmpty()) emptyMap() else importStore(context).read(compareIds)
-        return describeImportPlan(revision, bundle, incoming, warnings, installed, factories.mapValues { it.value.info },
-            { active ->
-                if (active.imported) stored.getValue(active.id) else context.assets.open(factories.getValue(active.id).path)
-                    .use { it.readBounded(MAX_PACK_FILE_BYTES) }
-            }, Engine::compareVersions, { before, after ->
-                before.contentEquals(after) || Engine.samePackContent(before, after)
-            })
+        val plan = JSONObject(Engine.planImport(bytes))
+        val packs = plan.getJSONArray("packs").objects().map {
+            PlannedPack(it.getString("id"), it.getString("name"), it.getString("version"), it.getString("status"), it.str("replaces"))
+        }
+        return ImportPlan(revision, bytes, packs, plan.getBoolean("needs_confirmation"))
     }
 
     @Synchronized
     internal fun install(context: Context, plan: ImportPlan, confirmed: Boolean = false): Result<List<PackInfo>> = runCatching {
-        plan.requireApproval(revision, confirmed)
-        if (plan.changed.isNotEmpty()) {
-            val store = importStore(context)
-            val next = store.read() + plan.changed.associate { it.id to it.bytes }
-            stage(context, next, required = plan.changed.mapTo(mutableSetOf()) { it.id }) { store.write(next) }
+        check(plan.revision == revision) { "Packs changed while this file was open; import it again" }
+        val ids = JSONArray(Engine.importPacks(plan.bytes, confirmed)).strings()
+        try {
+            for (id in ids) writeAtomically(importedFile(context, id), checkNotNull(Engine.importedBytes(id)))
+        } catch (e: Exception) {
+            // Keep the engine in step with what is on disk.
+            reload(context)
+            throw e
         }
-        val ids = plan.resources.mapTo(mutableSetOf()) { it.id }
-        packs().filter { it.id in ids }
+        changed()
+        val planned = plan.packs.mapTo(mutableSetOf()) { it.id }
+        packs().filter { it.id in planned }
     }
 
+    /** Remove an imported pack (deleting its file) or hide a removable bundled pack. */
     @Synchronized
     fun remove(context: Context, id: String): Result<Unit> = runCatching {
         ensureLoaded(context)
-        val installed = packs().firstOrNull { it.id == id } ?: error("Resource is not installed")
-        if (installed.imported) {
-            val store = importStore(context)
-            val next = store.read() - id
-            // An input method's layout, rules, and dictionary may be shared. Only remove this ID.
-            stage(context, next) { store.write(next) }
-        } else {
-            removeFactory(context, id).getOrThrow()
+        val origin = Engine.removePack(id)
+        if (origin == "imported") {
+            val file = importedFile(context, id)
+            check(!file.exists() || file.delete()) { "Couldn't delete $id" }
         }
+        saveState(context)
+        changed()
     }
 
     @Synchronized
-    fun removeFactory(context: Context, id: String): Result<Unit> = runCatching {
+    fun restore(context: Context, id: String): Result<Unit> = runCatching {
         ensureLoaded(context)
-        require(id in factoryPacks.orEmpty()) { "Resource isn't included in this version" }
-        val removals = FactoryPackRemovals(context.filesDir)
-        stage(context, importStore(context).read(), removedFactoryIds + id) { removals.remove(id) }
+        Engine.restorePack(id)
+        saveState(context)
+        changed()
     }
 
+    /** Switch a pack off (installed but unused) or on again. */
     @Synchronized
-    fun restoreFactory(context: Context, id: String): Result<Unit> = runCatching {
+    fun setDisabled(context: Context, id: String, disabled: Boolean): Result<Unit> = runCatching {
         ensureLoaded(context)
-        require(id in factoryPacks.orEmpty()) { "Resource isn't included in this version" }
-        val removals = FactoryPackRemovals(context.filesDir)
-        stage(context, importStore(context).read(), removedFactoryIds - id) { removals.restore(id) }
+        Engine.setDisabled(id, disabled)
+        saveState(context)
+        changed()
     }
 
+    /** Packs in use that need [id]. */
     @Synchronized
-    fun removedFactoryPacks(): List<PackInfo> = factoryPacks.orEmpty().values
-        .filter { it.info.id in removedFactoryIds }.map { it.info }
+    fun dependents(id: String): List<PackInfo> = JSONArray(Engine.dependents(id)).objects().map(::parseInfo)
 
     @Synchronized
-    fun shadowedFactoryPacks(): List<PackInfo> = factoryPacks.orEmpty().values
-        .filter { it.info.id in importedIds && it.info.id !in removedFactoryIds }.map { it.info }
+    fun packs(): List<PackInfo> = JSONArray(Engine.listPacks()).objects().map(::parseInfo)
 
+    /** Input methods whose required packs are in use. Word lists are optional. */
     @Synchronized
-    internal fun englishDictionary(context: Context, id: String): EnglishDictionary? {
-        ensureLoaded(context)
-        return englishDictionaries.getOrPut(id) {
-            val json = Engine.packJson(id) ?: return null
-            val words = JSONObject(json).optJSONObject("dictionary")?.optJSONObject("words") ?: return null
-            EnglishDictionary(words.keys().asSequence().associateWith { words.getDouble(it).toInt() })
-        }
+    fun inputMethods(): List<InputMethodInfo> = packs().filter { it.kind == "input_method" && it.active }.mapNotNull { info ->
+        val pack = JSONObject(Engine.inputMethodJson(info.id) ?: return@mapNotNull null)
+        val im = pack.getJSONObject("input_method")
+        val layout = layout(im.getString("layout")) ?: return@mapNotNull null
+        InputMethodInfo(
+            id = info.id,
+            name = im.getString("name"),
+            shortLabel = im.str("short_label") ?: im.getString("name").take(2),
+            layoutId = im.getString("layout"),
+            transliterationId = im.str("transliteration"),
+            language = pack.str("language"),
+            direct = layout.input == LayoutInput.DIRECT,
+            dictionaryId = im.str("dictionary")?.takeIf { id -> Engine.packJson(id) != null },
+            script = pack.str("script"),
+            capitalizedWords = im.optJSONArray("capitalized_words").strings(),
+            fullStop = im.str("full_stop") ?: "."
+        )
     }
 
+    /**
+     * Usable methods, or, when every language pack is removed or switched off, plain typing on
+     * the letters layout every install keeps.
+     */
     @Synchronized
-    fun hasEnabledFactoryCopy(id: String): Boolean = id in factoryPacks.orEmpty() && id !in removedFactoryIds
-
-    @Synchronized
-    fun packs(): List<PackInfo> {
-        val array = JSONArray(Engine.listPacks())
-        return (0 until array.length()).map { parseInfo(array.getJSONObject(it)) }
+    fun typingMethods(): List<InputMethodInfo> = inputMethods().ifEmpty {
+        val keptLetters = packs().firstOrNull { pack ->
+            pack.kind == "keyboard_layout" && pack.active && !pack.removable && layout(pack.id)?.role == LayoutRole.LETTERS
+        } ?: return@ifEmpty emptyList()
+        listOf(InputMethodInfo(FALLBACK_ID, keptLetters.name, "EN", keptLetters.id, null, script = "Latn", fallback = true))
     }
 
-    /** Input methods whose required layout and phonetic rules are installed. Word lists are optional. */
+    /** The input method a fresh install starts with (packtool's catalog for Android). */
     @Synchronized
-    fun inputMethods(): List<InputMethodInfo> {
-        val installed = packs()
-        val kinds = installed.associate { it.id to it.kind }
-        return installed.filter { it.kind == "input_method" }.mapNotNull { info ->
-            val json = Engine.packJson(info.id) ?: return@mapNotNull null
-            val pack = JSONObject(json)
-            val im = pack.getJSONObject("input_method")
-            InputMethodInfo(
-                id = info.id,
-                name = im.getString("name"),
-                shortLabel = im.str("short_label") ?: im.getString("name").take(2),
-                layoutId = im.getString("layout"),
-                transliterationId = im.str("transliteration"),
-                language = info.language,
-                dictionaryId = im.str("dictionary"),
-                script = pack.optJSONObject("language")?.str("script"),
-                capitalizedWords = im.optJSONArray("capitalized_words")?.let { words ->
-                    (0 until words.length()).map(words::getString)
-                }.orEmpty(),
-                fullStop = im.str("full_stop") ?: "."
-            ).takeIf { hasTypingResources(it, kinds) }?.let {
-                val layout = layout(it.layoutId) ?: return@mapNotNull null
-                it.copy(direct = layout.input == LayoutInput.DIRECT)
-            }
-        }
-    }
-
-    /** Installed, usable methods, or the independent English keyboard when none are usable. */
-    @Synchronized
-    fun typingMethods(): List<InputMethodInfo> = withTypingFallback(inputMethods())
-
-    @Synchronized
-    fun installedUses(id: String): List<PackInfo> = packs().filter { it.kind == "input_method" && id in it.dependencies }
+    fun defaultInputMethod(): String? = defaultInputMethod
 
     @Synchronized
     fun layout(id: String): KeyboardLayout? = layoutCache.getOrPut(id) {
-        if (id == BasicEnglish.LAYOUT_ID) return BasicEnglish.layout
-        val json = Engine.packJson(id) ?: return null
-        KeyboardLayout.fromPackJson(id, JSONObject(json))
+        val json = Engine.layout(id) ?: return null
+        KeyboardLayout.fromLayoutJson(id, JSONObject(json))
+    }
+
+    /** The layout for a role: symbols pages, number/phone pads, email/URL/password keyboards. */
+    @Synchronized
+    fun roleLayout(role: LayoutRole): KeyboardLayout? = Engine.layoutForRole(role.id)?.let(::layout)
+
+    /** The theme pack's colours for light or dark. */
+    @Synchronized
+    fun colorScheme(dark: Boolean): KeyboardColorScheme? {
+        val json = Engine.theme(if (dark) "dark" else "light") ?: return null
+        val colors = JSONObject(json).getJSONObject("colors")
+        return KeyboardColorScheme.fromTokens(colors.keys().asSequence().associateWith { colors.getLong(it).toInt() })
     }
 
     private fun parseInfo(o: JSONObject) = PackInfo(
@@ -364,12 +271,22 @@ object PackRepository {
         version = o.getString("version"),
         name = o.getString("name"),
         language = o.str("language"),
-        imported = o.getString("id") in importedIds,
-        dependencies = o.optJSONArray("dependencies")?.let { array ->
-            (0 until array.length()).map { array.getString(it) }
-        }.orEmpty()
+        imported = o.optString("origin") == "imported",
+        dependencies = o.optJSONArray("dependencies").strings(),
+        removable = o.optBoolean("removable", true),
+        disabled = o.optBoolean("disabled"),
+        removed = o.optBoolean("removed"),
+        replacesBundled = o.optBoolean("replaces_bundled"),
+        active = o.optBoolean("active", true),
+        problem = o.str("problem")
     )
+
+    private const val FALLBACK_ID = "fallback:latin"
+    private val ID = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+")
 }
+
+private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+private fun JSONArray?.strings() = if (this == null) emptyList() else (0 until length()).map { getString(it) }
 
 /** org.json returns "null" from optString for JSON nulls; this returns a real null. */
 internal fun JSONObject.str(name: String): String? =

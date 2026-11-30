@@ -2,40 +2,34 @@ package `in`.unsigned.keyboard.layout
 
 import android.text.InputType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Which layout pack an editor gets; the layouts themselves are pinned in core/tests/parity.rs. */
 class EditorLayoutsTest {
-    private fun bottom(variation: Int): List<Key> =
-        checkNotNull(EditorLayouts.forInputType(InputType.TYPE_CLASS_TEXT or variation))
-            .pages.first().rows.last().keys
+    private fun role(type: Int) = EditorLayouts.roleForInputType(type)
 
-    @Test fun domainShortcutAndAlternativesAreAvailableInEmailAndUrl() {
-        for ((variation, shortcut) in listOf(
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS to "@",
-            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS to "@",
-            InputType.TYPE_TEXT_VARIATION_URI to "/"
-        )) {
-            val keys = bottom(variation)
-            val domain = keys.singleOrNull { it.output == ".com" }
-            assertEquals("Missing .com key for variation $variation", ".com", domain?.outputFor(false))
-            assertEquals(".com", domain?.outputFor(true))
-            assertEquals(listOf(".org", ".net", ".edu", ".gov"), domain?.longPress)
-            assertTrue(keys.any { it.output == shortcut })
-            assertTrue(keys.any { it.output == "." })
-            assertTrue(keys.any { it.action == KeyAction.SPACE })
-        }
+    @Test fun emailAndUrlFieldsGetTheirDomainKeyboards() {
+        assertEquals(LayoutRole.EMAIL, role(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS))
+        assertEquals(LayoutRole.EMAIL, role(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS))
+        assertEquals(LayoutRole.URL, role(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI))
     }
 
-    @Test fun normalAndPasswordFieldsDoNotGetDomainShortcut() {
-        assertNull(EditorLayouts.forInputType(InputType.TYPE_CLASS_TEXT))
+    @Test fun passwordFieldsGetThePasswordKeyboardAndPlainTextGetsNone() {
         for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
             InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) {
-            val keys = bottom(variation)
-            assertFalse(keys.any { it.output == ".com" })
-            assertTrue(keys.any { it.output == "," })
+            assertEquals(LayoutRole.PASSWORD, role(InputType.TYPE_CLASS_TEXT or variation))
         }
+        assertNull(role(InputType.TYPE_CLASS_TEXT))
+    }
+
+    @Test fun numberFieldsGetThePadForTheirFlags() {
+        val number = InputType.TYPE_CLASS_NUMBER
+        assertEquals(LayoutRole.NUMERIC, role(number))
+        assertEquals(LayoutRole.NUMERIC_SIGNED, role(number or InputType.TYPE_NUMBER_FLAG_SIGNED))
+        assertEquals(LayoutRole.DECIMAL, role(number or InputType.TYPE_NUMBER_FLAG_DECIMAL))
+        assertEquals(LayoutRole.DECIMAL_SIGNED, role(number or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL))
+        assertEquals(LayoutRole.NUMERIC, role(number or InputType.TYPE_NUMBER_VARIATION_PASSWORD or InputType.TYPE_NUMBER_FLAG_DECIMAL))
+        assertEquals(LayoutRole.TEL, role(InputType.TYPE_CLASS_PHONE))
     }
 }

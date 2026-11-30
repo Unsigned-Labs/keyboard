@@ -9,6 +9,19 @@ enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_ME
 
 enum class LayoutInput { LATIN, DIRECT }
 
+/** What a layout pack is for (the manifest's `layout.role`). */
+enum class LayoutRole(val id: String) {
+    LETTERS("letters"), SYMBOLS("symbols"), NUMERIC("numeric"), NUMERIC_SIGNED("numeric_signed"),
+    DECIMAL("decimal"), DECIMAL_SIGNED("decimal_signed"), TEL("tel"), EMAIL("email"), URL("url"), PASSWORD("password");
+
+    /** Pads replace the whole keyboard; no digit row or hints are added. */
+    val isPad: Boolean get() = this in setOf(NUMERIC, NUMERIC_SIGNED, DECIMAL, DECIMAL_SIGNED, TEL)
+
+    companion object {
+        fun of(id: String?): LayoutRole = entries.firstOrNull { it.id == id } ?: LETTERS
+    }
+}
+
 data class Key(
     val label: String,
     val output: String? = null,
@@ -56,21 +69,22 @@ data class KeyboardLayout(
     val consonants: Set<String>,
     val pages: List<LayoutPage>,
     /** The script's digits 0 to 9, or empty for Latin digits. */
-    val digits: List<String> = emptyList()
+    val digits: List<String> = emptyList(),
+    val role: LayoutRole = LayoutRole.LETTERS
 ) {
     fun page(id: String?): LayoutPage = pages.firstOrNull { it.id == id } ?: pages.first()
 
     val maxRows: Int get() = pages.maxOf { it.rows.size }
 
     companion object {
-        /** Builds a layout from a keyboard_layout pack already validated by the engine. */
-        fun fromPackJson(id: String, pack: JSONObject): KeyboardLayout {
-            val layout = pack.getJSONObject("layout")
+        /** Builds a layout from the engine's projection of a keyboard_layout pack (CLDR XML). */
+        fun fromLayoutJson(id: String, layout: JSONObject): KeyboardLayout {
             val consonants = layout.optJSONObject("composition")?.optJSONArray("consonants")
             return KeyboardLayout(
                 id = id,
                 name = layout.getString("name"),
                 input = if (layout.getString("input") == "direct") LayoutInput.DIRECT else LayoutInput.LATIN,
+                role = LayoutRole.of(layout.str("role")),
                 consonants = consonants.strings().toSet(),
                 digits = layout.optJSONArray("digits").strings(),
                 pages = layout.getJSONArray("pages").objects().map { page ->
@@ -153,55 +167,4 @@ fun KeyboardLayout.withArrowRow(enabled: Boolean): KeyboardLayout {
     val row = KeyRow(listOf("left", "up", "down", "right").map { Key("", action = KeyAction.ARROW, target = it) })
     val first = pages.first()
     return copy(pages = listOf(first.copy(rows = first.rows + row)) + pages.drop(1))
-}
-
-/** Numbers and symbols pages shared by every layout. */
-object SymbolPages {
-    private fun chars(s: String) = s.map { Key(label = it.toString(), output = it.toString()) }
-
-    private fun bottomRow(toggleLabel: String) = KeyRow(
-        listOf(
-            Key(label = toggleLabel, action = KeyAction.SYMBOLS, width = 1.5f),
-            Key(label = "🌐", action = KeyAction.NEXT_INPUT_METHOD),
-            Key(label = ",", output = ","),
-            Key(label = "", action = KeyAction.SPACE, width = 4f),
-            Key(label = ".", output = "."),
-            Key(label = "↵", action = KeyAction.ENTER, width = 1.5f)
-        )
-    )
-
-    val layout = KeyboardLayout(
-        id = "symbols",
-        name = "Symbols",
-        input = LayoutInput.LATIN,
-        consonants = emptySet(),
-        pages = listOf(
-            LayoutPage(
-                "numbers",
-                listOf(
-                    KeyRow(chars("1234567890")),
-                    KeyRow(chars("@#\$%&-+()")),
-                    KeyRow(
-                        listOf(Key(label = "=\\<", action = KeyAction.PAGE, target = "symbols", width = 1.5f)) +
-                            chars("*\"':;!?") +
-                            listOf(Key(label = "⌫", action = KeyAction.DELETE, width = 1.5f))
-                    ),
-                    bottomRow("ABC")
-                )
-            ),
-            LayoutPage(
-                "symbols",
-                listOf(
-                    KeyRow(chars("[]{}#%^*+=")),
-                    KeyRow(chars("_\\|~<>€£¥₹")),
-                    KeyRow(
-                        listOf(Key(label = "?123", action = KeyAction.PAGE, target = "numbers", width = 1.5f)) +
-                            chars(".,?!'\"`") +
-                            listOf(Key(label = "⌫", action = KeyAction.DELETE, width = 1.5f))
-                    ),
-                    bottomRow("ABC")
-                )
-            )
-        )
-    )
 }

@@ -90,21 +90,19 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showImportPlan(plan: ImportPlan) {
-        if (plan.replacements.isEmpty() && plan.warnings.isEmpty()) {
+        if (!plan.needsConfirmation) {
             installImport(plan, false)
             return
         }
-        val replacing = plan.replacements.isNotEmpty()
-        val changes = plan.replacements.map { existing ->
-            val incoming = plan.resources.first { it.id == existing.id }
-            getString(R.string.settings_resource_replace_item, existing.name, existing.id, existing.version, incoming.version)
+        val changes = plan.packs.filter { it.replaces != null && it.status != "same" }.map { incoming ->
+            getString(R.string.settings_resource_replace_item, incoming.name, incoming.id, incoming.replaces.orEmpty(), incoming.version)
         }
         importDialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (replacing) R.string.settings_resource_replace_title else R.string.settings_resource_warnings_title)
-            .setMessage((changes + plan.warnings).joinToString("\n\n"))
+            .setTitle(R.string.settings_resource_replace_title)
+            .setMessage(changes.joinToString("\n\n"))
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(if (replacing) R.string.settings_resource_replace else R.string.settings_resource_confirm_install) { _, _ ->
-                installImport(plan, replacing)
+            .setPositiveButton(R.string.settings_resource_replace) { _, _ ->
+                installImport(plan, true)
             }
             .show()
     }
@@ -113,7 +111,7 @@ class SettingsActivity : AppCompatActivity() {
         importJob = lifecycleScope.launch {
             withContext(Dispatchers.IO) { PackRepository.install(applicationContext, plan, confirmed) }
                 .onSuccess { installed ->
-                    val message = if (plan.bundle) {
+                    val message = if (installed.size != 1) {
                         resources.getQuantityString(R.plurals.settings_resource_bundle_toast, installed.size, installed.size)
                     } else {
                         getString(R.string.settings_resource_imported_toast, installed.single().name)

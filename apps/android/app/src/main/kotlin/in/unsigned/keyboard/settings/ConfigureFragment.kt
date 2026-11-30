@@ -121,8 +121,7 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
         val saved = prefs.getStringSet(LanguageSettings.PREF_ENABLED, null)
         val enabled = LanguageSettings.enabled(available, saved)
         val current = LanguageSettings.current(
-            enabled, prefs.getString(LanguageSettings.PREF_CURRENT, null),
-            prefs.getString(LanguageSettings.PREF_LEGACY_LANGUAGE, null)
+            enabled, prefs.getString(LanguageSettings.PREF_CURRENT, null) ?: PackRepository.defaultInputMethod()
         )
         val labels = methodLabels(available)
         findPreference<ListPreference>(PREF_SECONDARY_LANGUAGE)?.apply {
