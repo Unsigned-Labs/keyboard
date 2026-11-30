@@ -335,6 +335,30 @@ impl PackStore {
         self.word_list(im)
     }
 
+    /// The word list of a Latin-script input method without a scheme.
+    pub(crate) fn latin_dictionary(&self, method: &str) -> Option<&Dictionary> {
+        self.latin_words(method).map(|list| &list.lookup)
+    }
+
+    /// The Latin-script word list in use for a language (primary subtag), for spell checking.
+    pub(crate) fn latin_dictionary_for_language(&self, language: &str) -> Option<&Dictionary> {
+        let mut ids: Vec<&String> = self
+            .words
+            .keys()
+            .filter(|id| {
+                self.packs.get(*id).is_some_and(|p| {
+                    p.manifest.script.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Latn"))
+                        && p.manifest.language.as_deref().is_some_and(|l| {
+                            l.split('-').next().is_some_and(|primary| primary.eq_ignore_ascii_case(language))
+                        })
+                })
+            })
+            .collect();
+        // An imported list before the bundled one, then by id.
+        ids.sort_by_key(|id| (id.starts_with("in.unsigned."), (*id).clone()));
+        ids.first().map(|id| &self.words[*id].lookup)
+    }
+
     /// Prefix predictions for a Latin dictionary, without correcting or switching styles.
     pub fn latin_predictions(&self, method: &str, typed: &str, limit: usize) -> Vec<String> {
         if !(2..=40).contains(&typed.len()) || !typed.bytes().all(|c| c.is_ascii_alphabetic() || c == 39) {
