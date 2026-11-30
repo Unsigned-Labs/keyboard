@@ -45,7 +45,8 @@ def build(source: Path, output: Path) -> None:
         f"size 60, lowercased, ASCII-filtered and weighted by size. Source: {SOURCE}\n\n{notice}"
     )
     (output / "pack.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    update_pack(output, {"words.combined": text}, dictionary={"frequency_scale": scale})
+    update_pack(output, {"words.combined": text, "frequency-counts.json": json.dumps({"words": words}, ensure_ascii=False, sort_keys=True).encode("utf-8")},
+                dictionary={"frequency_scale": scale, "frequency_counts": "frequency-counts.json"})
     print(f"{len(words)} entries -> {output}")
 
 

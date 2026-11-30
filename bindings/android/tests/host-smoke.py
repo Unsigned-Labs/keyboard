@@ -24,7 +24,8 @@ cp = os.pathsep.join([str(classes), *jars])
 with tempfile.TemporaryDirectory(prefix='unsigned-jni-smoke-') as output:
     subprocess.run([javac, '-cp', cp, '-d', output, str(Path(__file__).with_name('EngineSmoke.java'))], check=True)
     subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
-                    '-cp', os.pathsep.join([output, cp]), 'EngineSmoke', str(app / 'build/generated/packAssets/packs')], check=True)
+                    '-cp', os.pathsep.join([output, cp]), 'EngineSmoke', str(app / 'build/generated/packAssets/packs'),
+                    *([os.environ['PACK_FIXTURE_DIR']] if os.environ.get('PACK_FIXTURE_DIR') else [])], check=True)
 
 # Every Kotlin external must have an unmangled native export, identically across ABIs.
 ndk = Path(os.environ['ANDROID_NDK_HOME'])

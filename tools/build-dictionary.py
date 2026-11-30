@@ -104,10 +104,10 @@ def main():
     words = count_words(args.tag, args.dump)
     lang = LANGUAGES[args.tag]
     text, scale = combined(words, args.tag, f"{lang['name']} dictionary")
-    options = {"frequency_scale": scale}
+    options = {"frequency_scale": scale, "frequency_counts": "frequency-counts.json"}
     if args.tag == "as":
         options["word_apostrophe"] = "canonical"
-    update_pack(args.pack_dir or PACKS / f"in.unsigned.dictionary.{args.tag}", {"words.combined": text},
+    update_pack(args.pack_dir or PACKS / f"in.unsigned.dictionary.{args.tag}", {"words.combined": text, "frequency-counts.json": json.dumps({"words": words}, ensure_ascii=False, sort_keys=True).encode("utf-8")},
                 dictionary=options)
     print(f"{args.tag}: {len(words)} words", file=sys.stderr)
 

@@ -26,8 +26,14 @@ class AssameseDictionaryTests(unittest.TestCase):
                            capture_output=True, text=True, check=True)
             manifest = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
             text = (pack / "words.combined").read_text(encoding="utf-8")
-            self.assertEqual([f["path"] for f in manifest["files"]], ["words.combined"])
-            return read_combined(text, manifest["dictionary"]["frequency_scale"])
+            self.assertEqual(sorted(f["path"] for f in manifest["files"]), ["frequency-counts.json", "words.combined"])
+            counts = json.loads((pack / manifest["dictionary"]["frequency_counts"]).read_text())["words"]
+            self.assertEqual(set(read_combined(text, manifest["dictionary"]["frequency_scale"])), set(counts))
+            return counts
+
+    def test_near_tied_source_counts_are_preserved_exactly(self):
+        words = self.build("as", json.dumps([["নদী", 1000], ["কথা", 999]]).encode(), ".json")
+        self.assertEqual(words, {"নদী": 1000, "কথা": 999})
 
     def test_dump_merges_internal_markers_but_not_quotation_marks(self):
         line = "'নহ’ব' ‘নহʼব’ নহ'ব 'হয়' হ’য় '\n"

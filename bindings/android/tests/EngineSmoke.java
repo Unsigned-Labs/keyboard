@@ -75,6 +75,33 @@ public final class EngineSmoke {
         equal(null, engine.inputMethodJson("in.unsigned.input.bn.phonetic"));
         engine.restorePack("in.unsigned.input.bn.phonetic");
         equal("বাংলা", new JSONArray(engine.candidates("in.unsigned.input.bn.phonetic", "bangla", 1)).getJSONObject(0).getString("text"));
+        refused(() -> engine.removePack("in.unsigned.transliteration.as"), "required");
+        if (args.length > 1) {
+            Path fixtures = Path.of(args[1]);
+            byte[] initial = Files.readAllBytes(fixtures.resolve("initial.zip"));
+            byte[] updated = Files.readAllBytes(fixtures.resolve("updated.zip"));
+            byte[] badHash = Files.readAllBytes(fixtures.resolve("bad-hash.zip"));
+            byte[] missing = Files.readAllBytes(fixtures.resolve("missing-dependency.zip"));
+            equal(false, new JSONObject(engine.planImport(initial)).getBoolean("needs_confirmation"));
+            equal(4, new JSONArray(engine.importPacks(initial, false)).length());
+            String method = null;
+            for (Object value : new JSONArray(engine.listPacks())) {
+                JSONObject info = (JSONObject)value;
+                if (info.getString("origin").equals("imported") && info.getString("kind").equals("input_method")) method = info.getString("id");
+            }
+            if (method == null) throw new AssertionError("Imported style is missing");
+            equal("খ", new JSONArray(engine.candidates(method, "k", 1)).getJSONObject(0).getString("text"));
+            equal(true, new JSONObject(engine.planImport(updated)).getBoolean("needs_confirmation"));
+            refused(() -> engine.importPacks(updated, false), "confirm replacing installed packs");
+            equal("1.0.0", new JSONObject(engine.packJson(method)).getString("version"));
+            engine.importPacks(updated, true);
+            equal("1.0.1", new JSONObject(engine.packJson(method)).getString("version"));
+            equal("খ", new JSONArray(engine.candidates(method, "zk", 1)).getJSONObject(0).getString("text"));
+            String beforeRefusal = engine.listPacks();
+            refused(() -> engine.planImport(badHash), "content doesn't match");
+            refused(() -> engine.planImport(missing), "needs");
+            equal(beforeRefusal, engine.listPacks());
+        }
         System.out.println(checks + " JNI/Kotlin bridge and renderer assertions passed");
     }
 }
