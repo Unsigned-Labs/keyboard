@@ -19,6 +19,7 @@ android {
         targetSdk 34
         versionCode 2
         versionName "1.1.0"
+        buildConfigField 'String', 'REGISTRY_TEST_URL', '""'
 
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
@@ -59,6 +60,10 @@ android {
             signingConfig signingConfigs.debug
             applicationIdSuffix ".debug"
             versionNameSuffix "-debug"
+            // Explicit build-time QA origin only; never read from an Intent or a user setting.
+            def testOrigin = providers.gradleProperty('registryTestUrl').getOrElse('')
+            if (!(testOrigin ==~ /[A-Za-z0-9.:\/-]*/)) throw new GradleException('Invalid QA registry origin')
+            buildConfigField 'String', 'REGISTRY_TEST_URL', '"' + testOrigin + '"'
         }
     }
 

@@ -140,6 +140,17 @@ object PackRepository {
 
     private fun saveState(context: Context) = writeAtomically(stateFile(context), Engine.state().encodeToByteArray())
 
+    private fun installJournal(context: Context) = `in`.unsigned.keyboard.backup.RestoreJournal(
+        File(context.noBackupFilesDir, "pack-install-journal"), mapOf("packs" to packDir(context)),
+        { byteArrayOf() }, {}, { dir ->
+            val fd = android.system.Os.open(dir.absolutePath, android.system.OsConstants.O_RDONLY, 0)
+            try { android.system.Os.fsync(fd) } finally { android.system.Os.close(fd) }
+        })
+
+    /** Called before any service reads packs, including after a process dies during a group install. */
+    @Synchronized
+    internal fun recoverInstalls(context: Context) { installJournal(context).recover() }
+
     /** Read a file and ask the core what importing it would do, without changing anything. */
     internal fun prepareImport(context: Context, uri: Uri): Result<ImportPlan> = runCatching {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBounded(MAX_PACK_FILE_BYTES) }
@@ -162,9 +173,15 @@ object PackRepository {
         check(plan.revision == revision) { "Packs changed while this file was open; import it again" }
         val ids = JSONArray(Engine.importPacks(plan.bytes, confirmed)).strings()
         try {
-            for (id in ids) writeAtomically(importedFile(context, id), checkNotNull(Engine.importedBytes(id)))
+            installJournal(context).run {
+                for (id in ids) writeAtomically(importedFile(context, id), checkNotNull(Engine.importedBytes(id)))
+            }
         } catch (e: Exception) {
             // Keep the engine in step with what is on disk.
+            try { recoverInstalls(context) } catch (unrecoverable: Exception) {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                throw IllegalStateException("Pack install recovery requires restarting the app", unrecoverable)
+            }
             reload(context)
             throw e
         }

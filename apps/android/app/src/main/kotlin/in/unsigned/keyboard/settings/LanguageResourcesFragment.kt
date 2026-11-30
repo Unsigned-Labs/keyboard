@@ -52,6 +52,12 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                     true
                 }
             })
+            addPreference(Preference(context).apply {
+                title = "Pack registry"
+                summary = "Optional downloads and explicit update checks · offline by default"
+                isIconSpaceReserved = false
+                setOnPreferenceClickListener { (activity as? SettingsActivity)?.showRegistry(); true }
+            })
             val installedCategory = PreferenceCategory(context).apply {
                 setTitle(R.string.settings_resources_installed)
                 isIconSpaceReserved = false
