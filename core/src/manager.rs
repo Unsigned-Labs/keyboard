@@ -1,0 +1,540 @@
+//! The one pack loader every platform uses.
+//!
+//! Platforms only do file IO: they hand the manager the bytes of their bundled packs (with the
+//! removable flag from `index.json`), of the packs the user imported, and the saved `state.json`;
+//! they save what the manager returns. The manager decides everything else, the same way on
+//! Android (JNI), the web and the extension (wasm), Linux and the CLI:
+//!
+//! - which copy of an id is used (an imported copy over the bundled one; removed bundled packs and
+//!   disabled packs aren't loaded);
+//! - which packs can load (every required pack present, enabled and in the required SemVer range;
+//!   input methods whose parts fit together);
+//! - what an import would do (new, same, upgrade, replace, refused) and with what message;
+//! - what may be removed or disabled (never the unremovable bundled packs) and what depends on what.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use unsigned_resource_format::container::{peek_manifest, sha256_hex, split_packs};
+use unsigned_resource_format::{
+    compare_versions, version_matches, LayoutInput, Manifest, Pack, PackInfo, Payload, ResourceError, ResourceKind,
+};
+
+use crate::store::PackStore;
+
+pub const STATE_FORMAT: &str = "unsigned-keyboard-pack-state";
+/// At most this many imported packs.
+pub const MAX_IMPORTED: usize = 128;
+
+/// What the user changed about the packs, saved by the platform as `state.json`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PackState {
+    pub format: String,
+    pub version: u32,
+    /// Bundled packs the user removed (hidden until restored, also after app updates).
+    #[serde(default)]
+    pub removed: BTreeSet<String>,
+    /// Installed packs the user switched off.
+    #[serde(default)]
+    pub disabled: BTreeSet<String>,
+}
+
+impl PackState {
+    pub fn new() -> Self {
+        Self { format: STATE_FORMAT.into(), version: 1, removed: BTreeSet::new(), disabled: BTreeSet::new() }
+    }
+}
+
+#[derive(Clone)]
+struct Source {
+    bytes: Vec<u8>,
+    manifest: Manifest,
+    removable: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    Bundled,
+    Imported,
+}
+
+/// A pack as the settings screen lists it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ListedPack {
+    #[serde(flatten)]
+    pub info: PackInfo,
+    pub origin: Origin,
+    /// False for the bundled packs every install keeps.
+    pub removable: bool,
+    pub disabled: bool,
+    /// A removed bundled pack (offer Restore).
+    pub removed: bool,
+    /// An imported pack that replaces a bundled one with the same id.
+    pub replaces_bundled: bool,
+    /// Loaded and usable.
+    pub active: bool,
+    /// Why an enabled pack couldn't be used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportStatus {
+    /// Not installed yet.
+    New,
+    /// Exactly what is installed; importing changes nothing.
+    Same,
+    /// A newer version of an installed pack.
+    Upgrade,
+    /// Same version, different content.
+    Replace,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PlannedPack {
+    #[serde(flatten)]
+    pub info: PackInfo,
+    pub status: ImportStatus,
+    /// The installed version this replaces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+}
+
+/// What importing a file would do. `needs_confirmation` when it replaces installed content.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ImportPlan {
+    pub packs: Vec<PlannedPack>,
+    pub needs_confirmation: bool,
+}
+
+fn refuse(message: impl Into<String>) -> String {
+    message.into()
+}
+
+#[derive(Default, Clone)]
+pub struct PackManager {
+    bundled: BTreeMap<String, Source>,
+    imported: BTreeMap<String, Source>,
+    state: PackState,
+    problems: BTreeMap<String, String>,
+    active: BTreeSet<String>,
+}
+
+impl PackManager {
+    pub fn new() -> Self {
+        Self { state: PackState::new(), ..Self::default() }
+    }
+
+    /// Add a pack the app ships. Only the manifest is read here; packs are fully checked when
+    /// the store is built.
+    pub fn add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<PackInfo, ResourceError> {
+        let manifest = peek_manifest(&bytes)?;
+        let info = info(&manifest);
+        self.bundled.insert(manifest.id.clone(), Source { bytes, manifest, removable });
+        Ok(info)
+    }
+
+    /// Add a pack the user imported earlier (read from the platform's storage). Invalid files are
+    /// refused, so a damaged import can't stop the keyboard from starting.
+    pub fn add_imported(&mut self, bytes: Vec<u8>) -> Result<PackInfo, ResourceError> {
+        let pack = Pack::from_zip(&bytes)?;
+        let info = pack.info();
+        self.imported.insert(pack.manifest.id.clone(), Source { bytes, manifest: pack.manifest, removable: true });
+        Ok(info)
+    }
+
+    pub fn set_state(&mut self, state: PackState) {
+        self.state = state;
+    }
+
+    /// Read `state.json`. An unreadable file is treated as no changes, so the keyboard still starts.
+    pub fn set_state_json(&mut self, json: &str) -> Result<(), String> {
+        let state: PackState = serde_json::from_str(json).map_err(|e| format!("state.json: {e}"))?;
+        if state.format != STATE_FORMAT || state.version != 1 {
+            return Err("state.json: unknown format".into());
+        }
+        self.state = state;
+        Ok(())
+    }
+
+    pub fn state(&self) -> &PackState {
+        &self.state
+    }
+
+    pub fn state_json(&self) -> String {
+        serde_json::to_string_pretty(&self.state).expect("state serializes")
+    }
+
+    /// The bytes of an imported pack, for the platform to save.
+    pub fn imported_bytes(&self, id: &str) -> Option<&[u8]> {
+        self.imported.get(id).map(|s| s.bytes.as_slice())
+    }
+
+    pub fn imported_ids(&self) -> Vec<String> {
+        self.imported.keys().cloned().collect()
+    }
+
+    /// The copy of each id that would be used, ignoring disabled state.
+    fn chosen(&self) -> BTreeMap<&str, (&Source, Origin)> {
+        let mut chosen = BTreeMap::new();
+        for (id, source) in &self.bundled {
+            if !self.state.removed.contains(id) {
+                chosen.insert(id.as_str(), (source, Origin::Bundled));
+            }
+        }
+        for (id, source) in &self.imported {
+            chosen.insert(id.as_str(), (source, Origin::Imported));
+        }
+        chosen
+    }
+
+    fn removable(&self, id: &str) -> bool {
+        self.bundled.get(id).is_none_or(|s| s.removable)
+    }
+
+    /// Build the store of packs in use. Packs that can't be used are left out and get a problem
+    /// in [`Self::list`].
+    pub fn build_store(&mut self) -> PackStore {
+        let (store, active, problems) = self.load(&self.chosen_sources(None));
+        self.active = active;
+        self.problems = problems;
+        store
+    }
+
+    fn chosen_sources(&self, extra: Option<&BTreeMap<String, Source>>) -> BTreeMap<String, Source> {
+        let mut sources: BTreeMap<String, Source> =
+            self.chosen().into_iter().map(|(id, (source, _))| (id.to_string(), source.clone())).collect();
+        if let Some(extra) = extra {
+            for (id, source) in extra {
+                sources.insert(id.clone(), source.clone());
+            }
+        }
+        sources
+    }
+
+    fn load(&self, sources: &BTreeMap<String, Source>) -> (PackStore, BTreeSet<String>, BTreeMap<String, String>) {
+        let mut problems = BTreeMap::new();
+        let mut packs: BTreeMap<String, Pack> = BTreeMap::new();
+        for (id, source) in sources {
+            if self.state.disabled.contains(id) && self.removable(id) {
+                continue;
+            }
+            match Pack::from_zip(&source.bytes) {
+                Ok(pack) if &pack.manifest.id == id => {
+                    packs.insert(id.clone(), pack);
+                }
+                Ok(pack) => {
+                    problems.insert(id.clone(), format!("the file holds {}, not {id}", pack.manifest.id));
+                }
+                Err(e) => {
+                    problems.insert(id.clone(), e.to_string());
+                }
+            }
+        }
+        // Drop packs whose required packs are missing, disabled or out of range, until stable.
+        loop {
+            let mut dropped = Vec::new();
+            for (id, pack) in &packs {
+                if let Some(problem) = self.requirement_problem(pack, &packs) {
+                    dropped.push((id.clone(), problem));
+                }
+            }
+            if dropped.is_empty() {
+                break;
+            }
+            for (id, problem) in dropped {
+                packs.remove(&id);
+                problems.insert(id, problem);
+            }
+        }
+        let mut store = PackStore::new();
+        let mut active = BTreeSet::new();
+        for (id, pack) in packs {
+            active.insert(id);
+            store.insert(pack);
+        }
+        (store, active, problems)
+    }
+
+    fn requirement_problem(&self, pack: &Pack, packs: &BTreeMap<String, Pack>) -> Option<String> {
+        for requirement in &pack.manifest.requires {
+            match packs.get(&requirement.id) {
+                Some(found) if !version_matches(&requirement.version, &found.manifest.version) => {
+                    return Some(format!(
+                        "needs {} {}, but version {} is installed",
+                        requirement.id, requirement.version, found.manifest.version
+                    ))
+                }
+                Some(_) => {}
+                None if requirement.optional => {}
+                None if self.state.disabled.contains(&requirement.id) => {
+                    return Some(format!("needs {}, which is switched off", requirement.id))
+                }
+                None => return Some(format!("needs {}, which isn't installed", requirement.id)),
+            }
+        }
+        if let Payload::InputMethod(method) = &pack.payload {
+            return method_problem(pack, method, packs);
+        }
+        None
+    }
+
+    /// Every installed, removed or imported pack, sorted by name.
+    pub fn list(&self) -> Vec<ListedPack> {
+        let mut out = Vec::new();
+        for (id, source) in &self.bundled {
+            let removed = self.state.removed.contains(id);
+            let shadowed = self.imported.contains_key(id);
+            if shadowed && !removed {
+                continue;
+            }
+            out.push(self.listed(source, Origin::Bundled, removed, false));
+        }
+        for (id, source) in &self.imported {
+            out.push(self.listed(source, Origin::Imported, false, self.bundled.contains_key(id)));
+        }
+        out.sort_by(|a, b| a.info.name.cmp(&b.info.name).then(a.info.id.cmp(&b.info.id)));
+        out
+    }
+
+    fn listed(&self, source: &Source, origin: Origin, removed: bool, replaces_bundled: bool) -> ListedPack {
+        let id = &source.manifest.id;
+        let disabled = self.state.disabled.contains(id) && self.removable(id);
+        ListedPack {
+            info: info(&source.manifest),
+            origin,
+            removable: origin == Origin::Imported || source.removable,
+            disabled,
+            removed,
+            replaces_bundled,
+            active: !removed && self.active.contains(id),
+            problem: if removed || disabled { None } else { self.problems.get(id).cloned() },
+        }
+    }
+
+    /// Packs in use that need `id` (required or optional), e.g. to warn before switching it off.
+    pub fn dependents(&self, id: &str) -> Vec<PackInfo> {
+        let mut out: Vec<PackInfo> = self
+            .chosen()
+            .values()
+            .filter(|(s, _)| s.manifest.requires.iter().any(|r| r.id == id))
+            .filter(|(s, _)| !self.state.disabled.contains(&s.manifest.id))
+            .map(|(s, _)| info(&s.manifest))
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// Switch a pack off or on. The packs every install keeps can't be switched off.
+    pub fn set_disabled(&mut self, id: &str, disabled: bool) -> Result<(), String> {
+        if !self.chosen().contains_key(id) {
+            return Err(refuse(format!("{id} isn't installed")));
+        }
+        if disabled && !self.removable(id) {
+            return Err(refuse(format!("{id} is part of the keyboard and can't be switched off")));
+        }
+        if disabled {
+            self.state.disabled.insert(id.to_string());
+        } else {
+            self.state.disabled.remove(id);
+        }
+        Ok(())
+    }
+
+    /// Remove an imported pack (a bundled copy, if any, is used again) or hide a removable bundled
+    /// pack until it is restored.
+    pub fn remove(&mut self, id: &str) -> Result<Origin, String> {
+        if self.imported.remove(id).is_some() {
+            if !self.bundled.contains_key(id) {
+                self.state.disabled.remove(id);
+            }
+            return Ok(Origin::Imported);
+        }
+        match self.bundled.get(id) {
+            None => Err(refuse(format!("{id} isn't installed"))),
+            Some(source) if !source.removable => Err(refuse(format!("{id} is part of the keyboard and can't be removed"))),
+            Some(_) => {
+                self.state.removed.insert(id.to_string());
+                self.state.disabled.remove(id);
+                Ok(Origin::Bundled)
+            }
+        }
+    }
+
+    /// Bring back a removed bundled pack.
+    pub fn restore(&mut self, id: &str) -> Result<(), String> {
+        if !self.bundled.contains_key(id) || !self.state.removed.remove(id) {
+            return Err(refuse(format!("{id} isn't a removed pack")));
+        }
+        Ok(())
+    }
+
+    fn incoming(&self, bytes: &[u8]) -> Result<Vec<(Pack, Vec<u8>)>, String> {
+        let files = split_packs(bytes).map_err(|e| e.to_string())?;
+        let mut packs: Vec<(Pack, Vec<u8>)> = Vec::new();
+        for file in files {
+            let pack = Pack::from_zip(&file).map_err(|e| e.to_string())?;
+            if packs.iter().any(|(p, _)| p.manifest.id == pack.manifest.id) {
+                return Err(format!("the file holds {} twice", pack.manifest.id));
+            }
+            packs.push((pack, file));
+        }
+        if self.imported.len() + packs.len() > MAX_IMPORTED {
+            return Err(format!("at most {MAX_IMPORTED} packs can be imported"));
+        }
+        Ok(packs)
+    }
+
+    /// What importing a file (one pack, or a ZIP of packs) would do, or why it is refused:
+    /// unreadable or changed files (SHA-256), unsupported kinds, a pack id used by another kind, a
+    /// downgrade, a required pack that is neither in the file nor installed, or an input method
+    /// whose parts don't fit together.
+    pub fn plan_import(&self, bytes: &[u8]) -> Result<ImportPlan, String> {
+        let incoming = self.incoming(bytes)?;
+        let chosen = self.chosen();
+        let mut planned = Vec::new();
+        for (pack, file) in &incoming {
+            let id = &pack.manifest.id;
+            let info = pack.info();
+            let current = chosen.get(id.as_str()).map(|(s, _)| *s).or_else(|| self.bundled.get(id));
+            let (status, replaces) = match current {
+                None => (ImportStatus::New, None),
+                Some(existing) if existing.manifest.kind != pack.manifest.kind => {
+                    return Err(format!("{id} is already used by a different kind of pack"))
+                }
+                Some(existing) => match compare_versions(&pack.manifest.version, &existing.manifest.version) {
+                    std::cmp::Ordering::Less => {
+                        return Err(format!(
+                            "a newer version ({}) of {} is already installed",
+                            existing.manifest.version, existing.manifest.name
+                        ))
+                    }
+                    std::cmp::Ordering::Greater => (ImportStatus::Upgrade, Some(existing.manifest.version.clone())),
+                    std::cmp::Ordering::Equal if sha256_hex(&existing.bytes) == sha256_hex(file) || same_content(&existing.manifest, &pack.manifest) => {
+                        (ImportStatus::Same, None)
+                    }
+                    std::cmp::Ordering::Equal => (ImportStatus::Replace, Some(existing.manifest.version.clone())),
+                },
+            };
+            planned.push(PlannedPack { info, status, replaces });
+        }
+        // Would the incoming packs load next to what is installed?
+        let extra: BTreeMap<String, Source> = incoming
+            .iter()
+            .map(|(pack, file)| (pack.manifest.id.clone(), Source { bytes: file.clone(), manifest: pack.manifest.clone(), removable: true }))
+            .collect();
+        let (_, _, problems) = self.load(&self.chosen_sources(Some(&extra)));
+        for (pack, _) in &incoming {
+            if let Some(problem) = problems.get(&pack.manifest.id) {
+                if !self.state.disabled.contains(&pack.manifest.id) {
+                    return Err(format!("{} can't be used: {problem}", pack.manifest.name));
+                }
+            }
+        }
+        let needs_confirmation = planned.iter().any(|p| matches!(p.status, ImportStatus::Upgrade | ImportStatus::Replace));
+        Ok(ImportPlan { packs: planned, needs_confirmation })
+    }
+
+    /// Import a file after [`Self::plan_import`] (and the user's confirmation when it asked for
+    /// one). Returns the ids to save with [`Self::imported_bytes`].
+    pub fn import(&mut self, bytes: &[u8], confirmed: bool) -> Result<Vec<String>, String> {
+        let plan = self.plan_import(bytes)?;
+        if plan.needs_confirmation && !confirmed {
+            return Err(refuse("confirm replacing installed packs"));
+        }
+        let mut ids = Vec::new();
+        for (pack, file) in self.incoming(bytes)? {
+            let id = pack.manifest.id.clone();
+            let status = plan.packs.iter().find(|p| p.info.id == id).map(|p| p.status);
+            if status == Some(ImportStatus::Same) {
+                continue;
+            }
+            self.imported.insert(id.clone(), Source { bytes: file, manifest: pack.manifest, removable: true });
+            ids.push(id);
+        }
+        Ok(ids)
+    }
+}
+
+fn info(manifest: &Manifest) -> PackInfo {
+    let mut requires: Vec<&unsigned_resource_format::Requirement> = manifest.requires.iter().collect();
+    requires.sort_by_key(|r| r.optional);
+    PackInfo {
+        id: manifest.id.clone(),
+        kind: manifest.kind,
+        version: manifest.version.clone(),
+        name: manifest.name.clone(),
+        language: manifest.language.clone(),
+        script: manifest.script.clone(),
+        dependencies: requires.into_iter().map(|r| r.id.clone()).collect(),
+    }
+}
+
+/// Same manifest (which lists every payload file's SHA-256) means same content, however the ZIP
+/// was compressed.
+fn same_content(a: &Manifest, b: &Manifest) -> bool {
+    a == b
+}
+
+fn same_language(a: &Manifest, b: &Manifest) -> bool {
+    let primary = |m: &Manifest| m.language.as_deref().map(|l| l.split('-').next().unwrap_or(l).to_ascii_lowercase());
+    primary(a) == primary(b) && a.script.as_deref().map(str::to_ascii_lowercase) == b.script.as_deref().map(str::to_ascii_lowercase)
+}
+
+/// Whether an input method's parts fit together (the checks Android used to do alone).
+fn method_problem(pack: &Pack, method: &unsigned_resource_format::InputMethod, packs: &BTreeMap<String, Pack>) -> Option<String> {
+    let layout = match packs.get(&method.layout) {
+        Some(p) if p.kind() == ResourceKind::KeyboardLayout => p,
+        Some(_) => return Some(format!("{} isn't a keyboard layout", method.layout)),
+        None => return Some(format!("needs the layout {}", method.layout)),
+    };
+    let Payload::KeyboardLayout(projection) = &layout.payload else {
+        return Some(format!("{} isn't a keyboard layout", method.layout));
+    };
+    if projection.role != unsigned_resource_format::LayoutRole::Letters {
+        return Some(format!("{} is a {:?} layout, not a letters layout", method.layout, projection.role));
+    }
+    match method.transliteration.as_deref() {
+        Some(id) => {
+            if projection.input == LayoutInput::Direct {
+                return Some("a native-script layout can't use a transliteration scheme".into());
+            }
+            match packs.get(id) {
+                Some(scheme) if scheme.kind() == ResourceKind::Transliteration => {
+                    if !same_language(&scheme.manifest, &pack.manifest) {
+                        return Some(format!("the scheme {id} is for another language or script"));
+                    }
+                }
+                Some(_) => return Some(format!("{id} isn't a transliteration scheme")),
+                None => return Some(format!("needs the scheme {id}")),
+            }
+        }
+        None => match projection.input {
+            LayoutInput::Direct => {
+                if layout.manifest.language.is_some() && !same_language(&layout.manifest, &pack.manifest) {
+                    return Some(format!("the layout {} is for another language or script", method.layout));
+                }
+            }
+            LayoutInput::Latin if !pack.manifest.script.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Latn")) => {
+                return Some("a Latin layout without a scheme must type Latin script".into())
+            }
+            LayoutInput::Latin => {}
+        },
+    }
+    if let Some(id) = method.dictionary.as_deref() {
+        match packs.get(id) {
+            Some(d) if d.kind() == ResourceKind::Dictionary && !same_language(&d.manifest, &pack.manifest) => {
+                return Some(format!("the word list {id} is for another language or script"))
+            }
+            Some(d) if d.kind() != ResourceKind::Dictionary => return Some(format!("{id} isn't a word list")),
+            _ => {}
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+#[path = "manager_tests.rs"]
+mod tests;
