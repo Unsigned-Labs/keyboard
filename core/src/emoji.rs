@@ -4,6 +4,9 @@
 
 use std::collections::HashMap;
 
+use unicode_normalization::UnicodeNormalization;
+use unicode_segmentation::UnicodeSegmentation;
+
 use unsigned_resource_format::emoji::{emoji_key, EmojiAnnotations, EmojiCatalog};
 pub use unsigned_resource_format::{EmojiEntry, EmojiGroup};
 
@@ -21,40 +24,15 @@ pub struct EmojiIndex {
     names: Vec<HashMap<usize, usize>>,
 }
 
-/// Lowercase, fold curly apostrophes and decompose precomposed nukta letters (NFC keeps them
-/// decomposed, but native layouts can type the precomposed code points).
+/// Lowercase, NFC (which also decomposes precomposed nukta letters such as U+095B, Unicode
+/// composition exclusions that native layouts can type) and curly apostrophes as `'`.
 pub fn fold(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.trim().chars() {
-        let base = match c {
-            '\u{0958}' => Some('\u{0915}'),
-            '\u{0959}' => Some('\u{0916}'),
-            '\u{095A}' => Some('\u{0917}'),
-            '\u{095B}' => Some('\u{091C}'),
-            '\u{095C}' => Some('\u{0921}'),
-            '\u{095D}' => Some('\u{0922}'),
-            '\u{095E}' => Some('\u{092B}'),
-            '\u{095F}' => Some('\u{092F}'),
-            '\u{09DC}' => Some('\u{09A1}'),
-            '\u{09DD}' => Some('\u{09A2}'),
-            '\u{09DF}' => Some('\u{09AF}'),
-            _ => None,
-        };
-        match base {
-            Some(b) => {
-                out.push(b);
-                out.push(if (b as u32) < 0x0980 { '\u{093C}' } else { '\u{09BC}' });
-            }
-            None if c == '’' => out.push('\''),
-            None => out.extend(c.to_lowercase()),
-        }
-    }
-    out
+    text.trim().nfc().flat_map(char::to_lowercase).map(|c| if c == '’' { '\'' } else { c }).collect()
 }
 
+/// Words by Unicode word segmentation (UAX #29), so `heart-eyes` and `flag: India` split.
 fn words(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| c.is_whitespace() || matches!(c, ':' | ',' | '-' | '(' | ')' | '“' | '”'))
-        .filter(|w| !w.is_empty())
+    text.unicode_words()
 }
 
 /// One emoji's name and keywords in a language.

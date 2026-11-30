@@ -19,7 +19,8 @@ use crate::{Candidate, CandidateModel, Dictionary, Transliterator};
 
 struct WordList {
     lookup: Dictionary,
-    canonical_apostrophe: bool,
+    /// The list's script when `word_apostrophe` is `canonical`.
+    canonical_apostrophe: Option<icu_properties::props::Script>,
     /// Lookup key → (never suggest, offensive).
     flags: HashMap<String, (bool, bool)>,
     bigrams: HashMap<String, HashMap<String, u64>>,
@@ -59,7 +60,9 @@ impl PackStore {
                     .manifest
                     .dictionary
                     .as_ref()
-                    .is_some_and(|d| d.word_apostrophe == Some(WordApostrophe::Canonical));
+                    .filter(|d| d.word_apostrophe == Some(WordApostrophe::Canonical))
+                    .and_then(|_| pack.manifest.script.as_deref())
+                    .and_then(crate::unicode::script_from_code);
                 let mut flags: HashMap<String, (bool, bool)> = HashMap::new();
                 for (word, kinds) in &dictionary.flags {
                     let entry = flags.entry(word_lookup_key(canonical, &word.to_lowercase())).or_default();

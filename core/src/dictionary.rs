@@ -2,19 +2,20 @@
 
 use std::collections::HashMap;
 
-/// With `canonical` (a dictionary's `word_apostrophe: canonical`), an apostrophe alias between two
-/// letters (`’`, `ʼ`) is looked up as the ASCII `'` the word list uses; quotation marks around a
-/// word are left alone.
-pub fn word_lookup_key(canonical: bool, word: &str) -> String {
-    if !canonical || !word.contains(['’', 'ʼ']) {
+use icu_properties::props::Script;
+
+/// With `canonical` (a word list's `word_apostrophe: canonical`) set to the list's script, an
+/// apostrophe alias between two letters of that script (`’`, `ʼ`) is looked up as the ASCII `'`
+/// the word list uses; quotation marks around a word are left alone.
+pub fn word_lookup_key(canonical: Option<Script>, word: &str) -> String {
+    let Some(script) = canonical else {
+        return word.to_string();
+    };
+    if !word.contains(['’', 'ʼ']) {
         return word.to_string();
     }
-
-    let letter = |c: char| ('\u{0980}'..='\u{09ff}').contains(&c) && c.is_alphabetic();
-    let letter_or_mark = |c: char| {
-        letter(c)
-            || matches!(c, '\u{0981}'..='\u{0983}' | '\u{09bc}' | '\u{09be}'..='\u{09c4}' | '\u{09c7}'..='\u{09c8}' | '\u{09cb}'..='\u{09cd}' | '\u{09d7}' | '\u{09e2}'..='\u{09e3}' | '\u{09fe}')
-    };
+    let letter = |c: char| crate::unicode::script(c) == script && c.is_alphabetic();
+    let letter_or_mark = |c: char| crate::unicode::script(c) == script && (c.is_alphabetic() || crate::unicode::is_mark(c));
     let mut canonical = String::with_capacity(word.len());
     let mut chars = word.chars().peekable();
     let mut previous = None;
@@ -42,11 +43,11 @@ pub struct Dictionary {
 impl Dictionary {
     /// A lookup table for a word list; with `canonical_apostrophe`, spellings that differ only
     /// in the apostrophe alias count as one word.
-    pub fn new(words: &HashMap<String, u64>, canonical_apostrophe: bool) -> Self {
-        if canonical_apostrophe {
+    pub fn new(words: &HashMap<String, u64>, canonical_apostrophe: Option<Script>) -> Self {
+        if canonical_apostrophe.is_some() {
             let mut merged = HashMap::with_capacity(words.len());
             for (word, count) in words {
-                let total = merged.entry(word_lookup_key(true, word)).or_insert(0_u64);
+                let total = merged.entry(word_lookup_key(canonical_apostrophe, word)).or_insert(0_u64);
                 *total = total.saturating_add(*count);
             }
             return Self::from_words(merged);
@@ -120,11 +121,15 @@ mod tests {
             ("নহ’১".to_string(), 70),
         ]
         .into();
-        let dictionary = Dictionary::new(&words, true);
+        let bengali = crate::unicode::script_from_code("Beng");
+        let dictionary = Dictionary::new(&words, bengali);
         assert_eq!(dictionary.completions("নহ'", 5), [("নহ'লে", 23)]);
         assert_eq!(dictionary.count("'নহলে"), None);
         assert_eq!(dictionary.count("নহলে'"), None);
-        assert_eq!(Dictionary::new(&words, false).count("নহ'লে"), Some(4));
+        assert_eq!(Dictionary::new(&words, None).count("নহ'লে"), Some(4));
+        // Letters of another script don't count as word-internal.
+        let devanagari = crate::unicode::script_from_code("Deva");
+        assert_eq!(Dictionary::new(&words, devanagari).count("নহ'লে"), Some(4));
     }
 
     #[test]

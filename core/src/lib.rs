@@ -8,6 +8,7 @@ pub mod store;
 pub mod text;
 pub mod transliterator;
 pub mod types;
+pub mod unicode;
 
 pub use candidates::{Candidate, CandidateKind, CandidateModel};
 pub use dictionary::Dictionary;
