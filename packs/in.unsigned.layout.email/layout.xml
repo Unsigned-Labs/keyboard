@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<keyboard3 xmlns="https://schemas.unicode.org/cldr/49/keyboard3" locale="und" conformsTo="49">
+  <info name="Basic English"/>
+  <displays>
+    <display keyId="shift" display="⇧"/>
+    <display keyId="shift-off" display="⇧"/>
+  </displays>
+  <keys>
+    <key id="q" output="q"/>
+    <key id="w" output="w"/>
+    <key id="e" output="e"/>
+    <key id="r" output="r"/>
+    <key id="t" output="t"/>
+    <key id="y" output="y"/>
+    <key id="u" output="u"/>
+    <key id="i" output="i"/>
+    <key id="o" output="o"/>
+    <key id="p" output="p"/>
+    <key id="gap-0.5" gap="true" width="0.5"/>
+    <key id="a" output="a"/>
+    <key id="s" output="s"/>
+    <key id="d" output="d"/>
+    <key id="f" output="f"/>
+    <key id="g" output="g"/>
+    <key id="h" output="h"/>
+    <key id="j" output="j"/>
+    <key id="k" output="k"/>
+    <key id="l" output="l"/>
+    <key id="shift" layerId="shift" width="1.5"/>
+    <key id="z" output="z"/>
+    <key id="x" output="x"/>
+    <key id="c" output="c"/>
+    <key id="v" output="v"/>
+    <key id="b" output="b"/>
+    <key id="n" output="n"/>
+    <key id="m" output="m"/>
+    <key id="delete" gap="true" width="1.5"/>
+    <key id="symbols" gap="true" width="1.5"/>
+    <key id="globe" gap="true"/>
+    <key id="u40" output="@"/>
+    <key id="space" output=" " width="3"/>
+    <key id="u2c" output=","/>
+    <key id="u3f" output="?"/>
+    <key id="u21" output="!"/>
+    <key id="u27" output="'"/>
+    <key id="u22" output="&quot;"/>
+    <key id="u3a" output=":"/>
+    <key id="u3b" output=";"/>
+    <key id="u2d" output="-"/>
+    <key id="u28" output="("/>
+    <key id="u29" output=")"/>
+    <key id="u2e" output="." longPressKeyIds="u2c u3f u21 u27 u22 u3a u3b u2d u28 u29"/>
+    <key id="u2e-6f-72-67" output=".org"/>
+    <key id="u2e-6e-65-74" output=".net"/>
+    <key id="u2e-65-64-75" output=".edu"/>
+    <key id="u2e-67-6f-76" output=".gov"/>
+    <key id="u2e-63-6f-6d" output=".com" longPressKeyIds="u2e-6f-72-67 u2e-6e-65-74 u2e-65-64-75 u2e-67-6f-76" width="1.5"/>
+    <key id="enter" gap="true" width="1.5"/>
+    <key id="Q" output="Q"/>
+    <key id="W" output="W"/>
+    <key id="E" output="E"/>
+    <key id="R" output="R"/>
+    <key id="T" output="T"/>
+    <key id="Y" output="Y"/>
+    <key id="U" output="U"/>
+    <key id="I" output="I"/>
+    <key id="O" output="O"/>
+    <key id="P" output="P"/>
+    <key id="A" output="A"/>
+    <key id="S" output="S"/>
+    <key id="D" output="D"/>
+    <key id="F" output="F"/>
+    <key id="G" output="G"/>
+    <key id="H" output="H"/>
+    <key id="J" output="J"/>
+    <key id="K" output="K"/>
+    <key id="L" output="L"/>
+    <key id="shift-off" layerId="base" width="1.5"/>
+    <key id="Z" output="Z"/>
+    <key id="X" output="X"/>
+    <key id="C" output="C"/>
+    <key id="V" output="V"/>
+    <key id="B" output="B"/>
+    <key id="N" output="N"/>
+    <key id="M" output="M"/>
+  </keys>
+  <layers formId="touch">
+    <layer id="base">
+      <row keys="q w e r t y u i o p"/>
+      <row keys="gap-0.5 a s d f g h j k l"/>
+      <row keys="shift z x c v b n m delete"/>
+      <row keys="symbols globe u40 space u2e u2e-63-6f-6d enter"/>
+    </layer>
+    <layer id="shift" modifiers="shift">
+      <row keys="Q W E R T Y U I O P"/>
+      <row keys="gap-0.5 A S D F G H J K L"/>
+      <row keys="shift-off Z X C V B N M delete"/>
+      <row keys="symbols globe u40 space u2e u2e-63-6f-6d enter"/>
+    </layer>
+  </layers>
+</keyboard3>

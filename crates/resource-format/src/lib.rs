@@ -24,6 +24,7 @@ pub mod combined;
 pub mod container;
 pub mod content;
 pub mod emoji;
+pub mod index;
 pub mod layout;
 pub mod theme;
 

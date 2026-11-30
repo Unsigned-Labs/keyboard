@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<keyboard3 xmlns="https://schemas.unicode.org/cldr/49/keyboard3" locale="und" conformsTo="49">
+  <info name="QWERTY"/>
+  <displays>
+    <display keyId="shift" display="⇧"/>
+    <display keyId="shift-off" display="⇧"/>
+  </displays>
+  <keys>
+    <key id="q" output="q"/>
+    <key id="w" output="w"/>
+    <key id="è" output="è"/>
+    <key id="é" output="é"/>
+    <key id="ê" output="ê"/>
+    <key id="ë" output="ë"/>
+    <key id="ē" output="ē"/>
+    <key id="ę" output="ę"/>
+    <key id="ė" output="ė"/>
+    <key id="e" output="e" longPressKeyIds="è é ê ë ē ę ė"/>
+    <key id="r" output="r"/>
+    <key id="t" output="t"/>
+    <key id="ý" output="ý"/>
+    <key id="ÿ" output="ÿ"/>
+    <key id="y" output="y" longPressKeyIds="ý ÿ"/>
+    <key id="ù" output="ù"/>
+    <key id="ú" output="ú"/>
+    <key id="û" output="û"/>
+    <key id="ü" output="ü"/>
+    <key id="ū" output="ū"/>
+    <key id="u" output="u" longPressKeyIds="ù ú û ü ū"/>
+    <key id="ì" output="ì"/>
+    <key id="í" output="í"/>
+    <key id="î" output="î"/>
+    <key id="ï" output="ï"/>
+    <key id="ī" output="ī"/>
+    <key id="į" output="į"/>
+    <key id="i" output="i" longPressKeyIds="ì í î ï ī į"/>
+    <key id="ò" output="ò"/>
+    <key id="ó" output="ó"/>
+    <key id="ô" output="ô"/>
+    <key id="ö" output="ö"/>
+    <key id="õ" output="õ"/>
+    <key id="ø" output="ø"/>
+    <key id="ō" output="ō"/>
+    <key id="œ" output="œ"/>
+    <key id="o" output="o" longPressKeyIds="ò ó ô ö õ ø ō œ"/>
+    <key id="p" output="p"/>
+    <key id="à" output="à"/>
+    <key id="á" output="á"/>
+    <key id="â" output="â"/>
+    <key id="ä" output="ä"/>
+    <key id="æ" output="æ"/>
+    <key id="ã" output="ã"/>
+    <key id="å" output="å"/>
+    <key id="ā" output="ā"/>
+    <key id="a" output="a" longPressKeyIds="à á â ä æ ã å ā"/>
+    <key id="ß" output="ß"/>
+    <key id="ś" output="ś"/>
+    <key id="š" output="š"/>
+    <key id="s" output="s" longPressKeyIds="ß ś š"/>
+    <key id="d" output="d"/>
+    <key id="f" output="f"/>
+    <key id="g" output="g"/>
+    <key id="h" output="h"/>
+    <key id="j" output="j"/>
+    <key id="k" output="k"/>
+    <key id="ł" output="ł"/>
+    <key id="l" output="l" longPressKeyIds="ł"/>
+    <key id="shift" layerId="shift" width="1.5"/>
+    <key id="ž" output="ž"/>
+    <key id="ź" output="ź"/>
+    <key id="ż" output="ż"/>
+    <key id="z" output="z" longPressKeyIds="ž ź ż"/>
+    <key id="x" output="x"/>
+    <key id="ç" output="ç"/>
+    <key id="ć" output="ć"/>
+    <key id="č" output="č"/>
+    <key id="c" output="c" longPressKeyIds="ç ć č"/>
+    <key id="v" output="v"/>
+    <key id="b" output="b"/>
+    <key id="ñ" output="ñ"/>
+    <key id="ń" output="ń"/>
+    <key id="n" output="n" longPressKeyIds="ñ ń"/>
+    <key id="m" output="m"/>
+    <key id="delete" gap="true" width="1.5"/>
+    <key id="symbols" gap="true" width="1.5"/>
+    <key id="globe" gap="true"/>
+    <key id="u2c" output=","/>
+    <key id="space" output=" " width="4"/>
+    <key id="u3f" output="?"/>
+    <key id="u21" output="!"/>
+    <key id="u27" output="'"/>
+    <key id="u22" output="&quot;"/>
+    <key id="u3a" output=":"/>
+    <key id="u3b" output=";"/>
+    <key id="u2d" output="-"/>
+    <key id="u28" output="("/>
+    <key id="u29" output=")"/>
+    <key id="u2e" output="." longPressKeyIds="u2c u3f u21 u27 u22 u3a u3b u2d u28 u29"/>
+    <key id="enter" gap="true" width="1.5"/>
+    <key id="Q" output="Q"/>
+    <key id="W" output="W"/>
+    <key id="E" output="E" longPressKeyIds="è é ê ë ē ę ė"/>
+    <key id="R" output="R"/>
+    <key id="T" output="T"/>
+    <key id="Y" output="Y" longPressKeyIds="ý ÿ"/>
+    <key id="U" output="U" longPressKeyIds="ù ú û ü ū"/>
+    <key id="I" output="I" longPressKeyIds="ì í î ï ī į"/>
+    <key id="O" output="O" longPressKeyIds="ò ó ô ö õ ø ō œ"/>
+    <key id="P" output="P"/>
+    <key id="A" output="A" longPressKeyIds="à á â ä æ ã å ā"/>
+    <key id="S" output="S" longPressKeyIds="ß ś š"/>
+    <key id="D" output="D"/>
+    <key id="F" output="F"/>
+    <key id="G" output="G"/>
+    <key id="H" output="H"/>
+    <key id="J" output="J"/>
+    <key id="K" output="K"/>
+    <key id="L" output="L" longPressKeyIds="ł"/>
+    <key id="shift-off" layerId="base" width="1.5"/>
+    <key id="Z" output="Z" longPressKeyIds="ž ź ż"/>
+    <key id="X" output="X"/>
+    <key id="C" output="C" longPressKeyIds="ç ć č"/>
+    <key id="V" output="V"/>
+    <key id="B" output="B"/>
+    <key id="N" output="N" longPressKeyIds="ñ ń"/>
+    <key id="M" output="M"/>
+  </keys>
+  <layers formId="touch">
+    <layer id="base">
+      <row keys="q w e r t y u i o p"/>
+      <row keys="a s d f g h j k l"/>
+      <row keys="shift z x c v b n m delete"/>
+      <row keys="symbols globe u2c space u2e enter"/>
+    </layer>
+    <layer id="shift" modifiers="shift">
+      <row keys="Q W E R T Y U I O P"/>
+      <row keys="A S D F G H J K L"/>
+      <row keys="shift-off Z X C V B N M delete"/>
+      <row keys="symbols globe u2c space u2e enter"/>
+    </layer>
+  </layers>
+</keyboard3>

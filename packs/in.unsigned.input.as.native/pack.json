@@ -1,0 +1,26 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.input.as.native",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "অসমীয়া (বৰ্ণমালা)",
+  "language": "as",
+  "script": "Beng",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.layout.as.native",
+      "version": "^1.0.0"
+    }
+  ],
+  "input_method": {
+    "name": "অসমীয়া (বৰ্ণমালা)",
+    "short_label": "ক",
+    "layout": "in.unsigned.layout.as.native",
+    "full_stop": "।"
+  }
+}

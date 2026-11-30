@@ -1,0 +1,26 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.input.hi.native",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "हिन्दी (देवनागरी)",
+  "language": "hi",
+  "script": "Deva",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.layout.hi.native",
+      "version": "^1.0.0"
+    }
+  ],
+  "input_method": {
+    "name": "हिन्दी (देवनागरी)",
+    "short_label": "ह",
+    "layout": "in.unsigned.layout.hi.native",
+    "full_stop": "।"
+  }
+}

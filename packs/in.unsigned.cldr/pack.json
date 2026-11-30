@@ -1,0 +1,44 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.cldr",
+  "kind": "cldr_data",
+  "version": "1.0.0",
+  "name": "CLDR number data",
+  "license": "Unicode-3.0",
+  "attribution": "CLDR 49 numberingSystems and numbers data for en, as, bn and hi. Unicode License v3 (LICENSE).",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "numberingSystems.json",
+      "sha256": "77c03f73404af793050e1257afa0606fa4b133c1809a9cc07f4a1ee86ed9086e",
+      "size": 440
+    },
+    {
+      "path": "numbers/en.json",
+      "sha256": "814b6e8fcf6379572bc614f51967073c425788fb8042e4a9047bcebdc3781b72",
+      "size": 233
+    },
+    {
+      "path": "numbers/as.json",
+      "sha256": "3a27ebaca0089f93d55fff211966a451db20430875f61839ad3b757caa589daa",
+      "size": 233
+    },
+    {
+      "path": "numbers/bn.json",
+      "sha256": "2e2f38137db310d37cd8b91e89087f1af13e7b367ad1ac16cd5156f622091659",
+      "size": 233
+    },
+    {
+      "path": "numbers/hi.json",
+      "sha256": "cf0ef058dc89ac4824991a16fb12b6cd94933690980d18722601bdbd156ddbb0",
+      "size": 233
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "220ba0e1c43b99530d2d5bdb892a99dca0989414f51ab695ecd90163eaa1ec3b",
+      "size": 2033
+    }
+  ]
+}

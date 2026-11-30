@@ -1,0 +1,24 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.dictionary.hi",
+  "kind": "dictionary",
+  "version": "1.0.0",
+  "name": "Hindi dictionary",
+  "language": "hi",
+  "script": "Deva",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "Word counts from Hindi Wikipedia, CC BY-SA 4.0",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "words.combined",
+      "sha256": "b1c7ef8dbc8e817d41da41b38ddecefda2bf9e9f33a96b7542383df188532c56",
+      "size": 1560594
+    }
+  ],
+  "dictionary": {
+    "frequency_scale": 0.05841907490558421
+  }
+}

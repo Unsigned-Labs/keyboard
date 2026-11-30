@@ -1,0 +1,15 @@
+{
+  "main": {
+    "en": {
+      "identity": {
+        "language": "en"
+      },
+      "numbers": {
+        "defaultNumberingSystem": "latn",
+        "otherNumberingSystems": {
+          "native": "latn"
+        }
+      }
+    }
+  }
+}

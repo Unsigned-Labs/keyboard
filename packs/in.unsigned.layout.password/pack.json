@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.layout.password",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "Password keyboard",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "ffe679534c0029f18a30ac380ab3b82ba8c27cdfbdc5dbe50683684e5db997b6",
+      "size": 3095
+    }
+  ],
+  "layout": {
+    "input": "latin",
+    "role": "password",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      },
+      "globe": {
+        "action": "next_input_method",
+        "label": "🌐"
+      },
+      "symbols": {
+        "action": "symbols",
+        "label": "?123"
+      }
+    }
+  }
+}

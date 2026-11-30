@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.emoji.annotations.en",
+  "kind": "emoji_annotations",
+  "version": "1.0.0",
+  "name": "English emoji names",
+  "language": "en",
+  "script": "Latn",
+  "license": "Unicode-3.0",
+  "attribution": "CLDR 49 annotations and derived annotations, trimmed to the emoji in in.unsigned.emoji. Unicode License v3 (LICENSE).",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.emoji",
+      "version": "^1.0.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "annotations.json",
+      "sha256": "3916b04c678c398a10823674c9314eaf437c5730477b7f8cdea604de48924972",
+      "size": 158514
+    },
+    {
+      "path": "annotationsDerived.json",
+      "sha256": "ee4eec84c1b84be3322943baf44ea0a42a453eb3536da32b6a9f8eec2a30a6da",
+      "size": 23332
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "220ba0e1c43b99530d2d5bdb892a99dca0989414f51ab695ecd90163eaa1ec3b",
+      "size": 2033
+    }
+  ]
+}

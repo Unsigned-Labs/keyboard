@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Build a dictionary pack from a Wikipedia dump.
+"""Build a dictionary pack's word list from a Wikipedia dump.
 
     curl -LO https://dumps.wikimedia.org/aswiki/latest/aswiki-latest-pages-articles.xml.bz2
-    tools/build-dictionary.py as aswiki-latest-pages-articles.xml.bz2 > modules/languages/as/dictionary.json
+    tools/build-dictionary.py as aswiki-latest-pages-articles.xml.bz2
+
+writes packs/in.unsigned.dictionary.as/words.combined (AOSP combined word list) and updates the
+pack's pack.json (file hash, frequency_scale). Pass --pack-dir to write elsewhere.
 
 Counts every run of script letters in the dump, normalises to NFC (the form the transliteration packs
 produce, e.g. য় as য + ়), drops fragments left by wiki markup and keeps the most frequent words.
 """
 
+import argparse
 import bz2
 import collections
 import json
 import re
 import sys
 import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from packfiles import PACKS, combined, update_pack  # noqa: E402
 
 LANGUAGES = {
     "as": {
@@ -39,8 +47,8 @@ APOSTROPHES = "'’ʼ"
 ASSAMESE_MARKER_TRANSLATION = str.maketrans({c: "'" for c in APOSTROPHES})
 
 
-def main():
-    tag, dump = sys.argv[1], sys.argv[2]
+def count_words(tag, dump):
+    """{word: count} for the most frequent words of `tag` in a dump (.bz2) or cached counts (.json)."""
     lang = LANGUAGES[tag]
     run = f"[{lang['range']}\u200c\u200d]+"
     token = re.compile(run)
@@ -84,24 +92,24 @@ def main():
             continue
         words[word] += count
 
-    kept = [(w, c) for w, c in words.most_common(lang["size"]) if c >= MIN_COUNT]
-    pack = {
-        "format_version": 1,
-        "language": {"tag": tag, "script": lang["script"], "name": lang["name"],
-                     "native_name": lang["native_name"]},
-        "resource": {
-            "id": f"in.unsigned.dictionary.{tag}",
-            "kind": "dictionary",
-            "version": "1.0.0",
-            "engine": {"abi": 1, "minimum_runtime_version": "0.1.0"},
-            "license": "CC-BY-SA-4.0",
-            "attribution": f"Word counts from {lang['name']} Wikipedia, CC BY-SA 4.0",
-        },
-        "dictionary": {"words": dict(kept)},
-    }
-    json.dump(pack, sys.stdout, ensure_ascii=False, separators=(",", ":"))
-    sys.stdout.write("\n")
-    print(f"{tag}: {len(kept)} words", file=sys.stderr)
+    return dict((w, c) for w, c in words.most_common(lang["size"]) if c >= MIN_COUNT)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("tag", choices=sorted(LANGUAGES))
+    parser.add_argument("dump")
+    parser.add_argument("--pack-dir", type=Path)
+    args = parser.parse_args()
+    words = count_words(args.tag, args.dump)
+    lang = LANGUAGES[args.tag]
+    text, scale = combined(words, args.tag, f"{lang['name']} dictionary")
+    options = {"frequency_scale": scale}
+    if args.tag == "as":
+        options["word_apostrophe"] = "canonical"
+    update_pack(args.pack_dir or PACKS / f"in.unsigned.dictionary.{args.tag}", {"words.combined": text},
+                dictionary=options)
+    print(f"{args.tag}: {len(words)} words", file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<keyboard3 xmlns="https://schemas.unicode.org/cldr/49/keyboard3" locale="as" conformsTo="49">
+  <info name="অসম\u{9c0}য\u{9bc}\u{9be} বৰ\u{9cd}ণম\u{9be}ল\u{9be}"/>
+  <displays>
+    <display keyId="to-base" display="২/২"/>
+    <display keyId="to-more" display="১/২"/>
+    <display keyId="u981" display="◌\u{981}"/>
+    <display keyId="u982" display="◌\u{982}"/>
+    <display keyId="u983" display="◌\u{983}"/>
+    <display keyId="u9bc" display="◌\u{9bc}"/>
+    <display keyId="u9cd" display="◌\u{9cd}"/>
+  </displays>
+  <keys>
+    <key id="u27" output="'"/>
+    <key id="অ" output="অ" longPressKeyIds="u27"/>
+    <key id="u9be" output="\u{9be}"/>
+    <key id="আ" output="আ" longPressKeyIds="u9be"/>
+    <key id="u9bf" output="\u{9bf}"/>
+    <key id="ই" output="ই" longPressKeyIds="u9bf"/>
+    <key id="u9c0" output="\u{9c0}"/>
+    <key id="ঈ" output="ঈ" longPressKeyIds="u9c0"/>
+    <key id="u9c1" output="\u{9c1}"/>
+    <key id="উ" output="উ" longPressKeyIds="u9c1"/>
+    <key id="u9c2" output="\u{9c2}"/>
+    <key id="ঊ" output="ঊ" longPressKeyIds="u9c2"/>
+    <key id="u9c3" output="\u{9c3}"/>
+    <key id="ঋ" output="ঋ" longPressKeyIds="u9c3"/>
+    <key id="u9c7" output="\u{9c7}"/>
+    <key id="এ" output="এ" longPressKeyIds="u9c7"/>
+    <key id="u9c8" output="\u{9c8}"/>
+    <key id="ঐ" output="ঐ" longPressKeyIds="u9c8"/>
+    <key id="u9cb" output="\u{9cb}"/>
+    <key id="ও" output="ও" longPressKeyIds="u9cb"/>
+    <key id="u9cc" output="\u{9cc}"/>
+    <key id="ঔ" output="ঔ" longPressKeyIds="u9cc"/>
+    <key id="ক" output="ক"/>
+    <key id="খ" output="খ"/>
+    <key id="গ" output="গ"/>
+    <key id="ঘ" output="ঘ"/>
+    <key id="ঙ" output="ঙ"/>
+    <key id="চ" output="চ"/>
+    <key id="ছ" output="ছ"/>
+    <key id="জ" output="জ"/>
+    <key id="ঝ" output="ঝ"/>
+    <key id="ঞ" output="ঞ"/>
+    <key id="ট" output="ট"/>
+    <key id="ঠ" output="ঠ"/>
+    <key id="ড" output="ড"/>
+    <key id="ঢ" output="ঢ"/>
+    <key id="ণ" output="ণ"/>
+    <key id="ত" output="ত"/>
+    <key id="থ" output="থ"/>
+    <key id="দ" output="দ"/>
+    <key id="ধ" output="ধ"/>
+    <key id="ন" output="ন"/>
+    <key id="to-more" layerId="more" width="1.5"/>
+    <key id="প" output="প"/>
+    <key id="ফ" output="ফ"/>
+    <key id="ব" output="ব"/>
+    <key id="ভ" output="ভ"/>
+    <key id="ম" output="ম"/>
+    <key id="য" output="য"/>
+    <key id="ৰ" output="ৰ"/>
+    <key id="delete" gap="true" width="1.5"/>
+    <key id="symbols" gap="true" width="1.5"/>
+    <key id="globe" gap="true"/>
+    <key id="u9cd" output="\u{9cd}"/>
+    <key id="space" output=" " width="4"/>
+    <key id="u2e" output="."/>
+    <key id="u2c" output=","/>
+    <key id="u3f" output="?"/>
+    <key id="u21" output="!"/>
+    <key id="u22" output="&quot;"/>
+    <key id="u3a" output=":"/>
+    <key id="u3b" output=";"/>
+    <key id="u2d" output="-"/>
+    <key id="u28" output="("/>
+    <key id="u29" output=")"/>
+    <key id="u964" output="।" longPressKeyIds="u2e u2c u3f u21 u27 u22 u3a u3b u2d u28 u29"/>
+    <key id="enter" gap="true" width="1.5"/>
+    <key id="ল" output="ল"/>
+    <key id="ৱ" output="ৱ"/>
+    <key id="শ" output="শ"/>
+    <key id="ষ" output="ষ"/>
+    <key id="স" output="স"/>
+    <key id="হ" output="হ"/>
+    <key id="u995-9cd-9b7" output="ক\u{9cd}ষ"/>
+    <key id="ড়" output="ড়"/>
+    <key id="ঢ়" output="ঢ়"/>
+    <key id="য়" output="য়"/>
+    <key id="০" output="০"/>
+    <key id="১" output="১"/>
+    <key id="২" output="২"/>
+    <key id="৩" output="৩"/>
+    <key id="৪" output="৪"/>
+    <key id="৫" output="৫"/>
+    <key id="৬" output="৬"/>
+    <key id="৭" output="৭"/>
+    <key id="৮" output="৮"/>
+    <key id="৯" output="৯"/>
+    <key id="u982" output="\u{982}"/>
+    <key id="u983" output="\u{983}"/>
+    <key id="u981" output="\u{981}"/>
+    <key id="ৎ" output="ৎ"/>
+    <key id="u9bc" output="\u{9bc}"/>
+    <key id="u9f3" output="৳"/>
+    <key id="to-base" layerId="base" width="1.5"/>
+  </keys>
+  <layers formId="touch">
+    <layer id="base">
+      <row keys="অ আ ই ঈ উ ঊ ঋ এ ঐ ও ঔ"/>
+      <row keys="ক খ গ ঘ ঙ চ ছ জ ঝ ঞ"/>
+      <row keys="ট ঠ ড ঢ ণ ত থ দ ধ ন"/>
+      <row keys="to-more প ফ ব ভ ম য ৰ delete"/>
+      <row keys="symbols globe u9cd space u964 enter"/>
+    </layer>
+    <layer id="more">
+      <row keys="ল ৱ শ ষ স হ u995-9cd-9b7 ড় ঢ় য়"/>
+      <row keys="০ ১ ২ ৩ ৪ ৫ ৬ ৭ ৮ ৯"/>
+      <row keys="u982 u983 u981 ৎ u9bc u9f3 u3f"/>
+      <row keys="to-base u2c u21 u27 u22 u2d u28 u29 delete"/>
+      <row keys="symbols globe u9cd space u964 enter"/>
+    </layer>
+  </layers>
+  <variables>
+    <set id="consonants" value="ক খ গ ঘ ঙ চ ছ জ ঝ ঞ ট ঠ ড ঢ ণ ত থ দ ধ ন প ফ ব ভ ম য ৰ ল ৱ শ ষ স হ ড় ঢ় য় \u{9bc}"/>
+  </variables>
+  <transforms type="simple">
+    <transformGroup>
+      <transform from="($[consonants])আ" to="$1\u{9be}"/>
+      <transform from="($[consonants])ই" to="$1\u{9bf}"/>
+      <transform from="($[consonants])ঈ" to="$1\u{9c0}"/>
+      <transform from="($[consonants])উ" to="$1\u{9c1}"/>
+      <transform from="($[consonants])ঊ" to="$1\u{9c2}"/>
+      <transform from="($[consonants])ঋ" to="$1\u{9c3}"/>
+      <transform from="($[consonants])এ" to="$1\u{9c7}"/>
+      <transform from="($[consonants])ঐ" to="$1\u{9c8}"/>
+      <transform from="($[consonants])ও" to="$1\u{9cb}"/>
+      <transform from="($[consonants])ঔ" to="$1\u{9cc}"/>
+    </transformGroup>
+  </transforms>
+</keyboard3>

@@ -1,4 +1,5 @@
 import bz2
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -6,25 +7,32 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from packfiles import PACKS, read_combined  # noqa: E402
+
 BUILDER = Path(__file__).with_name("build-dictionary.py")
 
 
 class AssameseDictionaryTests(unittest.TestCase):
     def build(self, tag, data, suffix):
+        """Runs the builder on a copy of the bundled pack and reads the word list back."""
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ("corpus" + suffix)
             path.write_bytes(data)
-            pack = subprocess.run(
-                [sys.executable, str(BUILDER), tag, str(path)],
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-        return json.loads(pack.stdout)["dictionary"]["words"]
+            pack = Path(tmp) / "pack"
+            pack.mkdir()
+            (pack / "pack.json").write_bytes((PACKS / f"in.unsigned.dictionary.{tag}/pack.json").read_bytes())
+            subprocess.run([sys.executable, str(BUILDER), tag, str(path), "--pack-dir", str(pack)],
+                           capture_output=True, text=True, check=True)
+            manifest = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
+            text = (pack / "words.combined").read_text(encoding="utf-8")
+            self.assertEqual([f["path"] for f in manifest["files"]], ["words.combined"])
+            return read_combined(text, manifest["dictionary"]["frequency_scale"])
 
     def test_dump_merges_internal_markers_but_not_quotation_marks(self):
         line = "'নহ’ব' ‘নহʼব’ নহ'ব 'হয়' হ’য় '\n"
         words = self.build("as", bz2.compress((line * 5).encode()), ".bz2")
+        # The most frequent word gets f=255; the others keep their ratio to it (15:5).
         self.assertEqual(words, {"নহ'ব": 15, "হয়": 5, "হ'য়": 5})
 
     def test_cached_counts_require_assamese_letters_around_markers(self):
@@ -34,8 +42,8 @@ class AssameseDictionaryTests(unittest.TestCase):
         self.assertEqual(words, {"নহ'লে": 9})
 
     def test_other_dictionaries_do_not_apply_assamese_markers(self):
-        counts = [["নহ’লে", 20], ["নহʼলে", 20], ["নহ'লে", 20]]
-        self.assertEqual(self.build("bn", json.dumps(counts).encode(), ".json"), {})
+        counts = [["নহ’লে", 20], ["নহʼলে", 20], ["নহ'লে", 20], ["নদী", 20]]
+        self.assertEqual(self.build("bn", json.dumps(counts).encode(), ".json"), {"নদী": 20})
 
 
 if __name__ == "__main__":
