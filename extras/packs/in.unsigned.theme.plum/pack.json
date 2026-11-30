@@ -1,0 +1,22 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.theme.plum",
+  "kind": "theme",
+  "version": "1.0.0",
+  "name": "Plum",
+  "license": "MIT",
+  "attribution": "Unsigned Labs. Optional theme authored for Unsigned Keyboard.",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "tokens.json",
+      "sha256": "0f7d96ee50ba3eca8ee56d2d8c5eda768a6e5e0d8d424338f91d48527d920601",
+      "size": 4046
+    }
+  ],
+  "theme": {
+    "appearance": "light"
+  }
+}
