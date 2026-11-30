@@ -59,6 +59,30 @@ fn unremovable_packs_cannot_be_switched_off_or_removed() {
 }
 
 #[test]
+fn saved_state_cannot_hide_the_unremovable_base_layout() {
+    let mut manager = bundled();
+    manager.set_state_json(r#"{"format":"unsigned-keyboard-pack-state","version":1,"removed":["in.unsigned.layout.qwerty"],"disabled":["in.unsigned.layout.qwerty"]}"#).unwrap();
+    let store = manager.build_store();
+    assert!(store.get("in.unsigned.layout.qwerty").is_some());
+    let list = manager.list();
+    let base = listed(&list, "in.unsigned.layout.qwerty");
+    assert!(!base.disabled);
+    assert!(!base.removed);
+    assert!(base.active);
+}
+
+#[test]
+fn removing_a_required_scheme_is_refused_without_changing_live_packs() {
+    let mut manager = bundled();
+    let before = manager.state_json();
+    assert!(manager.remove("in.unsigned.transliteration.as").unwrap_err().contains("required"));
+    assert_eq!(manager.state_json(), before);
+    assert!(manager.build_store().get("in.unsigned.input.as.phonetic").is_some());
+    manager.set_disabled("in.unsigned.input.as.phonetic", true).unwrap();
+    assert_eq!(manager.remove("in.unsigned.transliteration.as").unwrap(), Origin::Bundled);
+}
+
+#[test]
 fn switching_off_a_scheme_hides_the_methods_that_need_it_until_it_is_back() {
     let mut manager = bundled();
     manager.build_store();

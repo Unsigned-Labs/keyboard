@@ -180,7 +180,7 @@ impl PackManager {
     fn chosen(&self) -> BTreeMap<&str, (&Source, Origin)> {
         let mut chosen = BTreeMap::new();
         for (id, source) in &self.bundled {
-            if !self.state.removed.contains(id) {
+            if !source.removable || !self.state.removed.contains(id) {
                 chosen.insert(id.as_str(), (source, Origin::Bundled));
             }
         }
@@ -285,7 +285,7 @@ impl PackManager {
     pub fn list(&self) -> Vec<ListedPack> {
         let mut out = Vec::new();
         for (id, source) in &self.bundled {
-            let removed = self.state.removed.contains(id);
+            let removed = source.removable && self.state.removed.contains(id);
             let shadowed = self.imported.contains_key(id);
             if shadowed && !removed {
                 continue;
@@ -346,6 +346,24 @@ impl PackManager {
     /// Remove an imported pack (a bundled copy, if any, is used again) or hide a removable bundled
     /// pack until it is restored.
     pub fn remove(&mut self, id: &str) -> Result<Origin, String> {
+        if !self.imported.contains_key(id) && !self.removable(id) {
+            return Err(refuse(format!("{id} is part of the keyboard and can't be removed")));
+        }
+        // Validate the proposed installed set before mutating files/state. Optional dictionaries
+        // may disappear; required dependencies of an active method may not.
+        let sources = self.chosen_sources(None);
+        let mut remaining = sources.clone();
+        remaining.remove(id);
+        if self.imported.contains_key(id) {
+            if let Some(bundled) = self.bundled.get(id).filter(|s| !s.removable || !self.state.removed.contains(id)) {
+                remaining.insert(id.to_string(), bundled.clone());
+            }
+        }
+        let (_, before, _) = self.load(&sources);
+        let (_, after, problems) = self.load(&remaining);
+        if let Some(dependent) = before.difference(&after).find(|dependent| dependent.as_str() != id) {
+            return Err(refuse(format!("{id} is required by {dependent}: {}", problems.get(dependent).map(String::as_str).unwrap_or("unavailable"))));
+        }
         if self.imported.remove(id).is_some() {
             if !self.bundled.contains_key(id) {
                 self.state.disabled.remove(id);

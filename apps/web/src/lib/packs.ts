@@ -38,8 +38,6 @@ export interface Candidate {
 const STATE_KEY = "unsigned-keyboard.pack-state";
 
 let indexPromise: Promise<PackIndex> | null = null;
-const loaded = new Set<string>();
-const loading = new Map<string, Promise<void>>();
 
 export function packIndex(): Promise<PackIndex> {
   indexPromise ??= fetch("/packs/index.json").then((r) => r.json());
@@ -63,66 +61,44 @@ export function saveState(store: PackStore) {
   }
 }
 
-function parsedState(): PackState | null {
-  try {
-    return JSON.parse(savedState());
-  } catch {
-    return null;
-  }
-}
+const catalogs = new WeakMap<PackStore, Promise<void>>();
 
-/** Whether a pack and everything it needs are installed and switched on. */
-function usable(index: PackIndex, id: string, state: PackState | null, depth = 0): boolean {
-  const entry = index.packs.find((p) => p.id === id);
-  if (!entry || depth > 16) return false;
-  if (state?.removed.includes(id)) return false;
-  if (state?.disabled.includes(id) && entry.removable) return false;
-  return (entry.requires ?? []).every((r) => r.optional || usable(index, r.id, state, depth + 1));
-}
-
-/** Input methods that turn typed Latin text into a script; the ones a physical keyboard can use. */
-export async function typingInputMethods(): Promise<PackIndexEntry[]> {
-  const index = await packIndex();
-  const state = parsedState();
-  const kind = (id: string) => index.packs.find((p) => p.id === id)?.kind;
-  return index.packs.filter((p) =>
-    p.kind === "input_method" &&
-    (p.requires ?? []).some((r) => kind(r.id) === "transliteration") &&
-    usable(index, p.id, state));
-}
-
-/** Loads an input method and the packs it needs (the core checks hashes, versions and state). */
-export async function ensurePack(store: PackStore, id: string): Promise<void> {
-  if (loaded.has(id)) return;
-  let pending = loading.get(id);
+/** File IO only: all dependency, version and enabled-state policy is in the core. */
+async function ensureCatalog(store: PackStore): Promise<void> {
+  let pending = catalogs.get(store);
   if (!pending) {
     pending = (async () => {
       const index = await packIndex();
-      const needed: PackIndexEntry[] = [];
-      const visit = (packId: string) => {
-        const entry = index.packs.find((p) => p.id === packId);
-        if (!entry || needed.includes(entry) || loaded.has(packId)) return;
-        needed.push(entry);
-        (entry.requires ?? []).forEach((r) => visit(r.id));
-      };
-      visit(id);
-      const files = await Promise.all(needed.map(async (entry) => {
-        const buffer: ArrayBuffer = await fetch(`/packs/${entry.file}`).then((r) => r.arrayBuffer());
-        return { entry, bytes: new Uint8Array(buffer) };
+      const files = await Promise.all(index.packs.map(async (entry) => {
+        const response = await fetch(`/packs/${entry.file}`);
+        if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
+        return { entry, bytes: new Uint8Array(await response.arrayBuffer()) };
       }));
-      for (const { entry, bytes } of files) {
-        store.addBundled(bytes, entry.removable);
-        loaded.add(entry.id);
-      }
+      for (const { entry, bytes } of files) store.addBundled(bytes, entry.removable);
       store.setState(savedState());
       store.rebuild();
-      const problem = JSON.parse(store.list()).find((p: { id: string; problem?: string }) => p.id === id)?.problem;
-      if (problem) throw new Error(`${id}: ${problem}`);
     })();
-    pending.catch(() => loading.delete(id));
-    loading.set(id, pending);
+    pending.catch(() => catalogs.delete(store));
+    catalogs.set(store, pending);
   }
   return pending;
+}
+
+/** Only active phonetic methods; the core decides which installed packs are usable. */
+export async function typingInputMethods(store: PackStore): Promise<PackIndexEntry[]> {
+  await ensureCatalog(store);
+  const index = await packIndex();
+  const active = new Set<string>(JSON.parse(store.list())
+    .filter((p: { id: string; kind: string; active: boolean }) =>
+      p.kind === "input_method" && p.active && JSON.parse(store.packJson(p.id)!).input_method.transliteration)
+    .map((p: { id: string }) => p.id));
+  return index.packs.filter((entry) => active.has(entry.id));
+}
+
+export async function ensurePack(store: PackStore, id: string): Promise<void> {
+  await ensureCatalog(store);
+  const info = JSON.parse(store.list()).find((p: { id: string }) => p.id === id);
+  if (!info?.active) throw new Error(info?.problem ?? `Unavailable input method: ${id}`);
 }
 
 export function candidates(store: PackStore, inputMethodId: string, word: string, limit = 8): Candidate[] {

@@ -23,7 +23,6 @@ export interface Candidate {
   kind: "word" | "transliteration" | "completion" | "latin";
 }
 
-export const DEFAULT_INPUT_METHOD = "in.unsigned.input.as.phonetic";
 /** chrome.storage.local key of the core's state.json (removed and switched-off packs). */
 export const STATE_KEY = "packState";
 
@@ -38,28 +37,13 @@ export function savedState(): Promise<string> {
   return new Promise((resolve) => chrome.storage.local.get(STATE_KEY, (data) => resolve(data[STATE_KEY] ?? "")));
 }
 
-function usable(index: PackIndex, id: string, state: { removed?: string[]; disabled?: string[] } | null, depth = 0): boolean {
-  const entry = index.packs.find((p) => p.id === id);
-  if (!entry || depth > 16) return false;
-  if (state?.removed?.includes(id)) return false;
-  if (state?.disabled?.includes(id) && entry.removable) return false;
-  return (entry.requires ?? []).every((r) => r.optional || usable(index, r.id, state, depth + 1));
-}
-
-/** Input methods that turn typed Latin text into a script, without switched-off parts. */
-export async function typingInputMethods(): Promise<PackIndexEntry[]> {
-  const index = await packIndex();
-  let state = null;
-  try {
-    state = JSON.parse((await savedState()) || "null");
-  } catch {
-    state = null;
-  }
-  const kind = (id: string) => index.packs.find((p) => p.id === id)?.kind;
-  return index.packs.filter((p) =>
-    p.kind === "input_method" &&
-    (p.requires ?? []).some((r) => kind(r.id) === "transliteration") &&
-    usable(index, p.id, state));
+/** Ask the background core rather than duplicating its dependency and enabled-state resolver. */
+export function typingInputMethods(): Promise<PackIndexEntry[]> {
+  return new Promise((resolve, reject) => chrome.runtime.sendMessage({ action: "inputMethods" }, (response) => {
+    if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+    else if (response?.error) reject(new Error(response.error));
+    else resolve(response.inputMethods);
+  }));
 }
 
 /** The language's own name and its English name, from CLDR via Intl. */

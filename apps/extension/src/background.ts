@@ -1,5 +1,5 @@
 import init, { PackStore } from "@unsigned/transliterator-wasm";
-import { DEFAULT_INPUT_METHOD, packIndex, savedState, type Candidate } from "./packs";
+import { packIndex, savedState, type Candidate } from "./packs";
 
 // The engine and the language packs live here, not in every page: content scripts ask for
 // candidates by message. The .wasm is fetched from the extension (scripts/build.js copies it):
@@ -9,52 +9,49 @@ const storeReady: Promise<PackStore> = init({
 }).then(() => new PackStore());
 storeReady.catch((err) => console.error("Failed to initialize WASM module:", err));
 
-const loaded = new Set<string>();
-const loading = new Map<string, Promise<void>>();
-
-// Loads an input method and the packs it needs; the core checks hashes, versions and the user's
-// removed and switched-off packs (state.json in chrome.storage.local).
-function ensurePack(id: string): Promise<void> {
-  let pending = loading.get(id);
-  if (!pending) {
-    pending = (async () => {
-      const store = await storeReady;
-      const index = await packIndex();
-      const needed: typeof index.packs = [];
-      const visit = (packId: string) => {
-        const entry = index.packs.find((p) => p.id === packId);
-        if (!entry || needed.includes(entry) || loaded.has(packId)) return;
-        needed.push(entry);
-        (entry.requires ?? []).forEach((r) => visit(r.id));
-      };
-      visit(id);
-      for (const entry of needed) {
-        const buffer: ArrayBuffer = await fetch(chrome.runtime.getURL(`packs/${entry.file}`)).then((r) => r.arrayBuffer());
-        const bytes = new Uint8Array(buffer);
-        store.addBundled(bytes, entry.removable);
-        loaded.add(entry.id);
-      }
-      store.setState(await savedState());
-      store.rebuild();
-      const problem = JSON.parse(store.list()).find((p: { id: string; problem?: string }) => p.id === id)?.problem;
-      if (problem) throw new Error(`${id}: ${problem}`);
-    })();
-    pending.catch(() => loading.delete(id));
-    loading.set(id, pending);
+let catalogReady: Promise<void> | null = null;
+let lastState: string | null = null;
+async function activeStore(): Promise<PackStore> {
+  const store = await storeReady;
+  catalogReady ??= (async () => {
+    const index = await packIndex();
+    const files = await Promise.all(index.packs.map(async (entry) => {
+      const response = await fetch(chrome.runtime.getURL(`packs/${entry.file}`));
+      if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
+      return { entry, bytes: new Uint8Array(await response.arrayBuffer()) };
+    }));
+    for (const { entry, bytes } of files) store.addBundled(bytes, entry.removable);
+  })();
+  await catalogReady;
+  const state = await savedState();
+  if (state !== lastState) {
+    store.setState(state);
+    store.rebuild();
+    lastState = state;
   }
-  return pending;
+  return store;
 }
 
-function currentInputMethod(): Promise<string> {
-  return new Promise((resolve) =>
-    chrome.storage.sync.get("inputMethod", (data) => resolve(data.inputMethod || DEFAULT_INPUT_METHOD))
-  );
+async function inputMethods() {
+  const store = await activeStore();
+  const active = new Set<string>(JSON.parse(store.list())
+    .filter((p: { id: string; kind: string; active: boolean }) =>
+      p.kind === "input_method" && p.active && JSON.parse(store.packJson(p.id)!).input_method.transliteration)
+    .map((p: { id: string }) => p.id));
+  return (await packIndex()).packs.filter((p) => active.has(p.id));
+}
+
+async function currentInputMethod(): Promise<string> {
+  const preferred = await new Promise<string | undefined>((resolve) =>
+    chrome.storage.sync.get("inputMethod", (data) => resolve(data.inputMethod)));
+  const methods = await inputMethods();
+  const fallback = (await packIndex()).default_input_method;
+  return methods.find((p) => p.id === preferred)?.id ?? methods.find((p) => p.id === fallback)?.id ?? methods[0]?.id ?? "";
 }
 
 async function candidates(word: string): Promise<Candidate[]> {
-  const store = await storeReady;
   const inputMethod = await currentInputMethod();
-  await ensurePack(inputMethod);
+  const store = await activeStore();
   return JSON.parse(store.candidates(inputMethod, word, 6));
 }
 
@@ -65,7 +62,11 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "getState") {
+  if (request.action === "inputMethods") {
+    inputMethods().then((methods) => sendResponse({ inputMethods: methods }))
+      .catch((error) => sendResponse({ error: String(error) }));
+    return true;
+  } else if (request.action === "getState") {
     chrome.storage.sync.get("isEnabled", (data) => {
       sendResponse({ isEnabled: data.isEnabled ?? true });
     });

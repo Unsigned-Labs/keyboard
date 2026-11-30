@@ -5,12 +5,11 @@ import Link from "next/link";
 import { usePacks } from "@/hooks/usePacks";
 import { candidates, convertText, languageLabel } from "@/lib/packs";
 
-const defaultId = "in.unsigned.input.as.phonetic";
 const examples: Record<string, string> = { as: "bhaxa", bn: "bangla", hi: "hindi" };
 
 export default function TryPage() {
-  const [id, setId] = useState(defaultId);
-  const { store, inputMethods, ready, error } = usePacks(id);
+  const [id, setId] = useState("");
+  const { store, inputMethods, defaultInputMethod, ready, error } = usePacks(id);
   const [input, setInput] = useState(examples.as);
   const [copyStatus, setCopyStatus] = useState("");
   const selected = inputMethods.find((method) => method.id === id);
@@ -19,8 +18,8 @@ export default function TryPage() {
   const word = /\S+$/.exec(input)?.[0];
 
   useEffect(() => {
-    if (inputMethods.length && !selected) setId(inputMethods[0].id);
-  }, [inputMethods, selected]);
+    if (inputMethods.length && !selected) setId(inputMethods.find((method) => method.id === defaultInputMethod)?.id ?? inputMethods[0].id);
+  }, [inputMethods, selected, defaultInputMethod]);
 
   const result = useMemo(() => {
     if (!ready || !store || !selected) return { output: "", suggestions: [], failed: false };
@@ -65,7 +64,7 @@ export default function TryPage() {
           if (!input || input === example) edit(examples[next.language ?? ""] ?? "");
           else setCopyStatus("");
         }}>
-          {!inputMethods.length && <option value={defaultId}>অসমীয়া · Assamese</option>}
+          {!inputMethods.length && <option value="">Loading languages…</option>}
           {inputMethods.map((method) => (
             <option key={method.id} value={method.id} lang={method.language}>
               {languageLabel(method)}
