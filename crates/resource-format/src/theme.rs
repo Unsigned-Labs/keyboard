@@ -24,11 +24,20 @@ pub struct ThemeOptions {
     pub appearance: Appearance,
 }
 
+/// A namespaced DTCG extension for content DTCG does not have a token type for.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Background {
+    pub image: String,
+    pub brightness: f64,
+}
+
 /// Resolved tokens: colours as 0xAARRGGBB, dimensions in their unit's numbers.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Theme {
     pub colors: BTreeMap<String, u32>,
     pub dimensions: BTreeMap<String, f64>,
+    pub background: Option<Background>,
 }
 
 /// Tokens every keyboard theme must define; the keyboard draws with exactly these.
@@ -117,6 +126,15 @@ pub fn parse(bytes: &[u8]) -> Result<Theme, ValidationError> {
         Err(ValidationError::new(PATH, format!("{start}: alias chain too long")))
     };
     let mut theme = Theme::default();
+    if let Some(background) = root.get("$extensions").and_then(|v| v.get("in.unsigned.keyboard")).and_then(|v| v.get("background")) {
+        let background: Background = serde_json::from_value(background.clone())
+            .map_err(|e| ValidationError::new(PATH, format!("background: {e}")))?;
+        if !crate::safe_path(&background.image) || !(0.0..=1.0).contains(&background.brightness)
+            || !(background.image.ends_with(".png") || background.image.ends_with(".jpg")) {
+            return Err(ValidationError::new(PATH, "background needs a safe PNG/JPEG path and brightness from 0 to 1"));
+        }
+        theme.background = Some(background);
+    }
     for name in tokens.keys() {
         let (kind, value) = resolve(name)?;
         match kind.as_str() {
@@ -125,6 +143,12 @@ pub fn parse(bytes: &[u8]) -> Result<Theme, ValidationError> {
             }
             "dimension" => {
                 let number = value.get("value").and_then(Value::as_f64).ok_or_else(|| ValidationError::new(PATH, format!("{name}: a dimension needs a value")))?;
+                if !number.is_finite() || number < 0.0 {
+                    return Err(ValidationError::new(PATH, format!("{name}: dimension must be finite and nonnegative")));
+                }
+                if name == "keyboard.border.width" && (number > 8.0 || value.get("unit").and_then(Value::as_str) != Some("px")) {
+                    return Err(ValidationError::new(PATH, "keyboard.border.width must be 0–8 px"));
+                }
                 theme.dimensions.insert(name.clone(), number);
             }
             _ => {}
@@ -161,6 +185,17 @@ mod tests {
             text.insert_str(1, &format!("{extra},"));
         }
         text
+    }
+
+    #[test]
+    fn preserves_bounded_background_extension() {
+        let json = tokens(r#""$extensions":{"in.unsigned.keyboard":{"background":{"image":"background.png","brightness":0.6}}}"#);
+        let resolved = serde_json::to_value(parse(json.as_bytes()).unwrap()).unwrap();
+        assert_eq!(resolved["background"], serde_json::json!({"image":"background.png","brightness":0.6}));
+        for value in [-0.1, 1.1] {
+            let json = tokens(&format!(r#""$extensions":{{"in.unsigned.keyboard":{{"background":{{"image":"background.png","brightness":{value}}}}}}}"#));
+            assert!(parse(json.as_bytes()).is_err());
+        }
     }
 
     #[test]

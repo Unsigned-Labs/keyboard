@@ -621,7 +621,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setGeometry(prefs.getInt(if (landscape) "height_landscape" else "height_portrait", 100),
             prefs.getString("keyboard_mode", "FULL") == "SPLIT")
         if (::modeFrame.isInitialized) modeFrame.requestLayout()
-        keyboardView.setTheme(if (AppTheme.isDark(this)) KeyboardTheme.DEFAULT_DARK else KeyboardTheme.DEFAULT_LIGHT)
+        keyboardView.setThemeData(PackRepository.themeData(this, prefs.getString("keyboard_theme", null), AppTheme.isDark(this)))
         keyboardView.setFeedbackPreferences(
             prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true),
             prefs.getInt(PREF_VIBRATION_MS, 0), prefs.getInt(PREF_SOUND_VOLUME, 0)

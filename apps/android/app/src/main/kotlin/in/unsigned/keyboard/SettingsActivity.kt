@@ -138,6 +138,14 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun showThemes() = openSettingsPage(`in`.unsigned.keyboard.settings.ThemesFragment(), "themes")
+
+    internal fun showThemeEditor(base: String?) {
+        openSettingsPage(`in`.unsigned.keyboard.settings.ThemeEditorFragment().apply {
+            arguments = Bundle().apply { putString("base", base) }
+        }, "theme_editor")
+    }
+
     internal fun showSettingsSearch() = openSettingsPage(`in`.unsigned.keyboard.settings.SettingsSearchFragment(), "search")
 
     internal fun showSearchTarget(page: String, key: String) {
@@ -166,6 +174,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateTitle() {
         val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
+            is `in`.unsigned.keyboard.settings.ThemesFragment -> R.string.settings_themes
+            is `in`.unsigned.keyboard.settings.ThemeEditorFragment -> R.string.theme_create
             is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search
             is LanguageResourcesFragment -> R.string.settings_resources
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary

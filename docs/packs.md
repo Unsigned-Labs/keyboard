@@ -108,6 +108,20 @@ Theme manifests declare light/dark appearance. DTCG color tokens use sRGB compon
 
 Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
 
+### Authored themes
+
+Android Settings → Keyboard themes lists active theme packs, selects a specific pack independently of app appearance, exports the exact standard ZIP, and creates an editable copy. The editor starts from the selected pack's resolved colors, accepts AARRGGBB values, crops a local PNG/JPEG, adjusts background brightness, and writes a new pack through the same shared validator/import transaction. It requires explicit image redistribution permission, an SPDX license and attribution. Re-encoding strips source image metadata; no gallery path or content URI is stored in the pack. Imported themes use Language resources → Import from file. Only the existing light/dark packs remain in the default catalog.
+
+Borders use the standard DTCG dimension token `keyboard.border.width`, with a value of 0–8 and unit `px`. Border color is the existing `md.sys.color.outline` role. An image is not a DTCG token type, so the tokens document uses the standard namespaced `$extensions` mechanism:
+
+```json
+{"$extensions":{"in.unsigned.keyboard":{"background":{"image":"background.png","brightness":0.6}}}}
+```
+
+`image` must name a hashed manifest file, have a safe relative PNG/JPEG path and a raster signature, and be at most 8 MiB. `brightness` is a finite number from 0 (black) to 1 (unaltered). All platforms validate and project this metadata through the core; Android renders it. The Android decoder additionally limits dimensions to 16,384 per side / 40 million source pixels and downsamples to at most 2,048 per side. The editor exports a metadata-free 1,280×720 crop. Disabled/removed selected themes fall back to the mandatory appearance pack without hardcoded colors.
+
+Optional authored themes live in `extras/packs`, outside every default build input. Build them individually with `packtool zip`; they are not a registry or network feature.
+
 ## Installed state and removal
 
 The core distinguishes bundled/imported origin, enabled/disabled, removed, active and dependency problems. Disabled packs stay on disk but do not participate. Removing a bundled language pack records its ID so it can be restored; removing an imported override reveals a bundled copy when applicable. Removing a required dependency is refused. Disabling it requires a UI warning that dependent styles may become unavailable. Optional dictionaries can be removed without removing their typing styles. Unremovable QWERTY, symbols/editor pads, light/dark themes, emoji catalogue and CLDR digits cannot be disabled or removed.

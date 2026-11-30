@@ -180,7 +180,7 @@ impl PackStore {
             Payload::KeyboardLayout(_) => json!({ "layout": self.layout(id)? }),
             Payload::InputMethod(method) => json!({ "input_method": method }),
             Payload::Transliteration(schema) => json!({ "schema": schema }),
-            Payload::Theme(theme) => json!({ "theme": { "appearance": pack.manifest.theme, "colors": theme.colors, "dimensions": theme.dimensions } }),
+            Payload::Theme(theme) => json!({ "theme": { "appearance": pack.manifest.theme.as_ref().map(|t| t.appearance), "colors": theme.colors, "dimensions": theme.dimensions, "background": theme.background } }),
             Payload::Kaomoji(list) => json!({ "kaomoji": list }),
             Payload::Dictionary(_) => json!({ "dictionary": { "words": self.words.get(id)?.lookup.len() } }),
             _ => json!({}),

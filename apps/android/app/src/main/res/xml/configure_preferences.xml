@@ -32,6 +32,7 @@
             android:defaultValue="100" android:max="150" app:min="70" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
         <SeekBarPreference android:key="floating_width" android:title="@string/floating_width"
             android:defaultValue="70" android:max="100" app:min="50" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
+        <Preference android:key="keyboard_themes" android:title="@string/settings_themes" app:iconSpaceReserved="false" />
         <ListPreference
             android:key="theme"
             android:title="@string/settings_theme"

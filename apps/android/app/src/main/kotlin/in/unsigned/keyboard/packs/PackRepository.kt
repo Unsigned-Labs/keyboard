@@ -148,7 +148,7 @@ object PackRepository {
     }
 
     @Synchronized
-    private fun planImport(context: Context, bytes: ByteArray): ImportPlan {
+    internal fun planImport(context: Context, bytes: ByteArray): ImportPlan {
         ensureLoaded(context)
         val plan = JSONObject(Engine.planImport(bytes))
         val packs = plan.getJSONArray("packs").objects().map {
@@ -256,6 +256,40 @@ object PackRepository {
     /** The layout for a role: symbols pages, number/phone pads, email/URL/password keyboards. */
     @Synchronized
     fun roleLayout(role: LayoutRole): KeyboardLayout? = Engine.layoutForRole(role.id)?.let(::layout)
+
+    /** Exact validated ZIP bytes, used for standard-pack export and hashed image content. */
+    @Synchronized
+    fun exportPack(context: Context, id: String): ByteArray {
+        ensureLoaded(context)
+        Engine.importedBytes(id)?.let { return it }
+        val index = JSONObject(context.assets.open("$ASSET_DIR/index.json").use { it.readBytes().decodeToString() })
+        val entry = index.getJSONArray("packs").objects().single { it.getString("id") == id }
+        return context.assets.open("$ASSET_DIR/${entry.getString("file")}").use { it.readBounded(MAX_PACK_FILE_BYTES) }
+    }
+
+    @Synchronized
+    fun themeData(context: Context, id: String?, dark: Boolean): `in`.unsigned.keyboard.theme.ThemeData {
+        ensureLoaded(context)
+        val candidates = packs().filter { it.kind == "theme" && it.active }
+        val selected = candidates.firstOrNull { it.id == id }
+            ?: candidates.first { !it.removable && JSONObject(Engine.packJson(it.id)!!).getJSONObject("theme").getString("appearance") == if (dark) "dark" else "light" }
+        val json = JSONObject(Engine.packJson(selected.id)!!).getJSONObject("theme")
+        val colors = json.getJSONObject("colors").let { obj -> obj.keys().asSequence().associateWith { obj.getLong(it).toInt() } }
+        val background = json.optJSONObject("background")
+        val image = background?.getString("image")?.let { path ->
+            java.util.zip.ZipInputStream(exportPack(context, selected.id).inputStream()).use { zip ->
+                var found: ByteArray? = null
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.name == path) { found = zip.readBounded(8 * 1024 * 1024); break }
+                }
+                checkNotNull(found)
+            }
+        }
+        return `in`.unsigned.keyboard.theme.ThemeData(selected.id, json.getString("appearance") == "dark", colors,
+            json.getJSONObject("dimensions").optDouble("keyboard.border.width", 0.0).toFloat(), image,
+            background?.getDouble("brightness")?.toFloat() ?: 1f)
+    }
 
     /** The theme pack's colours for light or dark. */
     @Synchronized
