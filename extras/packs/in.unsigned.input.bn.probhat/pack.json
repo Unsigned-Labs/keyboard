@@ -1,0 +1,26 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.input.bn.probhat",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "Bangla Probhat (m17n touch)",
+  "language": "bn",
+  "script": "Beng",
+  "license": "MIT",
+  "attribution": "Unsigned Labs; layout data has its own LGPL-2.1-or-later licence.",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.layout.bn.probhat",
+      "version": "^1.0.0"
+    }
+  ],
+  "input_method": {
+    "name": "Bangla Probhat (m17n touch)",
+    "short_label": "BN",
+    "layout": "in.unsigned.layout.bn.probhat",
+    "full_stop": "।"
+  }
+}

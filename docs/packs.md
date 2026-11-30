@@ -122,6 +122,12 @@ Borders use the standard DTCG dimension token `keyboard.border.width`, with a va
 
 Optional authored themes live in `extras/packs`, outside every default build input. Build them individually with `packtool zip`; they are not a registry or network feature.
 
+### Optional native touch layouts
+
+`extras/packs` also contains separately importable Assamese/Bangla/Hindi InScript and Bangla Probhat touch adaptations of pinned, LGPL-2.1-or-later m17n source maps, each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. `extras/native-layouts.md` specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
+
+Modern Bangla Jatiyo and Unijoy remain unimplemented: licensed primary sources exist, but their virama/dead-key replacement rules are not representable in the current portable CLDR subset. Do not silently omit the rules or substitute the obsolete Jatiyo draft. See `extras/native-layouts.md` for the exact sources and blocker.
+
 ## Installed state and removal
 
 The core distinguishes bundled/imported origin, enabled/disabled, removed, active and dependency problems. Disabled packs stay on disk but do not participate. Removing a bundled language pack records its ID so it can be restored; removing an imported override reveals a bundled copy when applicable. Removing a required dependency is refused. Disabling it requires a UI warning that dependent styles may become unavailable. Optional dictionaries can be removed without removing their typing styles. Unremovable QWERTY, symbols/editor pads, light/dark themes, emoji catalogue and CLDR digits cannot be disabled or removed.

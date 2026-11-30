@@ -1,0 +1,26 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.input.hi.compact",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "Hindi compact (Unsigned 8-column)",
+  "language": "hi",
+  "script": "Deva",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.layout.hi.compact",
+      "version": "^1.0.0"
+    }
+  ],
+  "input_method": {
+    "name": "Hindi compact (Unsigned 8-column)",
+    "short_label": "HI",
+    "layout": "in.unsigned.layout.hi.compact",
+    "full_stop": "।"
+  }
+}
