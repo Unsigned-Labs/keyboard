@@ -84,10 +84,13 @@
     <string name="clipboard_delete">Delete</string>
     <string name="clipboard_item">Paste %1$s</string>
     <string name="clipboard_item_pinned">Paste pinned %1$s</string>
+    <string name="clipboard_chip">Paste recently copied: %1$s</string>
     <string name="settings_emoji_suggestions">Emoji suggestions</string>
     <string name="settings_emoji_suggestions_summary">Suggest emoji for words as you type</string>
     <string name="settings_clipboard_history">Clipboard history</string>
     <string name="settings_clipboard_history_summary">Keep text you copy for an hour so you can paste it again. Never keeps copies marked sensitive, from private fields or while incognito.</string>
+    <string name="settings_clipboard_chip">Recently copied text in suggestions</string>
+    <string name="settings_clipboard_chip_summary">Offer text copied in the last minute above the keys</string>
     <string name="settings_clipboard_erase">Erase clipboard history</string>
     <string name="settings_clipboard_erase_summary">Delete every saved clip, including pinned ones</string>
 </resources>

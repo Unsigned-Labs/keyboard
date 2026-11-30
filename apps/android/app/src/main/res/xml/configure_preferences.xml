@@ -58,6 +58,12 @@
             android:summary="@string/settings_clipboard_history_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="clipboard_recent_chip"
+            android:title="@string/settings_clipboard_chip"
+            android:summary="@string/settings_clipboard_chip_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
         <Preference
             android:key="clipboard_erase"
             android:persistent="false"

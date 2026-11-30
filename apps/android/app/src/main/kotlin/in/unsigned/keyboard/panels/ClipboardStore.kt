@@ -12,8 +12,11 @@ import java.io.File
 internal data class StoredClip(val text: String, val time: Long, val pinned: Boolean)
 
 internal const val PREF_CLIPBOARD_HISTORY = "clipboard_history"
+internal const val PREF_CLIPBOARD_CHIP = "clipboard_recent_chip"
 /** Unpinned clips are kept for an hour, as Gboard does. */
 internal const val CLIP_EXPIRY_MS = 60 * 60 * 1000L
+/** How long a new copy is offered as a chip in the suggestion strip. */
+internal const val CLIP_CHIP_MS = 60 * 1000L
 
 internal fun Context.clipboardStore() = ClipboardStore(File(noBackupFilesDir, "clipboard-history.json"))
 

@@ -26,9 +26,11 @@ import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.withDigits
 import `in`.unsigned.keyboard.layout.withEmojiKey
+import `in`.unsigned.keyboard.panels.CLIP_CHIP_MS
 import `in`.unsigned.keyboard.panels.ClipboardPanel
 import `in`.unsigned.keyboard.panels.EmojiCatalog
 import `in`.unsigned.keyboard.panels.EmojiHistory
+import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_CHIP
 import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_HISTORY
 import `in`.unsigned.keyboard.panels.SearchBar
 import `in`.unsigned.keyboard.panels.clipAllowed
@@ -127,6 +129,7 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onToggleIncognito() = toggleIncognito()
             override fun onToolbarAction(id: String) = toolbarAction(id)
             override fun onEmojiKey() = showEmojiPanel()
+            override fun onClipChip() = pasteClipChip()
             override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
                 val im = inputMethod ?: return false
                 return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
@@ -327,8 +330,11 @@ class UnsignedKeyboardService : InputMethodService() {
         }
     }
 
-    // Clipboard watching for the history, never for sensitive or private copies.
+    // Clipboard watching: history and the recent-copy chip, never for sensitive or private copies.
     private val clipboardManager by lazy { getSystemService(ClipboardManager::class.java) }
+    private var recentClip: String? = null
+    private var recentClipAt = 0L
+    private val chipExpiry = Runnable { updateClipChip() }
     private val clipChanged = ClipboardManager.OnPrimaryClipChangedListener { onClipChanged() }
 
     override fun onCreate() {
@@ -345,8 +351,30 @@ class UnsignedKeyboardService : InputMethodService() {
         val clip = runCatching { clipboardManager?.primaryClip }.getOrNull() ?: return
         val text = clip.plainText()
         val allowed = clipAllowed(clip.description.isSensitive(), incognito, text)
+        recentClip = text?.takeIf { allowed }
+        recentClipAt = SystemClock.uptimeMillis()
         if (allowed && clipboardHistoryOn) runCatching { clipboardStore().edit("add", text!!) }
+        updateClipChip()
         if (clipboardPanel?.isShown == true) clipboardPanel?.refresh()
+    }
+
+    private fun updateClipChip() {
+        if (!::keyboardView.isInitialized) return
+        val handler = keyboardView.handler
+        handler?.removeCallbacks(chipExpiry)
+        val age = SystemClock.uptimeMillis() - recentClipAt
+        val show = recentClip?.takeIf {
+            prefs.getBoolean(PREF_CLIPBOARD_CHIP, true) && !incognito && age < CLIP_CHIP_MS
+        }
+        keyboardView.setClipChip(show)
+        if (show != null) handler?.postDelayed(chipExpiry, CLIP_CHIP_MS - age)
+    }
+
+    private fun pasteClipChip() {
+        val text = recentClip ?: return
+        recentClip = null
+        updateClipChip()
+        commitPanelText(text)
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -504,6 +532,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setPrivacyState(incognito, incognitoRequired)
         keyboardView.setSuggestionStripVisible(suggestionsEnabled)
         updateToolbar()
+        updateClipChip()
     }
 
     private fun updateToolbar() {
