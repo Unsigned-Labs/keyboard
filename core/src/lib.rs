@@ -1,6 +1,7 @@
 pub mod candidates;
 mod correction;
 pub mod dictionary;
+pub mod emoji;
 pub mod resources;
 pub mod schemas;
 pub mod text;

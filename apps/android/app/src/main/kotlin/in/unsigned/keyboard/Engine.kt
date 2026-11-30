@@ -57,6 +57,9 @@ object Engine {
 
     external fun latinPredictions(inputMethodId: String, typed: String, limit: Int): String
 
+    /** JSON {"groups":[{"id","emoji":[{"e","n","t"}]}]}: Unicode emoji with names in [language] or English. */
+    external fun emojiCatalog(language: String): String
+
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String
 }

@@ -40,6 +40,12 @@
             android:title="@string/settings_toolbar_actions"
             android:summary="@string/settings_toolbar_actions_summary"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="emoji_key"
+            android:title="@string/settings_emoji_key"
+            android:summary="@string/settings_emoji_key_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_text_correction" app:iconSpaceReserved="false">
@@ -201,6 +207,11 @@
             android:key="language_resources"
             android:title="@string/settings_resources"
             android:summary="@string/settings_resources_summary"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="third_party_notices"
+            android:persistent="false"
+            android:title="@string/settings_notices"
             app:iconSpaceReserved="false" />
         <Preference
             android:key="version"

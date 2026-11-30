@@ -72,6 +72,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean
         fun onToggleIncognito()
         fun onToolbarAction(id: String)
+        fun onEmojiKey()
     }
 
     /** A toolbar button: [icon] is a drawable resource tinted with the key text colour. */
@@ -147,6 +148,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    val colors get() = colorScheme
 
     private var colorScheme: KeyboardColorScheme =
         if ((context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) {
@@ -466,6 +469,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         canvas.drawRoundRect(key.bounds, 12f, 12f, background)
 
         val label = displayLabel(key)
+        if (key.key.action == KeyAction.EMOJI) return drawIcon(canvas, key.bounds, R.drawable.ic_kb_emoji, false, true)
         if (key.key.action == KeyAction.SPACE && label.isEmpty()) return drawStyleName(canvas, key)
         if (label.isEmpty()) return
         val paint = when {
@@ -649,6 +653,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             else -> R.string.key_shift
         })
         KeyAction.DELETE -> context.getString(R.string.key_delete)
+        KeyAction.EMOJI -> context.getString(R.string.panel_emoji)
         KeyAction.SPACE -> currentStyleName?.let { context.getString(R.string.key_space_style, it) }
             ?: context.getString(R.string.key_space)
         KeyAction.ENTER -> enterLabel ?: context.getString(R.string.key_enter)
@@ -760,7 +765,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(repeatDelete)
-                handler.removeCallbacks(longPress)
+                        handler.removeCallbacks(longPress)
                 val key = pressedKey
                 pressedKey = null
                 preview.dismiss()
@@ -858,6 +863,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             KeyAction.ENTER -> l.onEnter()
             KeyAction.NEXT_INPUT_METHOD -> if (inputMethods.isEmpty()) showInputMethodPicker() else l.onNextInputMethod()
             KeyAction.DELETE -> l.onDelete()
+            KeyAction.EMOJI -> l.onEmojiKey()
             KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> handleModifier(key)
         }
     }

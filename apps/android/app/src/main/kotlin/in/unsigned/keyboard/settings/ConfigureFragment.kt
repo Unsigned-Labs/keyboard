@@ -46,6 +46,15 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
             (requireActivity() as SettingsActivity).showToolbarActions()
             true
         }
+        findPreference<Preference>("third_party_notices")?.setOnPreferenceClickListener {
+            val text = resources.openRawResource(R.raw.third_party_notices).bufferedReader().use { it.readText() }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.settings_notices)
+                .setMessage(text)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            true
+        }
         findPreference<Preference>("personal_dictionary")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showPersonalDictionary()
             true

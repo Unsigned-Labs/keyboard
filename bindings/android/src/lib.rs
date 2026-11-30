@@ -12,6 +12,7 @@ use serde::de::{Error, IgnoredAny, SeqAccess, Visitor};
 use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};
 use transliterator::dictionary::word_lookup_key;
+use transliterator::emoji::EmojiIndex;
 use transliterator::resources::{
     bundle::bundle_report, compare_versions, InputMethodModule, LanguageIdentity,
 };
@@ -1122,4 +1123,35 @@ mod tests {
         assert_eq!(personal.find(&store, "kotha", 8), ["কথাবোৰ"]);
         assert_eq!(personal.find(&store, "'nodi'", 8), ["'নদী'"]);
     }
+}
+
+/// Emoji groups in Unicode order: {"groups":[{"id","emoji":[{"e","n","t":[five tones]}]}]}.
+/// Names are in `language` when CLDR has it, else English.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiCatalog(
+    mut env: JNIEnv,
+    _class: JClass,
+    language: JString,
+) -> jstring {
+    let language = string(&mut env, &language);
+    let index = EmojiIndex::bundled();
+    let groups: Vec<Value> = index
+        .groups()
+        .iter()
+        .map(|group| {
+            let emoji: Vec<Value> = group
+                .entries
+                .iter()
+                .map(|entry| {
+                    let name = index
+                        .name(&entry.emoji, &language)
+                        .or_else(|| index.name(&entry.emoji, "en"))
+                        .unwrap_or_default();
+                    json!({"e": entry.emoji, "n": name, "t": entry.tones})
+                })
+                .collect();
+            json!({"id": group.id, "emoji": emoji})
+        })
+        .collect();
+    java_string(&mut env, json!({ "groups": groups }).to_string())
 }

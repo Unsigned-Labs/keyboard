@@ -34,4 +34,27 @@
     <string name="settings_toolbar_intro">Checked actions appear above the keys when there are no suggestions. While typing, tap the arrow at the left of the suggestions to open the toolbar.</string>
     <string name="settings_toolbar_move_up">Move %1$s up</string>
     <string name="settings_toolbar_move_down">Move %1$s down</string>
+    <string name="panel_emoji">Emoji</string>
+    <string name="panel_letters">ABC</string>
+    <string name="panel_back_to_keys">Back to the keyboard</string>
+    <string name="emoji_recent">Recently used</string>
+    <string name="emoji_recent_empty">Emoji you use appear here</string>
+    <string name="emoji_group_smileys">Smileys &amp; emotion</string>
+    <string name="emoji_group_people">People &amp; body</string>
+    <string name="emoji_group_nature">Animals &amp; nature</string>
+    <string name="emoji_group_food">Food &amp; drink</string>
+    <string name="emoji_group_travel">Travel &amp; places</string>
+    <string name="emoji_group_activities">Activities</string>
+    <string name="emoji_group_objects">Objects</string>
+    <string name="emoji_group_symbols">Symbols</string>
+    <string name="emoji_group_flags">Flags</string>
+    <string name="emoji_tone_label">%1$s, %2$s</string>
+    <string name="emoji_tone_1">light skin tone</string>
+    <string name="emoji_tone_2">medium-light skin tone</string>
+    <string name="emoji_tone_3">medium skin tone</string>
+    <string name="emoji_tone_4">medium-dark skin tone</string>
+    <string name="emoji_tone_5">dark skin tone</string>
+    <string name="settings_notices">Third-party notices</string>
+    <string name="settings_emoji_key">Emoji key</string>
+    <string name="settings_emoji_key_summary">Show an emoji key next to the space bar</string>
 </resources>

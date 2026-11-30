@@ -17,12 +17,18 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.FrameLayout
+import android.view.View.MeasureSpec
 import androidx.annotation.RequiresApi
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.withDigits
+import `in`.unsigned.keyboard.layout.withEmojiKey
+import `in`.unsigned.keyboard.panels.EmojiCatalog
+import `in`.unsigned.keyboard.panels.EmojiHistory
+import `in`.unsigned.keyboard.panels.MediaPanel
+import `in`.unsigned.keyboard.panels.PanelUi
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
@@ -34,6 +40,8 @@ import kotlin.math.abs
 class UnsignedKeyboardService : InputMethodService() {
 
     private lateinit var keyboardView: UnsignedKeyboardView
+    private lateinit var panelFrame: FrameLayout
+    private var mediaPanel: MediaPanel? = null
     private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
@@ -109,18 +117,87 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onCandidateSelected(index: Int) = pickCandidate(index)
             override fun onToggleIncognito() = toggleIncognito()
             override fun onToolbarAction(id: String) = toolbarAction(id)
+            override fun onEmojiKey() = showEmojiPanel()
             override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
                 val im = inputMethod ?: return false
                 return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
                     Engine.preferAdjacentLetter(im.id, composing.toString(), primary.code, alternate.code)
             }
         })
+        mediaPanel = null
+        panelFrame = FrameLayout(this).apply { visibility = View.GONE }
         applyPreferences()
         (inlineAutofill.view.parent as? ViewGroup)?.removeView(inlineAutofill.view)
-        return FrameLayout(this).apply {
+        val keys = keyboardView
+        // Panels take exactly the keyboard's height, whatever their content would like.
+        return object : FrameLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                keys.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
+            }
+        }.apply {
             addView(keyboardView)
+            addView(panelFrame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             addView(inlineAutofill.view, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
+        }
+    }
+
+    private val panelUi get() = PanelUi(this, keyboardView.colors)
+
+    private val mediaListener = object : MediaPanel.Listener {
+        override fun onEmoji(emoji: String) = commitPanelText(emoji, recordEmoji = true)
+        override fun onToneChosen(base: String, variant: String) {
+            if (incognito) return
+            prefs.edit().putString(EmojiHistory.PREF_TONES, EmojiHistory.withTone(prefs.getString(EmojiHistory.PREF_TONES, null), base, variant)).apply()
+        }
+        override fun onPanelDelete() = delete()
+        override fun onPanelClose() = hidePanel()
+        override fun emojiRecents() = EmojiHistory.recents(prefs.getString(EmojiHistory.PREF_RECENT, null))
+        override fun preferredTone(base: String) = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[base]
+        override fun emojiLanguage() = inputMethod?.language ?: "en"
+    }
+
+    private fun showPanel(panel: View) {
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        clearInlineAutofill()
+        if (panel.parent !== panelFrame) {
+            panelFrame.removeAllViews()
+            (panel.parent as? ViewGroup)?.removeView(panel)
+            panelFrame.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        panelFrame.visibility = View.VISIBLE
+        // Invisible keys keep their size but leave touch and accessibility to the panel.
+        keyboardView.visibility = View.INVISIBLE
+    }
+
+    private fun hidePanel() {
+        if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
+        mediaPanel?.dismissPopups()
+        panelFrame.visibility = View.GONE
+        keyboardView.visibility = View.VISIBLE
+        updateShiftState()
+    }
+
+    private fun showEmojiPanel() {
+        val panel = mediaPanel ?: MediaPanel(this, panelUi, mediaListener).also { mediaPanel = it }
+        showPanel(panel)
+        panel.showEmoji()
+    }
+
+    /** Text from a panel goes in as typed: no composing, learning or autocorrect around it. */
+    private fun commitPanelText(text: String, recordEmoji: Boolean = false) {
+        val ic = currentInputConnection ?: return
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        lastSpaceAt = 0
+        punctuationTyped = false
+        ic.commitText(text, 1)
+        if (recordEmoji && !incognito) {
+            prefs.edit().putString(EmojiHistory.PREF_RECENT, EmojiHistory.used(prefs.getString(EmojiHistory.PREF_RECENT, null), text)).apply()
         }
     }
 
@@ -153,6 +230,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        hidePanel()
         clearInlineAutofill()
         resetEditorEdits()
         PackRepository.ensureLoaded(this)
@@ -186,6 +264,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        hidePanel()
         resetWordContext()
         pendingUndo = null
         finishComposing()
@@ -227,7 +306,11 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (::keyboardView.isInitialized) applyPreferences()
+        if (::keyboardView.isInitialized) {
+            hidePanel()
+            mediaPanel = null
+            applyPreferences()
+        }
     }
 
     private fun applyPreferences() {
@@ -290,6 +373,7 @@ class UnsignedKeyboardService : InputMethodService() {
                 Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             )
             ToolbarAction.INCOGNITO -> toggleIncognito()
+            ToolbarAction.EMOJI -> showEmojiPanel()
             else -> {}
         }
     }
@@ -330,7 +414,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (remember && !incognito && !im.fallback) prefs.edit().putString(PREF_INPUT_METHOD, im.id).apply()
 
         keyboardView.setInputMethods(enabled, im.id)
-        keyboardView.setLayout(withDigitKeys(imLayout), im.shortLabel)
+        keyboardView.setLayout(withDigitKeys(imLayout).withEmojiKey(prefs.getBoolean(PREF_EMOJI_KEY, true)), im.shortLabel)
         updateSuggestionUi()
         updateShiftState()
     }
