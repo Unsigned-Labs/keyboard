@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePacks } from "@/hooks/usePacks";
-import { candidates, convertText } from "@/lib/packs";
+import { candidates, convertText, languageLabel } from "@/lib/packs";
 
 const defaultId = "in.unsigned.input.as.phonetic";
 const examples: Record<string, string> = { as: "bhaxa", bn: "bangla", hi: "hindi" };
@@ -14,7 +14,7 @@ export default function TryPage() {
   const [input, setInput] = useState(examples.as);
   const [copyStatus, setCopyStatus] = useState("");
   const selected = inputMethods.find((method) => method.id === id);
-  const tag = selected?.language?.tag ?? "as";
+  const tag = selected?.language ?? "as";
   const example = examples[tag];
   const word = /\S+$/.exec(input)?.[0];
 
@@ -62,13 +62,13 @@ export default function TryPage() {
           const next = inputMethods.find((method) => method.id === event.target.value);
           if (!next) return;
           setId(next.id);
-          if (!input || input === example) edit(examples[next.language?.tag ?? ""] ?? "");
+          if (!input || input === example) edit(examples[next.language ?? ""] ?? "");
           else setCopyStatus("");
         }}>
           {!inputMethods.length && <option value={defaultId}>অসমীয়া · Assamese</option>}
           {inputMethods.map((method) => (
-            <option key={method.id} value={method.id} lang={method.language?.tag}>
-              {method.language ? `${method.language.native_name} · ${method.language.name}` : method.name}
+            <option key={method.id} value={method.id} lang={method.language}>
+              {languageLabel(method)}
             </option>
           ))}
         </select>

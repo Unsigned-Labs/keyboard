@@ -7,7 +7,7 @@ import keyboardIcon from "@/assets/keyboard-icon.svg";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
 import LanguageSelector from "@/components/LanguageSelector";
-import { DEFAULT_INPUT_METHOD, typingInputMethods } from "./packs";
+import { DEFAULT_INPUT_METHOD, languageNames, typingInputMethods } from "./packs";
 
 type Language = { id: string; name: string; nativeName: string };
 
@@ -29,8 +29,7 @@ const PopupContent: React.FC = () => {
       setLanguages(
         ims.map((im) => ({
           id: im.id,
-          name: im.language?.name ?? im.name,
-          nativeName: im.language?.native_name ?? im.name,
+          ...languageNames(im),
         }))
       )
     );

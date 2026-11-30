@@ -1,5 +1,5 @@
 import init, { PackStore } from "@unsigned/transliterator-wasm";
-import { DEFAULT_INPUT_METHOD, packIndex, type Candidate } from "./packs";
+import { DEFAULT_INPUT_METHOD, packIndex, savedState, type Candidate } from "./packs";
 
 // The engine and the language packs live here, not in every page: content scripts ask for
 // candidates by message. The .wasm is fetched from the extension (scripts/build.js copies it):
@@ -9,18 +9,35 @@ const storeReady: Promise<PackStore> = init({
 }).then(() => new PackStore());
 storeReady.catch((err) => console.error("Failed to initialize WASM module:", err));
 
+const loaded = new Set<string>();
 const loading = new Map<string, Promise<void>>();
 
+// Loads an input method and the packs it needs; the core checks hashes, versions and the user's
+// removed and switched-off packs (state.json in chrome.storage.local).
 function ensurePack(id: string): Promise<void> {
   let pending = loading.get(id);
   if (!pending) {
     pending = (async () => {
       const store = await storeReady;
-      const entry = (await packIndex()).find((p) => p.id === id);
-      if (!entry) throw new Error(`Unknown pack ${id}`);
-      await Promise.all(entry.dependencies.map(ensurePack));
-      const json = await fetch(chrome.runtime.getURL(`packs/${entry.file}`)).then((r) => r.text());
-      store.loadPack(json);
+      const index = await packIndex();
+      const needed: typeof index.packs = [];
+      const visit = (packId: string) => {
+        const entry = index.packs.find((p) => p.id === packId);
+        if (!entry || needed.includes(entry) || loaded.has(packId)) return;
+        needed.push(entry);
+        (entry.requires ?? []).forEach((r) => visit(r.id));
+      };
+      visit(id);
+      for (const entry of needed) {
+        const buffer: ArrayBuffer = await fetch(chrome.runtime.getURL(`packs/${entry.file}`)).then((r) => r.arrayBuffer());
+        const bytes = new Uint8Array(buffer);
+        store.addBundled(bytes, entry.removable);
+        loaded.add(entry.id);
+      }
+      store.setState(await savedState());
+      store.rebuild();
+      const problem = JSON.parse(store.list()).find((p: { id: string; problem?: string }) => p.id === id)?.problem;
+      if (problem) throw new Error(`${id}: ${problem}`);
     })();
     pending.catch(() => loading.delete(id));
     loading.set(id, pending);
