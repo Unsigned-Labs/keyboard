@@ -1,5 +1,6 @@
 pub mod candidates;
 pub mod gesture;
+mod gesture_readings;
 pub mod clipboard;
 mod correction;
 pub mod authoring;
