@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
@@ -28,6 +29,8 @@ import `in`.unsigned.keyboard.layout.withDigits
 import `in`.unsigned.keyboard.layout.withEmojiKey
 import `in`.unsigned.keyboard.panels.CLIP_CHIP_MS
 import `in`.unsigned.keyboard.panels.ClipboardPanel
+import `in`.unsigned.keyboard.panels.EditCommand
+import `in`.unsigned.keyboard.panels.EditPanel
 import `in`.unsigned.keyboard.panels.EmojiCatalog
 import `in`.unsigned.keyboard.panels.EmojiHistory
 import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_CHIP
@@ -53,6 +56,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private lateinit var panelFrame: FrameLayout
     private var mediaPanel: MediaPanel? = null
     private var clipboardPanel: ClipboardPanel? = null
+    private var editPanel: EditPanel? = null
     private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
@@ -138,6 +142,7 @@ class UnsignedKeyboardService : InputMethodService() {
         })
         mediaPanel = null
         clipboardPanel = null
+        editPanel = null
         searchTarget = null
         panelFrame = FrameLayout(this).apply { visibility = View.GONE }
         applyPreferences()
@@ -190,6 +195,11 @@ class UnsignedKeyboardService : InputMethodService() {
         override fun clipStore() = clipboardStore()
     }
 
+    private val editListener = object : EditPanel.Listener {
+        override fun onEdit(command: EditCommand, selecting: Boolean) = editCommand(command, selecting)
+        override fun onPanelClose() = hidePanel()
+    }
+
     private val clipboardHistoryOn get() = prefs.getBoolean(PREF_CLIPBOARD_HISTORY, true)
 
     private fun showPanel(panel: View) {
@@ -213,6 +223,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
         mediaPanel?.dismissPopups()
         clipboardPanel?.dismissPopups()
+        editPanel?.setSelecting(false)
         panelFrame.visibility = View.GONE
         keyboardView.visibility = View.VISIBLE
         updateShiftState()
@@ -228,6 +239,12 @@ class UnsignedKeyboardService : InputMethodService() {
         val panel = clipboardPanel ?: ClipboardPanel(this, panelUi, clipboardListener).also { clipboardPanel = it }
         showPanel(panel)
         panel.refresh()
+    }
+
+    private fun showEditPanel() {
+        val panel = editPanel ?: EditPanel(this, panelUi, editListener).also { editPanel = it }
+        showPanel(panel)
+        panel.setSelecting(false)
     }
 
     /** Text from a panel goes in as typed: no composing, learning or autocorrect around it. */
@@ -328,6 +345,81 @@ class UnsignedKeyboardService : InputMethodService() {
                 SearchBar.Result(clip.text.replace('\n', ' '), getString(R.string.clipboard_item, clip.text)) { commitPanelText(clip.text) }
             }, getString(R.string.clipboard_search_none), large = false)
         }
+    }
+
+    /** Editing-panel commands, sent the way a hardware keyboard would. */
+    private fun editCommand(command: EditCommand, selecting: Boolean) {
+        val ic = currentInputConnection ?: return
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        if (!selecting) selectAnchor = -1
+        when (command) {
+            EditCommand.LEFT -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_DPAD_LEFT, selecting)
+            EditCommand.RIGHT -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_DPAD_RIGHT, selecting)
+            EditCommand.UP -> moveKey(KeyEvent.KEYCODE_DPAD_UP, selecting)
+            EditCommand.DOWN -> moveKey(KeyEvent.KEYCODE_DPAD_DOWN, selecting)
+            EditCommand.HOME -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_MOVE_HOME, selecting)
+            EditCommand.END -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_MOVE_END, selecting)
+            EditCommand.SELECT_ALL -> ic.performContextMenuAction(android.R.id.selectAll)
+            EditCommand.CUT -> ic.performContextMenuAction(android.R.id.cut)
+            EditCommand.COPY -> ic.performContextMenuAction(android.R.id.copy)
+            EditCommand.PASTE -> ic.performContextMenuAction(android.R.id.paste)
+            EditCommand.DELETE -> delete()
+        }
+    }
+
+    private var selectAnchor = -1
+    private var selectFocus = -1
+
+    /**
+     * Moves the selection's free end by one grapheme or to the line start/end, keeping the end where
+     * Select was turned on. Returns false when the editor doesn't share its text.
+     */
+    private fun extendSelection(command: EditCommand): Boolean {
+        val ic = currentInputConnection ?: return false
+        val extracted = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = MAX_EXTRACT }, 0) ?: return false
+        val text = extracted.text?.toString() ?: return false
+        if (extracted.startOffset != 0 || text.length >= MAX_EXTRACT) return false
+        val start = minOf(extracted.selectionStart, extracted.selectionEnd)
+        val end = maxOf(extracted.selectionStart, extracted.selectionEnd)
+        if (selectAnchor < 0 || minOf(selectAnchor, selectFocus) != start || maxOf(selectAnchor, selectFocus) != end) {
+            selectAnchor = start
+            selectFocus = end
+        }
+        val focus = selectFocus.coerceIn(0, text.length)
+        selectFocus = when (command) {
+            EditCommand.LEFT -> focus - Engine.graphemeLength(text.substring(0, focus), false, 1)
+            EditCommand.RIGHT -> focus + Engine.graphemeLength(text.substring(focus), true, 1)
+            EditCommand.HOME -> text.lastIndexOf('\n', focus - 1) + 1
+            EditCommand.END -> text.indexOf('\n', focus).let { if (it < 0) text.length else it }
+            else -> return false
+        }
+        ic.setSelection(selectAnchor, selectFocus)
+        return true
+    }
+
+    /**
+     * Selecting holds Shift around the move like a hardware keyboard: text views keep Shift in the
+     * text's meta state, other editors read it from the event.
+     */
+    private fun moveKey(code: Int, selecting: Boolean) {
+        if (!selecting) return sendKey(code, 0)
+        val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        sendKeyAction(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, shift)
+        sendKey(code, shift)
+        sendKeyAction(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0)
+    }
+
+    private fun sendKey(code: Int, meta: Int) {
+        sendKeyAction(KeyEvent.ACTION_DOWN, code, meta)
+        sendKeyAction(KeyEvent.ACTION_UP, code, meta)
+    }
+
+    private fun sendKeyAction(action: Int, code: Int, meta: Int) {
+        val now = SystemClock.uptimeMillis()
+        val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        currentInputConnection?.sendKeyEvent(KeyEvent(now, now, action, code, 0, meta, -1, 0, flags))
     }
 
     // Clipboard watching: history and the recent-copy chip, never for sensitive or private copies.
@@ -554,6 +646,7 @@ class UnsignedKeyboardService : InputMethodService() {
             ToolbarAction.INCOGNITO -> toggleIncognito()
             ToolbarAction.EMOJI -> showEmojiPanel()
             ToolbarAction.CLIPBOARD -> showClipboardPanel()
+            ToolbarAction.EDIT -> showEditPanel()
             else -> {}
         }
     }
@@ -1025,6 +1118,7 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val WORD_CONTEXT = 1024
         private const val MAX_SWIPE_WORDS = 64
         private const val DOUBLE_SPACE_MS = 1100L
+        private const val MAX_EXTRACT = 100_000
         private const val SEARCH_EMOJI = "emoji"
         private const val SEARCH_CLIPBOARD = "clipboard"
     }
