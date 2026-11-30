@@ -8,7 +8,7 @@ import android.widget.LinearLayout
 import `in`.unsigned.keyboard.R
 
 /** Text editing commands the panel sends; the service turns them into editor operations. */
-enum class EditCommand { LEFT, RIGHT, UP, DOWN, HOME, END, SELECT_ALL, CUT, COPY, PASTE, DELETE }
+enum class EditCommand { LEFT, RIGHT, UP, DOWN, HOME, END, SELECT_ALL, CUT, COPY, PASTE, DELETE, UNDO, REDO }
 
 /** Gboard-style text editing panel: arrows around a Select toggle, clipboard actions on the right. */
 @SuppressLint("ViewConstructor")
@@ -46,9 +46,9 @@ internal class EditPanel(context: Context, private val ui: PanelUi, private val 
         fun word(label: Int, command: EditCommand) =
             ui.text(context.getString(label), 14f) { send(command) }.apply { background = ui.pressable(10, ui.colors.keyFunctional) }
 
-        cell(View(context), 0, 0)
+        cell(command(R.drawable.ic_kb_undo, R.string.edit_undo, EditCommand.UNDO), 0, 0)
         cell(command(R.drawable.ic_kb_arrow_up, R.string.edit_up, EditCommand.UP, repeat = true), 0, 1)
-        cell(View(context), 0, 2)
+        cell(command(R.drawable.ic_kb_redo, R.string.edit_redo, EditCommand.REDO), 0, 2)
         cell(word(R.string.edit_select_all, EditCommand.SELECT_ALL), 0, 3)
         cell(command(R.drawable.ic_kb_arrow_left, R.string.edit_left, EditCommand.LEFT, repeat = true), 1, 0)
         cell(select.apply { background = ui.pressable(10, ui.colors.keyNormal, ui.colors.keyFunctionalPressed) }, 1, 1)

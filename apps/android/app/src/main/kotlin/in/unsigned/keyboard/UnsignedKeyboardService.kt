@@ -347,12 +347,13 @@ class UnsignedKeyboardService : InputMethodService() {
         }
     }
 
-    /** Editing-panel commands, sent the way a hardware keyboard would. */
+    /** Editing-panel and arrow-key commands, sent the way a hardware keyboard would. */
     private fun editCommand(command: EditCommand, selecting: Boolean) {
         val ic = currentInputConnection ?: return
         finishComposing()
         resetWordContext()
         pendingUndo = null
+        val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         if (!selecting) selectAnchor = -1
         when (command) {
             EditCommand.LEFT -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_DPAD_LEFT, selecting)
@@ -366,6 +367,8 @@ class UnsignedKeyboardService : InputMethodService() {
             EditCommand.COPY -> ic.performContextMenuAction(android.R.id.copy)
             EditCommand.PASTE -> ic.performContextMenuAction(android.R.id.paste)
             EditCommand.DELETE -> delete()
+            EditCommand.UNDO -> sendKey(KeyEvent.KEYCODE_Z, ctrl)
+            EditCommand.REDO -> sendKey(KeyEvent.KEYCODE_Z, ctrl or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
         }
     }
 
@@ -647,6 +650,8 @@ class UnsignedKeyboardService : InputMethodService() {
             ToolbarAction.EMOJI -> showEmojiPanel()
             ToolbarAction.CLIPBOARD -> showClipboardPanel()
             ToolbarAction.EDIT -> showEditPanel()
+            ToolbarAction.UNDO -> editCommand(EditCommand.UNDO, false)
+            ToolbarAction.REDO -> editCommand(EditCommand.REDO, false)
             else -> {}
         }
     }
