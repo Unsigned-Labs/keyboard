@@ -13,7 +13,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import `in`.unsigned.keyboard.R
 
-/** Emoji panel shown in place of the keys: categories on top, a grid, and a bottom bar. */
+/** Emoji and kaomoji panel shown in place of the keys: categories on top, a grid, and a bottom bar. */
 @SuppressLint("ViewConstructor")
 internal class MediaPanel(context: Context, private val ui: PanelUi, private val listener: Listener) : FrameLayout(context) {
     private val body = LinearLayout(context)
@@ -25,6 +25,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         fun emojiRecents(): List<String>
         fun preferredTone(base: String): String?
         fun emojiLanguage(): String
+        fun onKaomoji(text: String)
         fun onSearchEmoji()
     }
 
@@ -35,6 +36,10 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
     private val empty = ui.text(context.getString(R.string.emoji_recent_empty), 14f).apply { visibility = GONE }
     private var categories: List<EmojiCategory> = emptyList()
     private var selected = RECENT
+    private var kaomojiMode = false
+    private var kaomoji: List<Pair<String, List<String>>> = emptyList()
+    private lateinit var emojiButton: View
+    private lateinit var kaomojiButton: View
     private var tonePopup: (() -> Unit)? = null
 
     init {
@@ -58,6 +63,12 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         addView(ui.text(context.getString(R.string.panel_letters), 14f) { listener.onPanelClose() }.apply {
             contentDescription = context.getString(R.string.panel_back_to_keys)
         }, LinearLayout.LayoutParams(ui.dp(64f), LayoutParams.MATCH_PARENT))
+        emojiButton = ui.icon(R.drawable.ic_kb_emoji, context.getString(R.string.panel_emoji)) { showEmoji() }
+        addView(emojiButton, LinearLayout.LayoutParams(ui.dp(52f), LayoutParams.MATCH_PARENT))
+        kaomojiButton = ui.text(":-)", 15f) { showKaomoji() }.apply {
+            contentDescription = context.getString(R.string.panel_kaomoji)
+        }
+        addView(kaomojiButton, LinearLayout.LayoutParams(ui.dp(52f), LayoutParams.MATCH_PARENT))
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         addView(ui.icon(R.drawable.ic_kb_backspace, context.getString(R.string.key_delete)) {}.also {
             ui.repeating(it) { listener.onPanelDelete() }
@@ -71,14 +82,37 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
 
     private fun updateSpans(w: Int = width) {
         if (w == 0) return
-        layoutManager.spanCount = (w / ui.dp(44f)).coerceIn(6, 12)
+        layoutManager.spanCount = if (kaomojiMode) (w / ui.dp(110f)).coerceIn(2, 6) else (w / ui.dp(44f)).coerceIn(6, 12)
+    }
+
+    private fun setMode(kaomoji: Boolean) {
+        kaomojiMode = kaomoji
+        emojiButton.isSelected = !kaomoji
+        kaomojiButton.isSelected = kaomoji
+        updateSpans()
     }
 
     /** Opens on recent emoji when there are any, like other keyboards. */
     fun showEmoji() {
+        setMode(false)
         categories = EmojiCatalog.categories(listener.emojiLanguage())
         buildTabs()
         select(if (listener.emojiRecents().isNotEmpty()) RECENT else categories.firstOrNull()?.id ?: RECENT)
+    }
+
+    fun showKaomoji() {
+        dismissPopups()
+        setMode(true)
+        if (kaomoji.isEmpty()) kaomoji = KaomojiCatalog.load()
+        tabs.removeAllViews()
+        for ((id, _) in kaomoji) {
+            tabs.addView(ui.text(context.getString(kaomojiLabel(id)), 12f) { select(id) }.apply {
+                tag = id
+                maxLines = 1
+                setPadding(ui.dp(2f), 0, ui.dp(2f), 0)
+            }, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        }
+        kaomoji.firstOrNull()?.let { select(it.first) }
     }
 
     private fun buildTabs() {
@@ -100,7 +134,9 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
     private fun select(id: String) {
         selected = id
         for (i in 0 until tabs.childCount) tabs.getChildAt(i).let { it.isSelected = it.tag == id }
-        val items = if (id == RECENT) {
+        val items = if (kaomojiMode) {
+            kaomoji.firstOrNull { it.first == id }?.second.orEmpty().map { EmojiItem(it, it, emptyList()) }
+        } else if (id == RECENT) {
             listener.emojiRecents().map { emoji -> EmojiCatalog.item(emoji, listener.emojiLanguage())?.copy(emoji = emoji) ?: EmojiItem(emoji, emoji, emptyList()) }
         } else categories.firstOrNull { it.id == id }?.items.orEmpty()
         adapter.items = items
@@ -151,7 +187,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
             val cell = TextView(parent.context).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (kaomojiMode) 16f else 26f)
                 setTextColor(ui.colors.textPrimary)
                 background = ui.pressable(8)
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48f))
@@ -161,6 +197,21 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val item = items[position]
+            if (kaomojiMode) {
+                (holder.itemView as TextView).apply {
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    text = item.emoji
+                    contentDescription = item.emoji
+                    setOnLongClickListener(null)
+                    isLongClickable = false
+                    setOnClickListener {
+                        it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        listener.onKaomoji(item.emoji)
+                    }
+                }
+                return
+            }
+            (holder.itemView as TextView).setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             val shown = if (selected == RECENT) item.emoji else listener.preferredTone(item.emoji) ?: item.emoji
             (holder.itemView as TextView).apply {
                 text = shown
@@ -190,6 +241,20 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         private val TONE_LABELS = listOf(
             R.string.emoji_tone_1, R.string.emoji_tone_2, R.string.emoji_tone_3, R.string.emoji_tone_4, R.string.emoji_tone_5
         )
+
+        fun kaomojiLabel(id: String) = when (id) {
+            "classic" -> R.string.kaomoji_classic
+            "happy" -> R.string.kaomoji_happy
+            "love" -> R.string.kaomoji_love
+            "hug" -> R.string.kaomoji_hug
+            "sad" -> R.string.kaomoji_sad
+            "angry" -> R.string.kaomoji_angry
+            "surprise" -> R.string.kaomoji_surprise
+            "playful" -> R.string.kaomoji_playful
+            "animals" -> R.string.kaomoji_animals
+            "greeting" -> R.string.kaomoji_greeting
+            else -> R.string.panel_kaomoji
+        }
 
         fun groupLabel(id: String) = when (id) {
             "smileys" -> R.string.emoji_group_smileys

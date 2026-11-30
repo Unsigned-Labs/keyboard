@@ -49,6 +49,17 @@ internal object EmojiCatalog {
     private fun JSONArray.strings() = (0 until length()).map(::getString)
 }
 
+internal object KaomojiCatalog {
+    fun load(): List<Pair<String, List<String>>> {
+        val json = JSONArray(Engine.kaomojiCatalog())
+        return (0 until json.length()).map { i ->
+            val category = json.getJSONObject(i)
+            val items = category.getJSONArray("items")
+            category.getString("id") to (0 until items.length()).map(items::getString)
+        }
+    }
+}
+
 /** Recently used emoji and the skin tone last picked for each base emoji, kept as plain text. */
 internal object EmojiHistory {
     const val PREF_RECENT = "emoji_recent"

@@ -2,6 +2,7 @@ pub mod candidates;
 mod correction;
 pub mod dictionary;
 pub mod emoji;
+pub mod kaomoji;
 pub mod resources;
 pub mod schemas;
 pub mod text;

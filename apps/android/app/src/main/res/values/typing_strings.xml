@@ -57,10 +57,21 @@
     <string name="settings_notices">Third-party notices</string>
     <string name="settings_emoji_key">Emoji key</string>
     <string name="settings_emoji_key_summary">Show an emoji key next to the space bar</string>
+    <string name="panel_kaomoji">Kaomoji</string>
     <string name="emoji_search">Search emoji</string>
     <string name="emoji_search_none">No matching emoji</string>
     <string name="search_close">Close search</string>
     <string name="search_query">%1$s: %2$s</string>
+    <string name="kaomoji_classic">Classic</string>
+    <string name="kaomoji_happy">Happy</string>
+    <string name="kaomoji_love">Love</string>
+    <string name="kaomoji_hug">Hugs</string>
+    <string name="kaomoji_sad">Sad</string>
+    <string name="kaomoji_angry">Angry</string>
+    <string name="kaomoji_surprise">Surprise</string>
+    <string name="kaomoji_playful">Playful</string>
+    <string name="kaomoji_animals">Animals</string>
+    <string name="kaomoji_greeting">Greetings</string>
     <string name="settings_emoji_suggestions">Emoji suggestions</string>
     <string name="settings_emoji_suggestions_summary">Suggest emoji for words as you type</string>
 </resources>

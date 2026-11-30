@@ -156,6 +156,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private val mediaListener = object : MediaPanel.Listener {
         override fun onEmoji(emoji: String) = commitPanelText(emoji, recordEmoji = true)
+        override fun onKaomoji(text: String) = commitPanelText(text)
         override fun onToneChosen(base: String, variant: String) {
             if (incognito) return
             prefs.edit().putString(EmojiHistory.PREF_TONES, EmojiHistory.withTone(prefs.getString(EmojiHistory.PREF_TONES, null), base, variant)).apply()

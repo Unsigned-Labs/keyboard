@@ -63,6 +63,8 @@ object Engine {
     external fun emojiSearch(query: String, limit: Int): String
     /** JSON array of emoji for a whole typed word in [language]. */
     external fun emojiSuggestions(language: String, word: String, limit: Int): String
+    /** JSON [{"id","items":[...]}]. */
+    external fun kaomojiCatalog(): String
 
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String

@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};
 use transliterator::dictionary::word_lookup_key;
 use transliterator::emoji::EmojiIndex;
+use transliterator::kaomoji::KAOMOJI;
 use transliterator::resources::{
     bundle::bundle_report, compare_versions, InputMethodModule, LanguageIdentity,
 };
@@ -1182,4 +1183,14 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiSuggestions(
     let word = string(&mut env, &word);
     let found = EmojiIndex::bundled().suggestions(&language, &word, limit.clamp(0, 8) as usize);
     java_string(&mut env, serde_json::to_string(&found).unwrap())
+}
+
+/// Kaomoji categories: [{"id","items":[...]}].
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_kaomojiCatalog(mut env: JNIEnv, _class: JClass) -> jstring {
+    let categories: Vec<Value> = KAOMOJI
+        .iter()
+        .map(|c| json!({"id": c.id, "items": c.items}))
+        .collect();
+    java_string(&mut env, Value::Array(categories).to_string())
 }
