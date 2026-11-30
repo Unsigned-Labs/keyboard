@@ -46,6 +46,12 @@
             android:summary="@string/settings_emoji_key_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="emoji_suggestions"
+            android:title="@string/settings_emoji_suggestions"
+            android:summary="@string/settings_emoji_suggestions_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_text_correction" app:iconSpaceReserved="false">

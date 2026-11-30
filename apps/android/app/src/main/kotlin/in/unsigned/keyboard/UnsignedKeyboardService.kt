@@ -766,13 +766,27 @@ class UnsignedKeyboardService : InputMethodService() {
                 }
             }.filter { it !in allowed && !blocked(other, it) }.distinct().take(2)
         }.orEmpty()
-        setCandidates((allowed.take(2) + otherWords + allowed.drop(2)).take(CANDIDATE_LIMIT),
+        val words = (allowed.take(2) + otherWords + allowed.drop(2)).take(CANDIDATE_LIMIT)
+        val emoji = emojiFor(im, shown).filter { it !in words }
+        setCandidates((words.take(1) + emoji + words.drop(1)).take(CANDIDATE_LIMIT),
             if (secondary == null) emptyMap() else otherWords.associateWith { secondary })
+        emojiCandidates = emoji.toSet()
         displayedComposition = shown
         ic.setComposingText(shown, 1)
     }
 
+    /** Emoji for a whole word in the style's language, never in private fields (suggestions are off there). */
+    private fun emojiFor(im: InputMethodInfo, word: String): List<String> {
+        if (!suggestionsEnabled || !prefs.getBoolean(PREF_EMOJI_SUGGESTIONS, true)) return emptyList()
+        val language = im.language ?: return emptyList()
+        val json = JSONArray(Engine.emojiSuggestions(language, word, 2))
+        return (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
+    }
+
+    private var emojiCandidates: Set<String> = emptySet()
+
     private fun setCandidates(list: List<String>, sources: Map<String, InputMethodInfo> = emptyMap()) {
+        emojiCandidates = emptySet()
         predictionSuffix = null
         candidateSources = sources
         candidates = list
@@ -791,6 +805,14 @@ class UnsignedKeyboardService : InputMethodService() {
         if (composing.isEmpty()) {
             val suffix = predictionSuffix ?: return
             if (!ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) return
+        }
+        if (text in emojiCandidates && composing.isNotEmpty()) {
+            // The word stays as typed and the emoji follows it.
+            commitWithSeparator(" ")
+            setCandidates(emptyList())
+            resetWordContext()
+            ic.commitText("$text ", 1)
+            return
         }
         if (method.id != inputMethod?.id) resetWordContext()
         composing.clear()
@@ -815,13 +837,16 @@ class UnsignedKeyboardService : InputMethodService() {
         previousWord = key.takeIf { record }
         directWord = ""
         currentInputConnection?.let(::updateWordCursor)
-        if (!prefs.getBoolean(PREF_NEXT_WORD, true)) return
-        val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
-        val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
-        val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
-        val predictions = (0 until json.length()).asSequence().map(json::getString)
-            .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList()
-        setCandidates(predictions, if (im.id == inputMethod?.id) emptyMap() else predictions.associateWith { im })
+        val emoji = emojiFor(im, word)
+        val predictions = if (!prefs.getBoolean(PREF_NEXT_WORD, true)) emptyList() else {
+            val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
+            val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
+            val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
+            (0 until json.length()).asSequence().map(json::getString)
+                .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList()
+        }
+        val shown = (emoji + predictions).take(CANDIDATE_LIMIT)
+        setCandidates(shown, if (im.id == inputMethod?.id) emptyMap() else predictions.associateWith { im })
         if (candidates.isNotEmpty()) predictionSuffix = "$word "
     }
 

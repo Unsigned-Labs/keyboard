@@ -1168,3 +1168,18 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiSearch(
     let found = EmojiIndex::bundled().search(&query, limit.clamp(0, 500) as usize);
     java_string(&mut env, serde_json::to_string(&found).unwrap())
 }
+
+/// Emoji for a whole typed word in the style's language, as a JSON array.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiSuggestions(
+    mut env: JNIEnv,
+    _class: JClass,
+    language: JString,
+    word: JString,
+    limit: jint,
+) -> jstring {
+    let language = string(&mut env, &language);
+    let word = string(&mut env, &word);
+    let found = EmojiIndex::bundled().suggestions(&language, &word, limit.clamp(0, 8) as usize);
+    java_string(&mut env, serde_json::to_string(&found).unwrap())
+}

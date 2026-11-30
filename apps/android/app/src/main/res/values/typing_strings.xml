@@ -61,4 +61,6 @@
     <string name="emoji_search_none">No matching emoji</string>
     <string name="search_close">Close search</string>
     <string name="search_query">%1$s: %2$s</string>
+    <string name="settings_emoji_suggestions">Emoji suggestions</string>
+    <string name="settings_emoji_suggestions_summary">Suggest emoji for words as you type</string>
 </resources>
