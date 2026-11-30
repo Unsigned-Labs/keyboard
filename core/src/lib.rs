@@ -1,7 +1,9 @@
 pub mod candidates;
 pub mod clipboard;
 mod correction;
+pub mod authoring;
 pub mod dictionary;
+pub mod engine;
 pub mod emoji;
 pub mod manager;
 pub mod store;
@@ -12,6 +14,7 @@ pub mod unicode;
 
 pub use candidates::{Candidate, CandidateKind, CandidateModel};
 pub use dictionary::Dictionary;
+pub use engine::Engine;
 pub use manager::{ImportPlan, ImportStatus, ListedPack, Origin, PackManager, PackState};
 pub use store::PackStore;
 pub use transliterator::{transliterate, Transliterator};
