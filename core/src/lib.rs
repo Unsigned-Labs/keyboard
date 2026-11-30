@@ -1,4 +1,5 @@
 pub mod candidates;
+pub mod clipboard;
 mod correction;
 pub mod dictionary;
 pub mod emoji;

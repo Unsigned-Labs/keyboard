@@ -24,6 +24,7 @@ import `in`.unsigned.keyboard.PREF_SOUND_VOLUME
 import `in`.unsigned.keyboard.PREF_VIBRATION_MS
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.SettingsActivity
+import `in`.unsigned.keyboard.panels.clipboardStore
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
@@ -44,6 +45,14 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
         }
         findPreference<Preference>("toolbar_actions_page")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showToolbarActions()
+            true
+        }
+        findPreference<Preference>("clipboard_erase")?.setOnPreferenceClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.settings_clipboard_erase)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ -> runCatching { requireContext().clipboardStore().erase() } }
+                .show()
             true
         }
         findPreference<Preference>("third_party_notices")?.setOnPreferenceClickListener {

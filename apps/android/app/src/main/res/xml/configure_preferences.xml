@@ -52,6 +52,18 @@
             android:summary="@string/settings_emoji_suggestions_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="clipboard_history"
+            android:title="@string/settings_clipboard_history"
+            android:summary="@string/settings_clipboard_history_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="clipboard_erase"
+            android:persistent="false"
+            android:title="@string/settings_clipboard_erase"
+            android:summary="@string/settings_clipboard_erase_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_text_correction" app:iconSpaceReserved="false">

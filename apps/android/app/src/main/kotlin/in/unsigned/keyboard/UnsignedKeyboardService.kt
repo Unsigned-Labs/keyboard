@@ -26,9 +26,15 @@ import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.withDigits
 import `in`.unsigned.keyboard.layout.withEmojiKey
+import `in`.unsigned.keyboard.panels.ClipboardPanel
 import `in`.unsigned.keyboard.panels.EmojiCatalog
 import `in`.unsigned.keyboard.panels.EmojiHistory
+import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_HISTORY
 import `in`.unsigned.keyboard.panels.SearchBar
+import `in`.unsigned.keyboard.panels.clipAllowed
+import `in`.unsigned.keyboard.panels.clipboardStore
+import `in`.unsigned.keyboard.panels.isSensitive
+import `in`.unsigned.keyboard.panels.plainText
 import `in`.unsigned.keyboard.panels.MediaPanel
 import `in`.unsigned.keyboard.panels.PanelUi
 import `in`.unsigned.keyboard.packs.InputMethodInfo
@@ -44,6 +50,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private lateinit var keyboardView: UnsignedKeyboardView
     private lateinit var panelFrame: FrameLayout
     private var mediaPanel: MediaPanel? = null
+    private var clipboardPanel: ClipboardPanel? = null
     private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
@@ -127,6 +134,7 @@ class UnsignedKeyboardService : InputMethodService() {
             }
         })
         mediaPanel = null
+        clipboardPanel = null
         searchTarget = null
         panelFrame = FrameLayout(this).apply { visibility = View.GONE }
         applyPreferences()
@@ -169,6 +177,18 @@ class UnsignedKeyboardService : InputMethodService() {
         override fun emojiLanguage() = inputMethod?.language ?: "en"
     }
 
+    private val clipboardListener = object : ClipboardPanel.Listener {
+        override fun onPasteClip(text: String) = commitPanelText(text)
+        override fun onPanelDelete() = delete()
+        override fun onPanelClose() = hidePanel()
+        override fun onSearchClipboard() = startSearch(SEARCH_CLIPBOARD)
+        override fun clipboardHistoryOn() = clipboardHistoryOn
+        override fun onTurnOnClipboardHistory() { prefs.edit().putBoolean(PREF_CLIPBOARD_HISTORY, true).apply() }
+        override fun clipStore() = clipboardStore()
+    }
+
+    private val clipboardHistoryOn get() = prefs.getBoolean(PREF_CLIPBOARD_HISTORY, true)
+
     private fun showPanel(panel: View) {
         endSearch()
         finishComposing()
@@ -189,6 +209,7 @@ class UnsignedKeyboardService : InputMethodService() {
         endSearch()
         if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
         mediaPanel?.dismissPopups()
+        clipboardPanel?.dismissPopups()
         panelFrame.visibility = View.GONE
         keyboardView.visibility = View.VISIBLE
         updateShiftState()
@@ -198,6 +219,12 @@ class UnsignedKeyboardService : InputMethodService() {
         val panel = mediaPanel ?: MediaPanel(this, panelUi, mediaListener).also { mediaPanel = it }
         showPanel(panel)
         panel.showEmoji()
+    }
+
+    private fun showClipboardPanel() {
+        val panel = clipboardPanel ?: ClipboardPanel(this, panelUi, clipboardListener).also { clipboardPanel = it }
+        showPanel(panel)
+        panel.refresh()
     }
 
     /** Text from a panel goes in as typed: no composing, learning or autocorrect around it. */
@@ -224,6 +251,7 @@ class UnsignedKeyboardService : InputMethodService() {
         val bar = searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
         if (bar.parent == null) searchFrame.addView(bar)
         mediaPanel?.dismissPopups()
+        clipboardPanel?.dismissPopups()
         searchTarget = target
         searchTyped.clear()
         panelFrame.visibility = View.GONE
@@ -235,9 +263,9 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Back from the search box returns to the panel it came from. */
     private fun closeSearch() {
-        searchTarget ?: return
+        val target = searchTarget ?: return
         endSearch()
-        showEmojiPanel()
+        if (target == SEARCH_EMOJI) showEmojiPanel() else showClipboardPanel()
     }
 
     private fun endSearch() {
@@ -281,15 +309,44 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun updateSearch() {
         val bar = searchBar ?: return
         val query = searchQuery
-        val found = if (query.isBlank()) emptyList() else {
-            val json = JSONArray(Engine.emojiSearch(query, 80))
-            (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
+        if (searchTarget == SEARCH_EMOJI) {
+            val found = if (query.isBlank()) emptyList() else {
+                val json = JSONArray(Engine.emojiSearch(query, 80))
+                (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
+            }
+            val language = inputMethod?.language ?: "en"
+            bar.show(query, getString(R.string.emoji_search), found.map { emoji ->
+                val tone = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[emoji] ?: emoji
+                SearchBar.Result(tone, EmojiCatalog.item(emoji, language)?.name ?: emoji) { commitPanelText(tone, recordEmoji = true) }
+            }, getString(R.string.emoji_search_none), large = true)
+        } else {
+            val clips = if (clipboardHistoryOn) runCatching { clipboardStore().clips(query) }.getOrDefault(emptyList()) else emptyList()
+            bar.show(query, getString(R.string.clipboard_search), clips.map { clip ->
+                SearchBar.Result(clip.text.replace('\n', ' '), getString(R.string.clipboard_item, clip.text)) { commitPanelText(clip.text) }
+            }, getString(R.string.clipboard_search_none), large = false)
         }
-        val language = inputMethod?.language ?: "en"
-        bar.show(query, getString(R.string.emoji_search), found.map { emoji ->
-            val tone = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[emoji] ?: emoji
-            SearchBar.Result(tone, EmojiCatalog.item(emoji, language)?.name ?: emoji) { commitPanelText(tone, recordEmoji = true) }
-        }, getString(R.string.emoji_search_none), large = true)
+    }
+
+    // Clipboard watching for the history, never for sensitive or private copies.
+    private val clipboardManager by lazy { getSystemService(ClipboardManager::class.java) }
+    private val clipChanged = ClipboardManager.OnPrimaryClipChangedListener { onClipChanged() }
+
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { clipboardManager?.addPrimaryClipChangedListener(clipChanged) }
+    }
+
+    override fun onDestroy() {
+        runCatching { clipboardManager?.removePrimaryClipChangedListener(clipChanged) }
+        super.onDestroy()
+    }
+
+    private fun onClipChanged() {
+        val clip = runCatching { clipboardManager?.primaryClip }.getOrNull() ?: return
+        val text = clip.plainText()
+        val allowed = clipAllowed(clip.description.isSensitive(), incognito, text)
+        if (allowed && clipboardHistoryOn) runCatching { clipboardStore().edit("add", text!!) }
+        if (clipboardPanel?.isShown == true) clipboardPanel?.refresh()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -364,6 +421,8 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        // A copy made after leaving a private field is not attributed to it.
+        incognitoRequired = false
         clearInlineAutofill()
         resetEditorEdits()
         composing.clear()
@@ -465,6 +524,7 @@ class UnsignedKeyboardService : InputMethodService() {
             )
             ToolbarAction.INCOGNITO -> toggleIncognito()
             ToolbarAction.EMOJI -> showEmojiPanel()
+            ToolbarAction.CLIPBOARD -> showClipboardPanel()
             else -> {}
         }
     }
@@ -937,5 +997,6 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val MAX_SWIPE_WORDS = 64
         private const val DOUBLE_SPACE_MS = 1100L
         private const val SEARCH_EMOJI = "emoji"
+        private const val SEARCH_CLIPBOARD = "clipboard"
     }
 }

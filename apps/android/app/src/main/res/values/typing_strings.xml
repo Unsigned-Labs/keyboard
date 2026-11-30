@@ -58,6 +58,7 @@
     <string name="settings_emoji_key">Emoji key</string>
     <string name="settings_emoji_key_summary">Show an emoji key next to the space bar</string>
     <string name="panel_kaomoji">Kaomoji</string>
+    <string name="panel_clipboard">Clipboard</string>
     <string name="emoji_search">Search emoji</string>
     <string name="emoji_search_none">No matching emoji</string>
     <string name="search_close">Close search</string>
@@ -72,6 +73,21 @@
     <string name="kaomoji_playful">Playful</string>
     <string name="kaomoji_animals">Animals</string>
     <string name="kaomoji_greeting">Greetings</string>
+    <string name="clipboard_search">Search clipboard</string>
+    <string name="clipboard_search_none">No matching clips</string>
+    <string name="clipboard_clear_all">Clear all</string>
+    <string name="clipboard_empty">Text you copy appears here for an hour. Pin clips to keep them.</string>
+    <string name="clipboard_off">Clipboard history is off</string>
+    <string name="clipboard_turn_on">Turn on</string>
+    <string name="clipboard_pin">Pin</string>
+    <string name="clipboard_unpin">Unpin</string>
+    <string name="clipboard_delete">Delete</string>
+    <string name="clipboard_item">Paste %1$s</string>
+    <string name="clipboard_item_pinned">Paste pinned %1$s</string>
     <string name="settings_emoji_suggestions">Emoji suggestions</string>
     <string name="settings_emoji_suggestions_summary">Suggest emoji for words as you type</string>
+    <string name="settings_clipboard_history">Clipboard history</string>
+    <string name="settings_clipboard_history_summary">Keep text you copy for an hour so you can paste it again. Never keeps copies marked sensitive, from private fields or while incognito.</string>
+    <string name="settings_clipboard_erase">Erase clipboard history</string>
+    <string name="settings_clipboard_erase_summary">Delete every saved clip, including pinned ones</string>
 </resources>

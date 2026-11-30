@@ -12,6 +12,7 @@ enum class ToolbarAction(
     val available: Boolean = true
 ) {
     EMOJI("emoji", R.string.panel_emoji, R.drawable.ic_kb_emoji, true),
+    CLIPBOARD("clipboard", R.string.panel_clipboard, R.drawable.ic_kb_clipboard, true),
     SETTINGS("settings", R.string.toolbar_settings, R.drawable.ic_kb_settings, true),
     INCOGNITO("incognito", R.string.toolbar_incognito, R.drawable.ic_kb_incognito, true),
     VOICE("voice", R.string.toolbar_voice, 0, false, available = false),

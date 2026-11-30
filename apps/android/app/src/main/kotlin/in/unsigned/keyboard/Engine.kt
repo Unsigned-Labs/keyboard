@@ -66,6 +66,11 @@ object Engine {
     /** JSON [{"id","items":[...]}]. */
     external fun kaomojiCatalog(): String
 
+    /** Applies [op] (add, pin, unpin, remove, clear, expire) to a clipboard history JSON. */
+    external fun clipboardEdit(state: String, op: String, text: String, now: Long, maxAgeMs: Long): String
+    /** JSON array of {text, time, pinned} matching [query], pinned first. */
+    external fun clipboardSearch(state: String, query: String): String
+
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String
 }

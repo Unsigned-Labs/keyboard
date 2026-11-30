@@ -10,7 +10,7 @@ import android.widget.TextView
 import `in`.unsigned.keyboard.R
 
 /**
- * Search box shown above the keys while emoji are searched: the keyboard itself types
+ * Search box shown above the keys while emoji or clips are searched: the keyboard itself types
  * the query, so every typing style (including phonetic Indic ones) can search.
  */
 @SuppressLint("ViewConstructor")
