@@ -85,6 +85,46 @@ class UnsignedKeyboardService : InputMethodService() {
     private var slideCursor = -1
     private var displayedComposition = ""
     private var predictionSuffix: String? = null
+    private var gestureSuffix: String? = null
+
+    private val swipeEnabled get() = suggestionsEnabled && searchTarget == null &&
+        prefs.getBoolean("swipe_typing", true) && layout?.input == LayoutInput.LATIN &&
+        inputMethod?.dictionaryId != null
+
+    private fun swipe(request: String) {
+        if (!swipeEnabled) return
+        val im = inputMethod ?: return
+        val ic = currentInputConnection ?: return
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return
+        val result = runCatching {
+            val payload = JSONObject(request).put("block_offensive", prefs.getBoolean(PREF_BLOCK_OFFENSIVE, true))
+            if (autoCaps && capsMode == 1 && payload.optString("case") == "title") payload.put("case", "upper")
+            JSONObject(Engine.gesture(im.id, payload.toString()))
+        }.getOrNull() ?: return
+        val array = result.getJSONArray("candidates")
+        val choices = (0 until array.length()).map { array.getJSONObject(it).getString("text") }.filterNot { blocked(im, it) }
+        if (choices.isEmpty()) {
+            keyboardView.announceForAccessibility(getString(R.string.swipe_no_match))
+            return
+        }
+        val prior = gestureSuffix != null
+        finishComposing()
+        resetDirectContext()
+        resetWordContext()
+        pendingUndo = null
+        lastSpaceAt = 0
+        val before = ic.getTextBeforeCursor(64, 0)?.toString() ?: return
+        val text = choices.first()
+        val inserted = gestureSeparator(before, prior) + text
+        if (ic.commitText(inserted, 1)) {
+            // Do not learn a guessed word. An alternative is an editor-local suffix replacement.
+            gestureSuffix = text
+            setCandidates(choices)
+            updateWordCursor(ic)
+        }
+    }
+
+    private fun clearSwipe() { gestureSuffix = null }
     private var previousWord: String? = null
     private var expectedCursor = -1
     private var directWord = ""
@@ -118,6 +158,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val rejectedCorrections = mutableSetOf<Pair<String, String>>()
 
     private fun resetEditorEdits() {
+        clearSwipe()
         resetDirectContext()
         resetWordContext()
         pendingUndo = null
@@ -149,6 +190,7 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onEmojiKey() = showEmojiPanel()
             override fun onArrowKey(direction: String) = arrowKey(direction)
             override fun onClipChip() = pasteClipChip()
+            override fun onGesture(request: String) = swipe(request)
             override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
                 val im = inputMethod ?: return false
                 return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
@@ -231,6 +273,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private val clipboardHistoryOn get() = prefs.getBoolean(PREF_CLIPBOARD_HISTORY, true)
 
     private fun showPanel(panel: View) {
+        clearSwipe()
+        keyboardView.cancelGesture()
         resetDirectContext()
         endSearch()
         finishComposing()
@@ -298,6 +342,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private val searchTyped = StringBuilder()
 
     private fun startSearch(target: String) {
+        clearSwipe()
+        keyboardView.setSwipeTyping(false, false, 100)
         resetDirectContext()
         val bar = searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
         if (bar.parent == null) searchFrame.addView(bar)
@@ -599,6 +645,8 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        if (::keyboardView.isInitialized) keyboardView.cancelGesture()
+        clearSwipe()
         resetDirectContext()
         hidePanel()
         resetWordContext()
@@ -632,6 +680,14 @@ class UnsignedKeyboardService : InputMethodService() {
         if (predictionSuffix != null && (newSelStart != newSelEnd ||
             currentInputConnection?.getTextBeforeCursor(predictionSuffix!!.length, 0)?.toString() != predictionSuffix)) {
             setCandidates(emptyList())
+        }
+        gestureSuffix?.let { suffix ->
+            val connection = currentInputConnection
+            if (connection == null || !withinWordContext(connection) || connection.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) {
+                clearSwipe()
+                setCandidates(emptyList())
+                keyboardView.cancelGesture()
+            }
         }
         selectionStart = newSelStart
         selectionEnd = newSelEnd
@@ -668,6 +724,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
         keyboardView.setGestureDelete(prefs.getBoolean(PREF_GESTURE_DELETE, true))
         keyboardView.setSpaceCursor(prefs.getBoolean(PREF_SPACE_CURSOR, true))
+        keyboardView.setSwipeTyping(swipeEnabled, prefs.getBoolean("swipe_trail", true), prefs.getInt("swipe_sensitivity", 100))
         updateToolbar()
         val delaySteps = prefs.getInt(PREF_LONG_PRESS_DELAY, UnsignedKeyboardView.DEFAULT_LONG_PRESS_DELAY / LONG_PRESS_DELAY_STEP_MS)
         keyboardView.setLongPressDelay(delaySteps * LONG_PRESS_DELAY_STEP_MS)
@@ -697,6 +754,8 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun updateSuggestionUi() {
+        keyboardView.setSwipeTyping(swipeEnabled, prefs.getBoolean("swipe_trail", true), prefs.getInt("swipe_sensitivity", 100))
+        clearSwipe()
         keyboardView.setPrivacyState(incognito, incognitoRequired)
         keyboardView.setSuggestionStripVisible(suggestionsEnabled)
         updateToolbar()
@@ -737,6 +796,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Switch to an input method, falling back to the first enabled one. */
     private fun activate(id: String?, remember: Boolean = true) {
+        clearSwipe()
         resetDirectContext()
         pendingUndo = null
         if (editorLayout != null) return
@@ -818,6 +878,11 @@ class UnsignedKeyboardService : InputMethodService() {
         if (searchTarget != null) return searchType(text, afterConsonant)
         pendingUndo = null
         val ic = currentInputConnection ?: return
+        gestureSuffix?.let { suffix ->
+            if (text.firstOrNull()?.isLetterOrDigit() == true && ic.getTextBeforeCursor(suffix.length, 0)?.toString() == suffix) ic.commitText(" ", 1)
+            clearSwipe()
+            setCandidates(emptyList())
+        }
         lastSpaceAt = 0
         if (editorLayout == null && layout?.hasTransforms == true && layout?.input == LayoutInput.DIRECT) {
             finishComposing()
@@ -902,6 +967,16 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun delete() {
+        gestureSuffix?.let { suffix ->
+            val ic = currentInputConnection
+            clearSwipe()
+            setCandidates(emptyList())
+            if (ic != null && withinWordContext(ic) && ic.getSelectedText(0).isNullOrEmpty() && ic.getTextBeforeCursor(suffix.length, 0)?.toString() == suffix) {
+                ic.deleteSurroundingText(suffix.length, 0)
+                resetWordContext()
+                return
+            }
+        }
         if (searchTarget != null) return searchDelete(word = false)
         resetWordContext()
         val ic = currentInputConnection ?: return
@@ -959,6 +1034,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Holding Backspace long enough deletes whole words. */
     private fun deleteWord() {
+        clearSwipe()
         resetDirectContext()
         if (searchTarget != null) return searchDelete(word = true)
         resetWordContext()
@@ -1096,6 +1172,14 @@ class UnsignedKeyboardService : InputMethodService() {
         if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
         val text = candidates.getOrNull(index) ?: return
+        gestureSuffix?.let { suffix ->
+            if (!withinWordContext(ic) || !ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) { clearSwipe(); return }
+            if (ic.deleteSurroundingText(suffix.length, 0) && ic.commitText(text, 1)) {
+                gestureSuffix = text
+                updateWordCursor(ic)
+            } else { clearSwipe(); setCandidates(emptyList()) }
+            return
+        }
         val method = candidateSources[text] ?: inputMethod ?: return
         if (blocked(method, text)) return
         if (composing.isEmpty()) {
@@ -1156,6 +1240,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
+        clearSwipe()
         resetDirectContext()
         if (searchTarget != null) return searchType(" ", null)
         pendingUndo = null
@@ -1209,6 +1294,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun enter() {
+        clearSwipe()
         resetDirectContext()
         if (searchTarget != null) return closeSearch()
         resetWordContext()

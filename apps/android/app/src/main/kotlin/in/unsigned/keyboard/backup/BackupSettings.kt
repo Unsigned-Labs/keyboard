@@ -8,10 +8,10 @@ internal object BackupSettings {
     private val booleans = setOf("emoji_key", "emoji_suggestions", "arrow_row", "clipboard_history", "clipboard_recent_chip",
         "auto_capitalization", "double_space_period", "autospace_punctuation", "number_row", "digit_hints", "gesture_delete",
         "space_cursor", "key_preview", "vibration", "sound", "suggestions", "smart_key_hit_bias", "block_offensive_words",
-        "on_device_learning", "next_word_prediction", "autocorrect", "backspace_undoes_paste", "incognito_mode")
+        "on_device_learning", "next_word_prediction", "autocorrect", "backspace_undoes_paste", "incognito_mode", "swipe_typing", "swipe_trail")
     private val ranges = mapOf("height_portrait" to 70..150, "height_landscape" to 70..150, "floating_width" to 50..100,
         "floating_x" to 0..100, "floating_y" to 0..100, "long_press_delay_steps" to 2..20,
-        "vibration_strength" to 0..100, "sound_volume" to 0..100)
+        "vibration_strength" to 0..100, "sound_volume" to 0..100, "swipe_sensitivity" to 50..150)
     private val strings = setOf("input_method", "secondary_prediction_language", "keyboard_theme", "toolbar_actions", "blocked_words")
     val keys = booleans + ranges.keys + strings + setOf("theme", "keyboard_mode", "enabled_input_methods")
 
