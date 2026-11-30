@@ -103,7 +103,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var toolbarCells: List<Pair<RectF, Int>> = emptyList()
     private var toggleCell: RectF? = null
     private val toolbarCellWidth = 48 * context.resources.displayMetrics.density
-    private val stripHeight get() = if (showStrip || incognito || inlineShown || toolbarItems.isNotEmpty()) 40 * context.resources.displayMetrics.density else 0f
+    private var stripSuppressed = false
+    private val stripHeight get() = if (!stripSuppressed && (showStrip || incognito || inlineShown || toolbarItems.isNotEmpty())) 40 * context.resources.displayMetrics.density else 0f
     private val candidatePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val candidateBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -326,6 +327,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         updateLayout()
     }
 
+    /** Hides the whole strip, e.g. while a search box above the keys takes its place. */
+    fun setStripSuppressed(suppressed: Boolean) {
+        if (suppressed == stripSuppressed) return
+        clearVirtualFocus(candidatesOnly = true)
+        stripSuppressed = suppressed
+        requestLayout()
+        updateLayout()
+    }
+
     fun setSuggestionStripVisible(visible: Boolean) {
         if (visible == showStrip) return
         if (!visible) clearVirtualFocus(candidatesOnly = true)
@@ -521,7 +531,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         candidateCells = emptyList()
         toolbarCells = emptyList()
         toggleCell = null
-        if (inlineShown || width == 0) return
+        if (inlineShown || width == 0 || stripSuppressed) return
         val showCandidates = !incognito && showStrip && candidates.isNotEmpty()
         val toolbar = toolbarItems.isNotEmpty()
         var x = 0f
@@ -550,7 +560,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
 
     private fun drawCandidates(canvas: Canvas) {
-        if (inlineShown) return
+        if (inlineShown || stripSuppressed) return
         toggleCell?.let { drawIcon(canvas, it, if (toolbarExpanded) R.drawable.ic_kb_collapse else R.drawable.ic_kb_expand, false, true) }
         for ((cell, i) in toolbarCells) {
             val item = toolbarItems[i]

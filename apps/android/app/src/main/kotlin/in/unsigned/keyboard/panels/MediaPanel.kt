@@ -25,6 +25,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         fun emojiRecents(): List<String>
         fun preferredTone(base: String): String?
         fun emojiLanguage(): String
+        fun onSearchEmoji()
     }
 
     private val tabs = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -86,6 +87,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
             view.tag = id
             tabs.addView(view, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
+        tab(SEARCH, ui.icon(R.drawable.ic_kb_search, context.getString(R.string.emoji_search)) { listener.onSearchEmoji() })
         tab(RECENT, ui.icon(R.drawable.ic_kb_recent, context.getString(R.string.emoji_recent)) { select(RECENT) })
         for (category in categories) {
             val glyph = GROUP_GLYPHS[category.id] ?: category.items.firstOrNull()?.emoji ?: continue
@@ -180,6 +182,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
 
     companion object {
         const val RECENT = "recent"
+        private const val SEARCH = "search"
         private val GROUP_GLYPHS = mapOf(
             "smileys" to "😀", "people" to "👋", "nature" to "🐻", "food" to "🍔", "travel" to "🚗",
             "activities" to "⚽", "objects" to "💡", "symbols" to "🔣", "flags" to "🏁"

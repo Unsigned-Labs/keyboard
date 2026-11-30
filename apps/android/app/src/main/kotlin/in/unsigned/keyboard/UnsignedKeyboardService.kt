@@ -17,6 +17,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.view.View.MeasureSpec
 import androidx.annotation.RequiresApi
 import androidx.preference.PreferenceManager
@@ -27,6 +28,7 @@ import `in`.unsigned.keyboard.layout.withDigits
 import `in`.unsigned.keyboard.layout.withEmojiKey
 import `in`.unsigned.keyboard.panels.EmojiCatalog
 import `in`.unsigned.keyboard.panels.EmojiHistory
+import `in`.unsigned.keyboard.panels.SearchBar
 import `in`.unsigned.keyboard.panels.MediaPanel
 import `in`.unsigned.keyboard.panels.PanelUi
 import `in`.unsigned.keyboard.packs.InputMethodInfo
@@ -125,12 +127,13 @@ class UnsignedKeyboardService : InputMethodService() {
             }
         })
         mediaPanel = null
+        searchTarget = null
         panelFrame = FrameLayout(this).apply { visibility = View.GONE }
         applyPreferences()
         (inlineAutofill.view.parent as? ViewGroup)?.removeView(inlineAutofill.view)
         val keys = keyboardView
         // Panels take exactly the keyboard's height, whatever their content would like.
-        return object : FrameLayout(this) {
+        val keysFrame = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 keys.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
@@ -140,6 +143,12 @@ class UnsignedKeyboardService : InputMethodService() {
             addView(panelFrame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             addView(inlineAutofill.view, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
+        }
+        searchFrame = FrameLayout(this).apply { visibility = View.GONE }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(searchFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(keysFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
     }
 
@@ -153,12 +162,14 @@ class UnsignedKeyboardService : InputMethodService() {
         }
         override fun onPanelDelete() = delete()
         override fun onPanelClose() = hidePanel()
+        override fun onSearchEmoji() = startSearch(SEARCH_EMOJI)
         override fun emojiRecents() = EmojiHistory.recents(prefs.getString(EmojiHistory.PREF_RECENT, null))
         override fun preferredTone(base: String) = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[base]
         override fun emojiLanguage() = inputMethod?.language ?: "en"
     }
 
     private fun showPanel(panel: View) {
+        endSearch()
         finishComposing()
         resetWordContext()
         pendingUndo = null
@@ -174,6 +185,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun hidePanel() {
+        endSearch()
         if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
         mediaPanel?.dismissPopups()
         panelFrame.visibility = View.GONE
@@ -199,6 +211,84 @@ class UnsignedKeyboardService : InputMethodService() {
         if (recordEmoji && !incognito) {
             prefs.edit().putString(EmojiHistory.PREF_RECENT, EmojiHistory.used(prefs.getString(EmojiHistory.PREF_RECENT, null), text)).apply()
         }
+    }
+
+    // Search box above the keys: the keys type the query instead of editing the field.
+    private lateinit var searchFrame: FrameLayout
+    private var searchBar: SearchBar? = null
+    private var searchTarget: String? = null
+    private val searchTyped = StringBuilder()
+
+    private fun startSearch(target: String) {
+        val bar = searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
+        if (bar.parent == null) searchFrame.addView(bar)
+        mediaPanel?.dismissPopups()
+        searchTarget = target
+        searchTyped.clear()
+        panelFrame.visibility = View.GONE
+        keyboardView.visibility = View.VISIBLE
+        searchFrame.visibility = View.VISIBLE
+        keyboardView.setStripSuppressed(true)
+        updateSearch()
+    }
+
+    /** Back from the search box returns to the panel it came from. */
+    private fun closeSearch() {
+        searchTarget ?: return
+        endSearch()
+        showEmojiPanel()
+    }
+
+    private fun endSearch() {
+        if (searchTarget == null) return
+        searchTarget = null
+        searchTyped.clear()
+        searchFrame.visibility = View.GONE
+        keyboardView.setStripSuppressed(false)
+    }
+
+    /** The query as the active style writes it: phonetic styles transliterate the typed Latin. */
+    private val searchQuery: String
+        get() {
+            val typed = searchTyped.toString()
+            val scheme = inputMethod?.transliterationId?.takeIf { layout?.input == LayoutInput.LATIN && editorLayout == null }
+            return if (scheme == null) typed else typed.split(' ').joinToString(" ") { word ->
+                if (word.isEmpty()) word else Engine.transliterate(scheme, word)
+            }
+        }
+
+    private fun searchType(text: String, afterConsonant: String?) {
+        val current = layout
+        val consonantBefore = searchTyped.isNotEmpty() && current?.input == LayoutInput.DIRECT &&
+            searchTyped.last().toString() in current.consonants
+        searchTyped.append(if (afterConsonant != null && consonantBefore) afterConsonant else text)
+        if (searchTyped.length > 64) searchTyped.setLength(64)
+        updateSearch()
+    }
+
+    private fun searchDelete(word: Boolean) {
+        if (searchTyped.isEmpty()) return
+        if (word) {
+            val trimmed = searchTyped.trimEnd()
+            searchTyped.setLength(trimmed.lastIndexOf(' ').let { if (it < 0) 0 else it + 1 })
+        } else {
+            searchTyped.setLength(searchTyped.length - Engine.backspaceLength(searchTyped.toString(), true).coerceIn(1, searchTyped.length))
+        }
+        updateSearch()
+    }
+
+    private fun updateSearch() {
+        val bar = searchBar ?: return
+        val query = searchQuery
+        val found = if (query.isBlank()) emptyList() else {
+            val json = JSONArray(Engine.emojiSearch(query, 80))
+            (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
+        }
+        val language = inputMethod?.language ?: "en"
+        bar.show(query, getString(R.string.emoji_search), found.map { emoji ->
+            val tone = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[emoji] ?: emoji
+            SearchBar.Result(tone, EmojiCatalog.item(emoji, language)?.name ?: emoji) { commitPanelText(tone, recordEmoji = true) }
+        }, getString(R.string.emoji_search_none), large = true)
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -471,6 +561,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun typeText(text: String, afterConsonant: String?) {
+        if (searchTarget != null) return searchType(text, afterConsonant)
         pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
@@ -523,6 +614,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun delete() {
+        if (searchTarget != null) return searchDelete(word = false)
         resetWordContext()
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
@@ -574,6 +666,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Holding Backspace long enough deletes whole words. */
     private fun deleteWord() {
+        if (searchTarget != null) return searchDelete(word = true)
         resetWordContext()
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -591,6 +684,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun selectWordsBack(words: Int) {
+        if (searchTarget != null) return
         resetWordContext()
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -606,6 +700,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun moveCursor(graphemes: Int) {
+        if (searchTarget != null) return
         resetWordContext()
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -686,6 +781,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Commits a candidate from the strip, followed by a space. */
     private fun pickCandidate(index: Int) {
+        if (searchTarget != null) return
         pendingUndo = null
         if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
@@ -739,6 +835,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
+        if (searchTarget != null) return searchType(" ", null)
         pendingUndo = null
         val ic = currentInputConnection ?: return
         punctuationTyped = false
@@ -790,6 +887,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun enter() {
+        if (searchTarget != null) return closeSearch()
         resetWordContext()
         pendingUndo = null
         val ic: InputConnection = currentInputConnection ?: return
@@ -812,5 +910,6 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val WORD_CONTEXT = 1024
         private const val MAX_SWIPE_WORDS = 64
         private const val DOUBLE_SPACE_MS = 1100L
+        private const val SEARCH_EMOJI = "emoji"
     }
 }

@@ -1155,3 +1155,16 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiCatalog(
         .collect();
     java_string(&mut env, json!({ "groups": groups }).to_string())
 }
+
+/// Emoji matching a search box query in any bundled language, best first, as a JSON array.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiSearch(
+    mut env: JNIEnv,
+    _class: JClass,
+    query: JString,
+    limit: jint,
+) -> jstring {
+    let query = string(&mut env, &query);
+    let found = EmojiIndex::bundled().search(&query, limit.clamp(0, 500) as usize);
+    java_string(&mut env, serde_json::to_string(&found).unwrap())
+}

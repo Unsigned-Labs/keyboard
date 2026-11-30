@@ -57,4 +57,8 @@
     <string name="settings_notices">Third-party notices</string>
     <string name="settings_emoji_key">Emoji key</string>
     <string name="settings_emoji_key_summary">Show an emoji key next to the space bar</string>
+    <string name="emoji_search">Search emoji</string>
+    <string name="emoji_search_none">No matching emoji</string>
+    <string name="search_close">Close search</string>
+    <string name="search_query">%1$s: %2$s</string>
 </resources>

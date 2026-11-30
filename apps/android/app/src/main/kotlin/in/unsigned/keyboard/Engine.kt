@@ -59,6 +59,8 @@ object Engine {
 
     /** JSON {"groups":[{"id","emoji":[{"e","n","t"}]}]}: Unicode emoji with names in [language] or English. */
     external fun emojiCatalog(language: String): String
+    /** JSON array of emoji matching a search query in any bundled language. */
+    external fun emojiSearch(query: String, limit: Int): String
 
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String
