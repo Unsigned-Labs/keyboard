@@ -115,11 +115,13 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
         if (dependents.isEmpty()) {
             applyResourceChange { PackRepository.setDisabled(requireContext(), pack.id, !enabled) }
         } else {
-            // The core refuses to disable required dependencies. Explain what must be disabled first.
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.settings_resource_change_error)
-                .setMessage(getString(R.string.settings_resource_used_by, dependents.joinToString(", ", transform = ::displayName)))
-                .setPositiveButton(android.R.string.ok, null).show()
+                .setTitle(R.string.settings_resource_disable_title)
+                .setMessage(getString(R.string.settings_resource_disable_dependents, dependents.joinToString(", ", transform = ::displayName)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.settings_resource_disable) { _, _ ->
+                    applyResourceChange { PackRepository.setDisabled(requireContext(), pack.id, true) }
+                }.show()
         }
     }
 

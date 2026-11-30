@@ -113,4 +113,7 @@
     <string name="settings_resource_enabled">Enable %1$s</string>
     <string name="settings_resource_unremovable">%1$s · Required by the keyboard</string>
     <string name="settings_resource_disabled">%1$s · Disabled, kept on this device</string>
+    <string name="settings_resource_disable_title">Switch off this pack?</string>
+    <string name="settings_resource_disable">Switch off</string>
+    <string name="settings_resource_disable_dependents">These packs use it and may become unavailable until it is enabled again: %1$s</string>
 </resources>
