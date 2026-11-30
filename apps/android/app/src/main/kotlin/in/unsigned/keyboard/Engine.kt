@@ -6,6 +6,7 @@ object Engine {
         System.loadLibrary("transliterator")
     }
 
+    external fun validateRestore(packs: Array<ByteArray>, state: String): String
     external fun reset()
     external fun addBundled(bytes: ByteArray, removable: Boolean): String
     external fun addImported(bytes: ByteArray): String

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [artifact, packsDir] = process.argv.slice(2);
+const [artifact, packsDir, backupFixture] = process.argv.slice(2);
 assert(artifact && packsDir, "Usage: node bindings/tests/pack-store.smoke.mjs <binding> <packtool output dir>");
 const source = resolve(artifact);
 const wasm = source.endsWith(".js");
@@ -39,6 +39,13 @@ assert.equal(store.remove("in.unsigned.input.bn.phonetic"), "bundled");
 assert.deepEqual(JSON.parse(store.state()).removed, ["in.unsigned.input.bn.phonetic"]);
 store.restore("in.unsigned.input.bn.phonetic");
 console.log("switch off, dependents, remove and restore behave as in the core");
+
+if (backupFixture) {
+  const before = store.list();
+  assert.throws(() => store.planImport(bytes(readFileSync(backupFixture))), /use Backup and restore/);
+  assert.equal(store.list(), before);
+  console.log("backup envelope refused as content-pack import without changing live state");
+}
 
 // Import: same file is "same", a changed file is refused.
 const scheme = index.packs.find((p) => p.id === "in.unsigned.transliteration.as");

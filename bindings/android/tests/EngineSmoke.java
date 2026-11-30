@@ -7,6 +7,9 @@ import in.unsigned.keyboard.theme.KeyboardColorScheme;
 import org.json.*;
 import java.nio.file.*;
 import java.util.*;
+import java.io.*;
+import java.util.zip.*;
+import java.util.function.Consumer;
 
 /** Real compiled Kotlin -> JNI -> core -> standard pack files, without Android OS mocks. */
 public final class EngineSmoke {
@@ -22,6 +25,20 @@ public final class EngineSmoke {
             checks++; return;
         }
         throw new AssertionError("expected refusal: " + message);
+    }
+    private static byte[] editManifest(byte[] bytes, Consumer<JSONObject> edit) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(bytes)); ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (ZipEntry entry; (entry = input.getNextEntry()) != null;) {
+                byte[] data = input.readAllBytes();
+                if (entry.getName().equals("pack.json")) {
+                    JSONObject manifest = new JSONObject(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+                    edit.accept(manifest); data = manifest.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+                zip.putNextEntry(new ZipEntry(entry.getName())); zip.write(data); zip.closeEntry();
+            }
+        }
+        return out.toByteArray();
     }
     public static void main(String[] args) throws Exception {
         Path packs = Path.of(args[0]);
@@ -102,6 +119,24 @@ public final class EngineSmoke {
             refused(() -> engine.planImport(missing), "needs");
             equal(beforeRefusal, engine.listPacks());
         }
+        String beforeBackupValidation = engine.listPacks();
+        String backupState = engine.state();
+        byte[] backupTheme = editManifest(Files.readAllBytes(packs.resolve("in.unsigned.theme.dark.zip")), m -> m.put("id", "org.example.theme.backup"));
+        JSONArray backupInfos = new JSONArray(engine.validateRestore(new byte[][]{backupTheme}, backupState));
+        equal(1, backupInfos.length());
+        equal("org.example.theme.backup", backupInfos.getJSONObject(0).getString("id"));
+        equal(beforeBackupValidation, engine.listPacks());
+        equal(backupState, engine.state());
+        refused(() -> engine.validateRestore(new byte[][]{backupTheme, backupTheme}, backupState), "duplicate imported pack id");
+        byte[] missingBackupDependency = editManifest(Files.readAllBytes(packs.resolve("in.unsigned.input.en.zip")), m -> {
+            m.put("id", "org.example.input.backup");
+            m.getJSONArray("requires").put(new JSONObject().put("id", "org.example.missing").put("version", "^1.0.0"));
+        });
+        refused(() -> engine.validateRestore(new byte[][]{missingBackupDependency}, backupState), "org.example.missing");
+        byte[] unknownBackupKind = editManifest(backupTheme, m -> m.put("kind", "executable"));
+        refused(() -> engine.validateRestore(new byte[][]{unknownBackupKind}, backupState), "unknown variant");
+        equal(beforeBackupValidation, engine.listPacks());
+        equal(backupState, engine.state());
         System.out.println(checks + " JNI/Kotlin bridge and renderer assertions passed");
     }
 }

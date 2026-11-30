@@ -247,6 +247,26 @@ fn bytes(env: &mut JNIEnv, array: &JByteArray) -> Vec<u8> {
     env.convert_byte_array(array).unwrap_or_default()
 }
 
+/// Validate a backup's complete imported set without changing the live engine.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_validateRestore(
+    mut env: JNIEnv, _class: JClass, packs: JObjectArray, json: JString,
+) -> jstring {
+    let mut imports = Vec::new();
+    let count = env.get_array_length(&packs).unwrap_or(0);
+    if count > 128 { return result_string(&mut env, Err("too many imported packs".into())); }
+    for i in 0..count {
+        let Ok(item) = env.get_object_array_element(&packs, i) else { return std::ptr::null_mut(); };
+        let item = JByteArray::from(item);
+        imports.push(bytes(&mut env, &item));
+        let _ = env.delete_local_ref(item);
+    }
+    let json = string(&mut env, &json);
+    let result = state().engine.manager.validate_restore(imports, &json)
+        .map(|infos| serde_json::to_string(&infos).expect("pack info serializes"));
+    result_string(&mut env, result)
+}
+
 /// Forget every pack (before loading them again).
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_reset(_env: JNIEnv, _class: JClass) {

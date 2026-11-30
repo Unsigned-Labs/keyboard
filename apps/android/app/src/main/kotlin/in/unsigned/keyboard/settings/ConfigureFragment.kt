@@ -39,6 +39,10 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.configure_preferences, rootKey)
+        findPreference<Preference>("backup_restore")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showBackupRestore()
+            true
+        }
         findPreference<Preference>("keyboard_themes")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showThemes()
             true

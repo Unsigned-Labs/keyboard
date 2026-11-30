@@ -123,6 +123,42 @@ pub struct PackManager {
 }
 
 impl PackManager {
+    /// Validate a complete replacement imported set on an isolated manager. Never mutates live state.
+    /// Disabled content is validated too; protected distribution defaults cannot be overridden/hidden.
+    pub fn validate_restore(&self, imports: Vec<Vec<u8>>, state_json: &str) -> Result<Vec<PackInfo>, String> {
+        if imports.len() > MAX_IMPORTED { return Err("too many imported packs".into()); }
+        let mut proposed = Self::new();
+        proposed.bundled = self.bundled.clone();
+        proposed.set_state_json(state_json)?;
+        let raw: serde_json::Value = serde_json::from_str(state_json).map_err(|e| e.to_string())?;
+        if raw.as_object().is_none_or(|v| v.keys().any(|k| !["format", "version", "removed", "disabled"].contains(&k.as_str()))) {
+            return Err("unknown pack state field".into());
+        }
+        let count = imports.len();
+        let mut expanded = 0usize;
+        for bytes in imports {
+            let files = unsigned_resource_format::container::read_zip(&bytes).map_err(|e| e.to_string())?;
+            expanded = expanded.saturating_add(files.values().map(Vec::len).sum::<usize>());
+            if expanded > 128 * 1024 * 1024 { return Err("backup packs exceed 128 MiB expanded".into()); }
+            drop(files);
+            let item = proposed.add_imported(bytes).map_err(|e| e.to_string())?;
+            if !proposed.removable(&item.id) { return Err(format!("{} is a protected default", item.id)); }
+        }
+        if proposed.imported.len() != count { return Err("duplicate imported pack id".into()); }
+        for id in proposed.state.removed.iter().chain(&proposed.state.disabled) {
+            if !proposed.removable(id) { return Err(format!("{id} is a protected default")); }
+            if !proposed.bundled.contains_key(id) && !proposed.imported.contains_key(id) {
+                return Err(format!("unknown pack state id: {id}"));
+            }
+        }
+        let disabled = std::mem::take(&mut proposed.state.disabled);
+        proposed.build_store();
+        if let Some((id, problem)) = proposed.problems.iter().next() { return Err(format!("{id}: {problem}")); }
+        proposed.state.disabled = disabled;
+        proposed.build_store();
+        Ok(proposed.list().into_iter().filter(|p| p.origin == Origin::Imported).map(|p| p.info).collect())
+    }
+
     pub fn new() -> Self {
         Self { state: PackState::new(), ..Self::default() }
     }

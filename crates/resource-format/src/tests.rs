@@ -2,6 +2,13 @@ use super::container::{build_pack, read_zip, split_packs, write_zip};
 use super::layout::{parse_cldr, write_cldr};
 use super::*;
 
+#[test]
+fn backup_envelopes_cannot_be_mistaken_for_content_pack_bundles() {
+    let bytes = write_zip(&[("backup.json".into(), br#"{"format":"unsigned-keyboard-backup","version":1}"#.to_vec()),
+        ("packs/org.example.theme.zip".into(), vec![1, 2, 3])]).unwrap();
+    assert!(split_packs(&bytes).unwrap_err().to_string().contains("use Backup and restore"));
+}
+
 fn manifest(kind: ResourceKind) -> Manifest {
     Manifest {
         format_version: 2,

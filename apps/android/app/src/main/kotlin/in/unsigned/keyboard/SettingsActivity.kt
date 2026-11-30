@@ -138,6 +138,8 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun showBackupRestore() = openSettingsPage(`in`.unsigned.keyboard.settings.BackupRestoreFragment(), "backup_restore")
+
     internal fun showThemes() = openSettingsPage(`in`.unsigned.keyboard.settings.ThemesFragment(), "themes")
 
     internal fun showThemeEditor(base: String?) {
@@ -174,6 +176,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateTitle() {
         val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
+            is `in`.unsigned.keyboard.settings.BackupRestoreFragment -> R.string.settings_backup_restore
             is `in`.unsigned.keyboard.settings.ThemesFragment -> R.string.settings_themes
             is `in`.unsigned.keyboard.settings.ThemeEditorFragment -> R.string.theme_create
             is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search

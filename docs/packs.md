@@ -128,6 +128,14 @@ Optional authored themes live in `extras/packs`, outside every default build inp
 
 Modern Bangla Jatiyo and Unijoy remain unimplemented: licensed primary sources exist, but their virama/dead-key replacement rules are not representable in the current portable CLDR subset. Do not silently omit the rules or substitute the obsolete Jatiyo draft. See `extras/native-layouts.md` for the exact sources and blocker.
 
+## Backups are a separate format
+
+Settings → Backup and restore uses a local, selectable Android backup ZIP with
+`backup.json`, typed settings and explicitly selected private data. It is **not**
+a `pack.json` content pack or ZIP-of-packs. Imported packs inside a backup retain
+this standard unchanged. See [backup.md](backup.md) for selection/privacy defaults,
+strict validation limits, replacement semantics and rollback/startup recovery.
+
 ## Installed state and removal
 
 The core distinguishes bundled/imported origin, enabled/disabled, removed, active and dependency problems. Disabled packs stay on disk but do not participate. Removing a bundled language pack records its ID so it can be restored; removing an imported override reveals a bundled copy when applicable. Removing a required dependency is refused. Disabling it requires a UI warning that dependent styles may become unavailable. Optional dictionaries can be removed without removing their typing styles. Unremovable QWERTY, symbols/editor pads, light/dark themes, emoji catalogue and CLDR digits cannot be disabled or removed.

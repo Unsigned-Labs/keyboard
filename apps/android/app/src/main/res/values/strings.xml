@@ -62,4 +62,5 @@
     <string name="settings_autospace">Autospace after punctuation</string>
     <string name="settings_autospace_summary">Add a space after , . ? ! : ; when you start the next word</string>
     <string name="settings_double_space_summary">Two taps on the space bar type a full stop and a space (। in Indic scripts)</string>
+    <string name="settings_backup_restore">Backup and restore</string>
 </resources>
