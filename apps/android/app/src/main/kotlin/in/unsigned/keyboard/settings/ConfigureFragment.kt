@@ -39,6 +39,10 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.configure_preferences, rootKey)
+        findPreference<Preference>("settings_search")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showSettingsSearch()
+            true
+        }
         findPreference<Preference>("language_resources")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showLanguageResources()
             true
@@ -114,6 +118,7 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
     override fun onResume() {
         super.onResume()
         refresh()
+        scrollToSearchTarget()
     }
 
     override fun refresh() {

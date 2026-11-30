@@ -30,7 +30,16 @@ class ToolbarActionsFragment : Fragment() {
             setPadding(pad, pad, pad, pad)
         }
         render()
-        return ScrollView(context).apply { addView(list) }
+        return ScrollView(context).apply {
+            addView(list)
+            arguments?.getString("search_key")?.let { key ->
+                post { list.findViewWithTag<View>(key)?.let { target ->
+                    val rect = android.graphics.Rect(); target.getDrawingRect(rect)
+                    target.requestRectangleOnScreen(rect, false)
+                    target.requestFocus()
+                } }
+            }
+        }
     }
 
     private fun render() {
@@ -47,6 +56,7 @@ class ToolbarActionsFragment : Fragment() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 addView(CheckBox(context).apply {
+                    tag = entry.action.id
                     text = label
                     isChecked = entry.pinned
                     setOnCheckedChangeListener { _, checked ->

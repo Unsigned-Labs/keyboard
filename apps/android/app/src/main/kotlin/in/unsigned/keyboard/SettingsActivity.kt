@@ -138,6 +138,18 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun showSettingsSearch() = openSettingsPage(`in`.unsigned.keyboard.settings.SettingsSearchFragment(), "search")
+
+    internal fun showSearchTarget(page: String, key: String) {
+        val fragment = when (page) {
+            "resources" -> LanguageResourcesFragment()
+            "toolbar" -> ToolbarActionsFragment()
+            else -> ConfigureFragment()
+        }
+        fragment.arguments = Bundle().apply { putString("search_key", key) }
+        openSettingsPage(fragment, page)
+    }
+
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
 
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
@@ -154,6 +166,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateTitle() {
         val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
+            is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search
             is LanguageResourcesFragment -> R.string.settings_resources
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
             is ToolbarActionsFragment -> R.string.settings_toolbar_actions
