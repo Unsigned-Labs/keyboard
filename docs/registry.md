@@ -3,9 +3,9 @@
 No deployment or publication is performed by these tools. The eventual production origin is
 `https://registry.keyboard.unsigned.in`; it is not assumed deployed. Signing, publisher identity
 and distribution security policy are deferred. SHA-256/size checks detect corruption, **not
-authentic authorship**. Models, GIF/sticker proxies, provider credentials, accounts, uploads,
-telemetry and a CMS are not implemented. Future model artifacts need a defined compatible
-format first, not an invented pack kind.
+authentic authorship**. Speech models are served as standard `speech_to_text` packs
+([voice.md](voice.md)). GIF/sticker proxies, provider credentials, accounts, uploads,
+telemetry and a CMS are not implemented.
 
 ## Architecture
 
@@ -101,7 +101,7 @@ not silently downgraded or enabled. Absent optional dependencies may remain abse
 405: unsupported method; 413: oversized batch body; 422: malformed/out-of-bounds query/body;
 503: unavailable/malformed catalog or missing/corrupt ZIP. Standard FastAPI validation errors
 use `detail`; clients must handle non-200 responses without trying to import them. Downloads
-are at most 32 MiB, index at most 4 MiB. No POST mutates server state; PUT/DELETE have no route.
+are at most 32 MiB (`speech_to_text` packs 192 MiB; they are hash-verified and streamed, not read into memory), index at most 4 MiB. No POST mutates server state; PUT/DELETE have no route.
 
 ## Android opt-in and QA origin
 

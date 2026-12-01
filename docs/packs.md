@@ -15,8 +15,9 @@ A pack is a **ZIP with `pack.json` and data files**. The same Rust loader valida
 | `transliteration` | `scheme.json` | Categorised rules; no standard preserves these ranking categories |
 | `input_method` | manifest only | A typing style combining a layout, optional transliteration and dictionary |
 | `kaomoji` | `kaomoji.json` | Categories of kaomoji |
+| `speech_to_text` | `model.bin` | whisper.cpp GGML speech model, stored uncompressed; see [voice.md](voice.md) |
 
-UI labels, translations of settings, rendering and typing behaviour belong in platform code. Content belongs in packs. Voice/model kinds are not implemented here.
+UI labels, translations of settings, rendering and typing behaviour belong in platform code. Content belongs in packs. Speech models are packs too, but up to 192 MiB, stream-verified on disk and kept out of the typing pack store ([voice.md](voice.md)).
 
 ## Manifest
 

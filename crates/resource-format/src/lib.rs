@@ -16,6 +16,7 @@
 //! | `kaomoji` | `kaomoji.json` | ours |
 //! | `cldr_data` | `numberingSystems.json`, `numbers/<lang>.json` | CLDR JSON |
 //! | `theme` | `tokens.json` | W3C Design Tokens 2025.10 + Material 3 roles |
+//! | `speech_to_text` | `model.bin` | whisper.cpp GGML (see [`speech`]) |
 //!
 //! This crate reads and validates packs (and writes them, for tools), so every platform accepts
 //! and rejects exactly the same files.
@@ -27,6 +28,7 @@ pub mod emoji;
 pub mod index;
 pub mod layout;
 pub mod literal;
+pub mod speech;
 pub mod theme;
 
 use std::collections::{HashMap, HashSet};
@@ -42,6 +44,7 @@ pub use layout::{
     Composition, FrameAction, FrameKey, KeyAction, KeyboardLayout, LayoutInput, LayoutKey, LayoutOptions, LayoutPage,
     LayoutRole, LayoutRow, ShiftedKey,
 };
+pub use speech::{SpeechOptions, WhisperHeader};
 pub use theme::{Appearance, Theme, ThemeOptions};
 
 pub const FORMAT_VERSION: u32 = 2;
@@ -85,10 +88,7 @@ pub enum ResourceKind {
 impl ResourceKind {
     /// Engine ABI this runtime supports for the kind, or `None` if it can't be loaded yet.
     pub fn supported_abi(self) -> Option<u32> {
-        match self {
-            Self::SpeechToText => None,
-            _ => Some(1),
-        }
+        Some(1)
     }
 
     /// Payload files a pack of this kind must have.
@@ -102,7 +102,8 @@ impl ResourceKind {
             Self::Kaomoji => &["kaomoji.json"],
             Self::CldrData => &["numberingSystems.json"],
             Self::Theme => &["tokens.json"],
-            Self::InputMethod | Self::SpeechToText => &[],
+            Self::SpeechToText => &[speech::MODEL_FILE],
+            Self::InputMethod => &[],
         }
     }
 }
@@ -194,6 +195,8 @@ pub struct Manifest {
     pub dictionary: Option<DictionaryOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<ThemeOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speech_to_text: Option<SpeechOptions>,
 }
 
 const ISO_15924: &str = include_str!("../data/iso15924.txt");
@@ -349,6 +352,14 @@ impl Manifest {
         section(self.input_method.is_some(), "input_method", ResourceKind::InputMethod)?;
         section(self.dictionary.is_some(), "dictionary", ResourceKind::Dictionary)?;
         section(self.theme.is_some(), "theme", ResourceKind::Theme)?;
+        section(self.speech_to_text.is_some(), "speech_to_text", ResourceKind::SpeechToText)?;
+        if let Some(speech) = &self.speech_to_text {
+            speech.validate()?;
+            // A multilingual model describes no single language/script of its own.
+            if self.language.is_some() {
+                return Err(ValidationError::new("language", "speech_to_text packs list languages in speech_to_text.languages"));
+            }
+        }
         if let Some(method) = &self.input_method {
             self.validate_input_method(method)?;
         }
@@ -526,6 +537,8 @@ pub enum Payload {
     Kaomoji(KaomojiList),
     CldrData(NumberingData),
     Theme(Theme),
+    /// Metadata only: the model bytes are never kept in memory by the pack store.
+    SpeechToText(WhisperHeader),
 }
 
 #[derive(Debug, Clone)]
@@ -660,7 +673,10 @@ impl Pack {
                 }
                 Payload::Theme(theme)
             },
-            ResourceKind::SpeechToText => unreachable!("refused by the manifest check"),
+            ResourceKind::SpeechToText => Payload::SpeechToText(speech::parse_whisper_header(
+                required(speech::MODEL_FILE),
+                manifest.speech_to_text.as_ref().expect("validated"),
+            )?),
         })
     }
 

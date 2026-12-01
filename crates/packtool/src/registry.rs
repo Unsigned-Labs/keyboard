@@ -7,8 +7,9 @@ use std::{
     path::Path,
 };
 use unsigned_resource_format::{
-    container::{sha256_hex, write_zip, MAX_PACK_BYTES},
-    Pack, Requirement, ResourceKind, MANIFEST,
+    container::{sha256_hex, write_zip, write_zip_storing, MAX_PACK_BYTES},
+    speech::{open_speech_pack, MAX_SPEECH_PACK_BYTES, MODEL_FILE},
+    Pack, Payload, Requirement, ResourceKind, MANIFEST,
 };
 
 #[derive(Serialize)]
@@ -35,19 +36,20 @@ struct Source {
     bytes: Vec<u8>,
 }
 
+/// Reads at most the speech-model limit; [`source`] applies the 32 MiB limit to other kinds.
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if !metadata.is_file() || metadata.len() > MAX_PACK_BYTES {
+    if !metadata.is_file() || metadata.len() > MAX_SPEECH_PACK_BYTES {
         return Err(format!("unsafe or oversized file {}", path.display()));
     }
     let mut bytes = Vec::new();
     File::open(path)
         .map_err(|e| e.to_string())?
-        .take(MAX_PACK_BYTES + 1)
+        .take(MAX_SPEECH_PACK_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_PACK_BYTES {
-        return Err("file exceeds 32 MiB".into());
+    if bytes.len() as u64 > MAX_SPEECH_PACK_BYTES {
+        return Err("file exceeds the speech model limit".into());
     }
     Ok(bytes)
 }
@@ -62,13 +64,14 @@ fn source(path: &Path) -> Result<Source, String> {
     let bytes = if path.is_dir() {
         let manifest = unsigned_resource_format::Manifest::parse(&read(&path.join(MANIFEST))?)
             .map_err(|e| e.to_string())?;
+        let limit = if manifest.kind == ResourceKind::SpeechToText { MAX_SPEECH_PACK_BYTES } else { MAX_PACK_BYTES };
         if manifest.files.len() >= 64
             || manifest
                 .files
                 .iter()
                 .map(|f| f.size)
                 .try_fold(0u64, |n, size| n.checked_add(size))
-                .is_none_or(|n| n > MAX_PACK_BYTES)
+                .is_none_or(|n| n > limit)
         {
             return Err("source pack exceeds container limits".into());
         }
@@ -89,15 +92,33 @@ fn source(path: &Path) -> Result<Source, String> {
             }
             let data = read(&path.join(&file.path))?;
             total += data.len() as u64;
-            if total > MAX_PACK_BYTES {
+            if total > limit {
                 return Err("source pack exceeds container limits".into());
             }
             files.push((file.path.clone(), data));
         }
-        write_zip(&files).map_err(|e| e.to_string())?
+        if manifest.kind == ResourceKind::SpeechToText {
+            // Stored, so clients read the model in place instead of extracting a copy.
+            write_zip_storing(&files, &[MODEL_FILE]).map_err(|e| e.to_string())?
+        } else {
+            write_zip(&files).map_err(|e| e.to_string())?
+        }
     } else {
         read(path)?
     };
+    let peeked = unsigned_resource_format::container::peek_manifest(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    if peeked.kind == ResourceKind::SpeechToText {
+        // Same streamed verification the apps run before installing a model.
+        let speech = open_speech_pack(std::io::Cursor::new(&bytes)).map_err(|e| format!("{}: {e}", path.display()))?;
+        if !speech.manifest.requires.is_empty() {
+            return Err(format!("{}: speech models cannot require other packs", path.display()));
+        }
+        let pack = Pack { manifest: speech.manifest, payload: Payload::SpeechToText(speech.header) };
+        return Ok(Source { pack, bytes });
+    }
+    if bytes.len() as u64 > MAX_PACK_BYTES {
+        return Err(format!("{}: file exceeds 32 MiB", path.display()));
+    }
     let pack = Pack::from_zip(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(Source { pack, bytes })
 }
@@ -151,6 +172,7 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
     }
     let mut sources = Vec::new();
     let mut total = 0usize;
+    // Sources are held in memory while the closure is checked; keep the whole run bounded.
     for path in paths {
         let item = source(&path)?;
         total = total.saturating_add(item.bytes.len());
@@ -186,6 +208,9 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
         closure(item, &sources, &mut chosen, &mut BTreeSet::new())?;
         if chosen.len() > 64 {
             return Err("install closure exceeds 64 packs".into());
+        }
+        if m.kind == ResourceKind::SpeechToText {
+            continue; // verified by open_speech_pack; no dependencies, not a typing-store pack
         }
         // The exact shared resolver checks payload/dependency kinds, scripts and cross-references too.
         let mut manager = transliterator::manager::PackManager::new();
@@ -225,6 +250,7 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
             let hash = sha256_hex(&item.bytes);
             let target = out.join("objects").join(format!("{hash}.zip"));
             if target.exists() {
+                // Objects are immutable; compare the whole file (speech packs included).
                 if sha256_hex(&read(&target)?) != hash {
                     return Err("existing object is corrupt".into());
                 }
@@ -236,7 +262,10 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
                 version: m.version.clone(),
                 kind: m.kind,
                 name: m.name.clone(),
-                languages: m.language.clone().into_iter().collect(),
+                languages: match &m.speech_to_text {
+                    Some(speech) => speech.languages.clone(),
+                    None => m.language.clone().into_iter().collect(),
+                },
                 dependencies: m.requires.clone(),
                 size: item.bytes.len(),
                 sha256: hash,

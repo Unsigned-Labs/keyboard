@@ -340,3 +340,24 @@ fn a_damaged_import_on_disk_is_skipped_at_start() {
     assert!(manager.add_imported(b"not a zip".to_vec()).is_err());
     assert!(manager.build_store().get("in.unsigned.input.en").is_some());
 }
+
+#[test]
+fn voice_models_are_not_imported_into_the_typing_store() {
+    let mut model = 0x6767_6d6cu32.to_le_bytes().to_vec();
+    for value in [51865i32, 1500, 384, 6, 4, 448, 384, 6, 4, 80, 1008] {
+        model.extend_from_slice(&value.to_le_bytes());
+    }
+    let mut manifest: Manifest = serde_json::from_value(serde_json::json!({
+        "format_version": 2, "id": "org.example.voice", "kind": "speech_to_text", "version": "1.0.0",
+        "name": "Voice", "license": "MIT", "engine": {"abi": 1},
+        "speech_to_text": {"format": "whisper.cpp-ggml", "languages": ["en"]}
+    })).unwrap();
+    manifest.files = vec![];
+    let bytes = build_pack(manifest, vec![("model.bin".into(), model)]).unwrap().1;
+    let mut manager = bundled();
+    let before = manager.state_json();
+    assert!(manager.plan_import(&bytes).unwrap_err().contains("voice model"));
+    assert!(manager.import(&bytes, true).is_err());
+    assert!(manager.add_imported(bytes).is_err());
+    assert_eq!(manager.state_json(), before);
+}
