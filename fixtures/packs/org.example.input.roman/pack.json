@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "id": "org.example.input.roman",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "Romanized (fixture)",
+  "language": "qaa",
+  "script": "Latn",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "org.example.layout.letters",
+      "version": "^1.0.0"
+    },
+    {
+      "id": "org.example.dictionary.roman",
+      "version": "^1.0.0",
+      "optional": true
+    },
+    {
+      "id": "org.example.dictionary.latin",
+      "version": "^1.0.0",
+      "optional": true
+    }
+  ],
+  "input_method": {
+    "name": "Romanized (fixture)",
+    "short_label": "R",
+    "layout": "org.example.layout.letters",
+    "dictionary": "org.example.dictionary.roman",
+    "secondary_dictionaries": ["org.example.dictionary.latin"]
+  }
+}

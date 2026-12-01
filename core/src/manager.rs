@@ -599,6 +599,17 @@ fn method_problem(pack: &Pack, method: &unsigned_resource_format::InputMethod, p
             _ => {}
         }
     }
+    // Other languages' lists are fine, other scripts are not.
+    let script = |m: &Manifest| m.script.as_deref().map(str::to_ascii_lowercase);
+    for id in &method.secondary_dictionaries {
+        match packs.get(id) {
+            Some(d) if d.kind() != ResourceKind::Dictionary => return Some(format!("{id} isn't a word list")),
+            Some(d) if script(&d.manifest) != script(&pack.manifest) => {
+                return Some(format!("the secondary word list {id} is in another script"))
+            }
+            _ => {}
+        }
+    }
     None
 }
 

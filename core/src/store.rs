@@ -24,6 +24,8 @@ struct WordList {
     /// Lookup key → (never suggest, offensive).
     flags: HashMap<String, (bool, bool)>,
     bigrams: HashMap<String, HashMap<String, u64>>,
+    /// Spelling groups, when the list has a spelling key.
+    spellings: Option<crate::spelling::Spellings>,
 }
 
 /// Active packs by id.
@@ -73,13 +75,21 @@ impl PackStore {
                 }
                 // The words live in the sorted lookup table only.
                 let words = std::mem::take(&mut dictionary.words);
+                let lookup = Dictionary::new(&words, canonical);
+                let spellings = pack
+                    .manifest
+                    .dictionary
+                    .as_ref()
+                    .and_then(|d| d.spelling_key.clone())
+                    .map(|key| crate::spelling::Spellings::new(key, &lookup));
                 self.words.insert(
                     info.id.clone(),
                     WordList {
-                        lookup: Dictionary::new(&words, canonical),
+                        lookup,
                         canonical_apostrophe: canonical,
                         flags,
                         bigrams: std::mem::take(&mut dictionary.bigrams),
+                        spellings,
                     },
                 );
             }
@@ -365,16 +375,29 @@ impl PackStore {
         self.word_list(im)
     }
 
-    /// The word list of a Latin-script input method without a scheme.
-    pub(crate) fn latin_dictionary(&self, method: &str) -> Option<&Dictionary> {
-        self.latin_words(method).map(|list| &list.lookup)
+    /// A word list with its spelling groups, plus the secondary lists the method accepts.
+    fn lexicon<'a>(&'a self, im: &'a InputMethod, list: &'a WordList) -> crate::spelling::Lexicon<'a> {
+        crate::spelling::Lexicon {
+            words: &list.lookup,
+            spellings: list.spellings.as_ref(),
+            secondary: im.secondary_dictionaries.iter().filter_map(|id| self.words.get(id)).map(|l| &l.lookup).collect(),
+        }
+    }
+
+    /// The word lists of a Latin-script input method without a scheme.
+    pub(crate) fn latin_lexicon(&self, method: &str) -> Option<crate::spelling::Lexicon<'_>> {
+        let (_, im) = self.input_method(method)?;
+        Some(self.lexicon(im, self.latin_words(method)?))
     }
 
     /// The Latin-script word list in use for a language (primary subtag), for spell checking.
+    /// Romanized lists (with a spelling key) are left out: most valid spellings of a romanized
+    /// language are not in any list, so marking unlisted ones as typos would mark valid words.
     pub(crate) fn latin_dictionary_for_language(&self, language: &str) -> Option<&Dictionary> {
         let mut ids: Vec<&String> = self
             .words
             .keys()
+            .filter(|id| self.words[*id].spellings.is_none())
             .filter(|id| {
                 self.packs.get(*id).is_some_and(|p| {
                     p.manifest.script.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Latn"))
@@ -410,13 +433,14 @@ impl PackStore {
             .is_some_and(|list| crate::correction::prefer_adjacent(&list.lookup, prefix, primary, alternate))
     }
 
-    /// A high-confidence correction for a Latin input method, not a completion.
+    /// A high-confidence correction for a Latin input method, not a completion: never for a
+    /// word in its list or a secondary list; with a spelling key, to the usual spelling.
     pub fn latin_correction(&self, method: &str, typed: &str) -> Option<String> {
         let (_, im) = self.input_method(method)?;
         if im.transliteration.is_some() {
             return None;
         }
-        crate::correction::latin(&self.word_list(im)?.lookup, typed)
+        crate::correction::latin_lexicon(&self.lexicon(im, self.word_list(im)?), typed)
     }
 
     /// Correct a probable repeated key or adjacent transposition without changing known readings.
@@ -475,7 +499,12 @@ impl PackStore {
         let mut scores: HashMap<String, u64> = HashMap::new();
         if let Some(list) = self.input_method(method).and_then(|(_, im)| self.word_list(im)) {
             let key = word_lookup_key(list.canonical_apostrophe, &previous.to_lowercase());
-            if let Some(pairs) = list.bigrams.get(previous).or_else(|| list.bigrams.get(&key)) {
+            // Another spelling of a word with listed pairs shares them (`kemun` -> `kemon`'s).
+            let other_spelling = || {
+                let (group, _) = list.spellings.as_ref()?.group(&key)?;
+                group.iter().find_map(|(word, _)| list.bigrams.get(word))
+            };
+            if let Some(pairs) = list.bigrams.get(previous).or_else(|| list.bigrams.get(&key)).or_else(other_spelling) {
                 scores.extend(pairs.iter().map(|(word, count)| (word.clone(), *count)));
             }
         }

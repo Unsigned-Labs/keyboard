@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 
+use crate::spelling::Lexicon;
 use crate::store::PackStore;
 use crate::Dictionary;
 
@@ -103,23 +104,67 @@ fn corrections(dictionary: &Dictionary, word: &str, limit: usize, exclude: &[Str
 /// What the suggestion strip shows: the typed text first (it stays unless a suggestion is
 /// tapped), then completions by frequency, then one-edit corrections when nothing completes.
 pub fn compose(dictionary: Option<&Dictionary>, typed: &str, limit: usize) -> Vec<String> {
+    let lexicon = dictionary.map(|words| Lexicon { words, spellings: None, secondary: vec![] });
+    compose_lexicon(lexicon.as_ref(), typed, limit)
+}
+
+/// [`compose`] for a word list with spelling groups and secondary lists: after the typed text
+/// come the usual spellings of the typed word (only more common ones when the typed spelling is
+/// itself known), then completions of the list by text or by spelling key (by text only when
+/// the typed text is a word of a secondary list only, such as English), then one-edit
+/// corrections, and last, when the typed text is not a word of the list and there is room,
+/// completions from the secondary lists.
+pub(crate) fn compose_lexicon(lexicon: Option<&Lexicon>, typed: &str, limit: usize) -> Vec<String> {
     if limit == 0 || typed.is_empty() {
         return vec![];
     }
     let prefix = normalize(typed);
-    let Some(dictionary) = dictionary else {
+    let Some(lexicon) = lexicon else {
         return vec![typed.to_string()];
     };
+    let dictionary = lexicon.words;
     if !(2..=MAX_WORD_LENGTH).contains(&prefix.chars().count()) || limit == 1 {
         return vec![typed.to_string()];
     }
-    let completions: Vec<String> =
-        dictionary.completions(&prefix, limit - 1).into_iter().map(|(w, _)| w.to_string()).collect();
-    let mut more = completions.clone();
-    if prefix.chars().count() >= 3 && dictionary.count(&prefix).is_none() && completions.len() < limit - 1 {
-        more.extend(corrections(dictionary, &prefix, limit - 1, &completions));
+    let room = limit - 1;
+    let mut more: Vec<String> = Vec::new();
+    let take = |more: &mut Vec<String>, word: &str| {
+        if word != prefix && !more.iter().any(|w| w == word) {
+            more.push(word.to_string());
+        }
+    };
+    let own = dictionary.count(&prefix);
+    // An English word typed in a romanized style is not a misspelt romanized word.
+    let other_language = own.is_none() && lexicon.secondary.iter().any(|d| d.count(&prefix).is_some());
+    let spellings = lexicon.spellings.filter(|_| !other_language);
+    if let Some(spellings) = spellings {
+        for (word, count) in spellings.group(&prefix).map(|(group, _)| group).unwrap_or_default().iter().take(2) {
+            if own.is_none_or(|own| *count > own) {
+                take(&mut more, word);
+            }
+        }
     }
-    more.truncate(limit - 1);
+    let mut completions = dictionary.completions(&prefix, room);
+    if let Some(spellings) = spellings {
+        completions.extend(spellings.completions(&prefix, room));
+        completions.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    }
+    for (word, _) in completions {
+        take(&mut more, word);
+    }
+    if prefix.chars().count() >= 3 && dictionary.count(&prefix).is_none() && more.len() < room {
+        let found = corrections(dictionary, &prefix, room, &more);
+        more.extend(found);
+    }
+    for secondary in lexicon.secondary.iter().filter(|_| own.is_none()) {
+        if more.len() >= room {
+            break;
+        }
+        for (word, _) in secondary.completions(&prefix, room) {
+            take(&mut more, word);
+        }
+    }
+    more.truncate(room);
     std::iter::once(typed.to_string()).chain(more.iter().map(|w| match_case_and_apostrophe(w, typed))).collect()
 }
 
@@ -154,9 +199,10 @@ fn primary_language(tag: &str) -> String {
 }
 
 impl PackStore {
-    /// Suggestions for a Latin input method (see [`compose`]).
+    /// Suggestions for a Latin input method (see [`compose`]); with a spelling key and
+    /// secondary word lists as described in [`compose_lexicon`].
     pub fn latin_compose(&self, method: &str, typed: &str, limit: usize) -> Vec<String> {
-        compose(self.latin_dictionary(method), typed, limit)
+        compose_lexicon(self.latin_lexicon(method).as_ref(), typed, limit)
     }
 
     /// Spell check `text` for a locale (`en`, `en-US`, `en_US`) with a Latin word list in use for

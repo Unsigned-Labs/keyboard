@@ -11,6 +11,7 @@ pub mod latin;
 pub mod emoji;
 pub mod manager;
 pub mod store;
+mod spelling;
 pub mod text;
 pub mod translation;
 pub mod transliterator;

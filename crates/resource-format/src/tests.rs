@@ -222,6 +222,7 @@ fn input_methods_list_their_parts_as_requirements() {
         layout: "in.unsigned.layout.qwerty".into(),
         transliteration: Some("in.unsigned.transliteration.as".into()),
         dictionary: Some("in.unsigned.dictionary.as".into()),
+        secondary_dictionaries: vec![],
         capitalized_words: vec![],
         full_stop: Some("।".into()),
         autospace_after: None,
@@ -235,6 +236,37 @@ fn input_methods_list_their_parts_as_requirements() {
     m.validate().unwrap();
     m.requires[0].version = "one".into();
     assert!(m.validate().unwrap_err().to_string().contains("SemVer range"));
+}
+
+#[test]
+fn secondary_word_lists_are_optional_requirements_listed_once() {
+    let mut m = manifest(ResourceKind::InputMethod);
+    m.language = Some("hi".into());
+    m.script = Some("Latn".into());
+    let requirement = |id: &str, optional| Requirement { id: id.into(), version: "^1.0.0".into(), optional };
+    m.input_method = Some(InputMethod {
+        name: "Hindi (Latin)".into(),
+        short_label: None,
+        layout: "org.example.layout.letters".into(),
+        transliteration: None,
+        dictionary: Some("org.example.dictionary.roman".into()),
+        secondary_dictionaries: vec!["org.example.dictionary.latin".into()],
+        capitalized_words: vec![],
+        full_stop: None,
+        autospace_after: None,
+    });
+    m.requires = vec![requirement("org.example.layout.letters", false), requirement("org.example.dictionary.roman", true)];
+    assert!(m.validate().unwrap_err().to_string().contains("org.example.dictionary.latin must also be listed"));
+    m.requires.push(requirement("org.example.dictionary.latin", false));
+    assert_eq!(
+        m.validate().unwrap_err().to_string(),
+        "input_method.secondary_dictionaries[0]: the requires entry for org.example.dictionary.latin must have optional: true"
+    );
+    m.requires[2].optional = true;
+    m.validate().unwrap();
+    let method = m.input_method.as_mut().unwrap();
+    method.secondary_dictionaries.push("org.example.dictionary.roman".into());
+    assert_eq!(m.validate().unwrap_err().to_string(), "input_method.secondary_dictionaries[1]: lists a word list twice");
 }
 
 #[test]

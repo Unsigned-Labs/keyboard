@@ -142,6 +142,29 @@ Quantising source counts to 256 bins can reorder near-tied candidates. To preser
 
 The supplement cannot introduce a word, pair or flag: each count must be positive and quantise to its existing AOSP frequency bin. It is precision metadata, not an alternative word-list payload. Without it the standard list works alone using reconstructed counts. Bundled dictionaries and editor exports preserve source counts this way.
 
+### Spelling variants (romanized word lists)
+
+A Latin word list for a language usually written in another script (romanized Assamese, Bangla, Hindi) has several accepted spellings per word: `kemon`/`kemun`, `accha`/`achha`, `khobor`/`khabar`. Optional manifest metadata `dictionary.spelling_key` says which spellings are the same word. There is no standard for this, so it is our own small format, written in the manifest:
+
+```json
+"dictionary": {
+  "frequency_scale": 0.05,
+  "spelling_key": {"collapse_repeats": true, "rules": [["ee", "i"], ["sh", "s"], ["ph", "f"], ["a$", ""]]}
+}
+```
+
+A word's key is the lower-cased word rewritten by each rule in order (`[from, to]`, every occurrence left to right; `^`/`$` anchor `from` at the start/end). With `collapse_repeats`, a run of one repeated letter becomes one letter after every rule, so a first rule still sees `ee` while later ones see `kyaa` as `kya`. Rules are 1–8 lower-case letters into 0–8, at most 128. Words with the same key are spellings of one word. The engine (every platform) then:
+
+- suggests: after the typed text, the most common spellings with the same key (only more common ones when the typed spelling is listed itself), then completions by text or by key (rules anchored with `$` wait for the end of the word), then one-edit corrections. A typed word found only in a secondary list (English, below) gets no respelling by key;
+- autocorrects on Space only a misspelling: listed spellings and unlisted spellings with a listed key are variants and stay as typed (the strip offers the usual spelling). For anything else a word one edit away is considered, more strictly than for English because romanized words are dense: the first letter stays, the typed word has at least 4 letters, every candidate stands for its whole group (the uses of all spellings add up), and the winning group must be used at least once in about 60,000 words of the list and clearly beat the next one. A listed spelling is never changed to another one;
+- predicts the next word from the pairs of any spelling of the previous word.
+
+The key belongs to the word list, so a dictionary without one keeps plain one-edit behaviour (English).
+
+### Secondary word lists
+
+People mix languages that share a script: English words in romanized Hindi chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.
+
 ## Themes, emoji and other content
 
 Theme manifests declare light/dark appearance. DTCG color tokens use sRGB components/alpha and may alias other tokens. Android maps `md.sys.color.*` and `keyboard.*` roles to the view; see bundled light/dark packs for the full set. Cyclic/unresolved aliases are errors. Emoji groups use Unicode group IDs (for example `smileys_emotion` and `people_body`); group labels are Android UI strings. Annotation packs add language-specific names/search keywords. Emoji-test keycap `#` is content, not a comment.

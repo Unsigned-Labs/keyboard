@@ -1,0 +1,12 @@
+dictionary=main:qaa-Latn,locale=qaa-Latn,description=Synthetic romanized test fixture,version=1
+ word=phalina,f=220
+  bigram=toru,f=150
+ word=toru,f=200
+ word=vemor,f=200
+ word=kelapo,f=180
+ word=minto,f=170
+ word=sudeka,f=160
+ word=falina,f=150
+ word=doma,f=140
+ word=mmada,f=130
+ word=vemur,f=120

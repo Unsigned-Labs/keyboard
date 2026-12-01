@@ -1,8 +1,14 @@
+use crate::spelling::Lexicon;
 use crate::Dictionary;
 use std::collections::HashMap;
 
 /// One ASCII edit; bounded by the caller. Transpositions cost less than substitutions.
 fn edits(input: &str, alphabet: &[char]) -> HashMap<String, f64> {
+    edits_from(input, alphabet, 0)
+}
+
+/// [`edits`] that leave the first `keep` letters alone.
+fn edits_from(input: &str, alphabet: &[char], keep: usize) -> HashMap<String, f64> {
     let mut out = HashMap::new();
     let mut add = |word: String, cost: f64| {
         if word != input {
@@ -10,7 +16,7 @@ fn edits(input: &str, alphabet: &[char]) -> HashMap<String, f64> {
             *slot = f64::min(*slot, cost);
         }
     };
-    for i in 0..=input.len() {
+    for i in keep.min(input.len())..=input.len() {
         let (left, right) = input.split_at(i);
         for c in alphabet.iter().filter(|c| c.is_ascii_lowercase()) {
             add(format!("{left}{c}{right}"), 1.5);
@@ -32,14 +38,36 @@ fn edits(input: &str, alphabet: &[char]) -> HashMap<String, f64> {
 }
 
 pub(crate) fn confident(scores: HashMap<String, f64>, minimum: f64) -> Option<String> {
+    confident_by(scores, minimum, 0.9)
+}
+
+fn confident_by(scores: HashMap<String, f64>, minimum: f64, margin: f64) -> Option<String> {
     let mut scores: Vec<_> = scores.into_iter().collect();
     scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let (word, score) = scores.first()?;
-    (*score >= minimum && scores.get(1).is_none_or(|other| score - other.1 >= 0.9))
+    (*score >= minimum && scores.get(1).is_none_or(|other| score - other.1 >= margin))
         .then(|| word.clone())
 }
 
-pub fn latin(dict: &Dictionary, typed: &str) -> Option<String> {
+/// What a spelling the list doesn't have, but whose key it has, costs (`kemoon` for `kemon`).
+const SAME_KEY_COST: f64 = 0.5;
+/// Romanized words are dense (one edit from a word is often another word) and people type many
+/// words a list can't have, so corrections by edit are stricter than for English: the first
+/// letter is kept, the typed word has at least 4 letters, and the winning group must be used at
+/// least once in e^11 (about 60,000) words of the list and beat the next group by 1.0. Tuned on
+/// the Aksharantar validation split (tools/eval-romanized.py --split valid): about 98% of human
+/// spellings stay as typed there, close to the English keyboard on the same words.
+const KEPT_LETTERS: usize = 1;
+const MIN_EDIT_WORD: usize = 4;
+const EDIT_MARGIN: f64 = 1.0;
+const EDIT_MIN_SHARE: f64 = -11.0;
+
+/// A confident correction. Words in the list or a secondary list are never changed.
+/// Without spelling groups: a one-edit correction (English). With them, spellings of a listed
+/// word (same key) are variants and stay as typed too; anything else gets a stricter one-edit
+/// correction where every candidate stands for its group (the uses of all its spellings add up)
+/// and gives the group's most common spelling.
+pub(crate) fn latin_lexicon(lexicon: &Lexicon, typed: &str) -> Option<String> {
     if !(3..=24).contains(&typed.len())
         || !typed.bytes().all(|c| c.is_ascii_alphabetic())
         || typed.as_bytes()[1..].iter().any(u8::is_ascii_uppercase)
@@ -47,17 +75,42 @@ pub fn latin(dict: &Dictionary, typed: &str) -> Option<String> {
         return None;
     }
     let key = typed.to_ascii_lowercase();
-    if dict.count(&key).is_some() {
+    if lexicon.accepts(&key) {
         return None;
     }
-    let scores = edits(&key, dict.alphabet())
-        .into_iter()
-        .filter_map(|(word, cost)| {
-            let count = dict.count(&word)?;
-            Some((word, (count as f64).ln() - cost))
-        })
-        .collect();
-    let mut corrected = confident(scores, 2.2)?;
+    let dict = lexicon.words;
+    let mut corrected = match lexicon.spellings {
+        None => {
+            let scores = edits(&key, dict.alphabet())
+                .into_iter()
+                .filter_map(|(word, cost)| {
+                    let count = dict.count(&word)?;
+                    Some((word, (count as f64).ln() - cost))
+                })
+                .collect();
+            confident(scores, 2.2)?
+        }
+        Some(spellings) => {
+            let all = (spellings.total() as f64).ln();
+            match spellings.group(&key) {
+                // Another spelling of a listed word: a variant, kept (the strip offers the usual one).
+                Some(_) => return None,
+                _ if key.len() < MIN_EDIT_WORD => return None,
+                _ => {
+                    let mut groups: HashMap<String, f64> = HashMap::new();
+                    for (word, cost) in edits_from(&key, dict.alphabet(), KEPT_LETTERS) {
+                        let extra = if dict.count(&word).is_some() { 0.0 } else { SAME_KEY_COST };
+                        if let Some((group, total)) = spellings.group(&word) {
+                            let score = (total as f64).ln() - cost - extra;
+                            let slot = groups.entry(group[0].0.clone()).or_insert(score);
+                            *slot = f64::max(*slot, score);
+                        }
+                    }
+                    confident_by(groups, all + EDIT_MIN_SHARE, EDIT_MARGIN)?
+                }
+            }
+        }
+    };
     if typed.as_bytes()[0].is_ascii_uppercase() {
         corrected[..1].make_ascii_uppercase();
     }
@@ -110,9 +163,10 @@ mod tests {
         let dict = Dictionary::from_words(
             [("the", 500), ("ten", 400), ("tea", 450), ("name", 3)].map(|(w, n)| (w.into(), n)),
         );
-        assert_eq!(latin(&dict, "Teh").as_deref(), Some("The"));
+        let lexicon = Lexicon { words: &dict, spellings: None, secondary: vec![] };
+        assert_eq!(latin_lexicon(&lexicon, "Teh").as_deref(), Some("The"));
         for typed in ["name", "teq", "THE", "zxk9", "t", "teh's"] {
-            assert_eq!(latin(&dict, typed), None, "{typed}");
+            assert_eq!(latin_lexicon(&lexicon, typed), None, "{typed}");
         }
     }
 }

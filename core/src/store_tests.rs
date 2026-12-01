@@ -145,3 +145,89 @@ mod sources {
         assert!(store.input_alphabet("in.unsigned.transliteration.as").contains('\''));
     }
 }
+
+/// The synthetic romanized style: spelling key `oo`->`u`, `ph`->`f`, final `a` dropped, repeats
+/// collapsed; `phalina` is the common spelling of `falina`; English-like secondary list.
+const ROMAN: &str = "org.example.input.roman";
+
+fn roman(with_secondary: bool) -> PackStore {
+    let mut ids = vec!["org.example.layout.letters", "org.example.dictionary.roman", "org.example.input.roman"];
+    if with_secondary {
+        ids.push("org.example.dictionary.latin");
+    }
+    fixtures(&ids)
+}
+
+#[test]
+fn romanized_prefix_completes_every_spelling_most_common_first() {
+    assert_eq!(roman(true).latin_compose(ROMAN, "fal", 4), ["fal", "phalina", "falina"]);
+}
+
+#[test]
+fn a_listed_variant_is_kept_and_the_common_spelling_offered_after_it() {
+    let store = roman(true);
+    assert_eq!(store.latin_compose(ROMAN, "falina", 4), ["falina", "phalina"]);
+    assert_eq!(store.latin_compose(ROMAN, "phalina", 4), ["phalina"]);
+    assert_eq!(store.latin_correction(ROMAN, "falina"), None);
+}
+
+#[test]
+fn an_unlisted_spelling_of_a_listed_word_is_kept_and_the_common_one_offered() {
+    let store = roman(true);
+    assert_eq!(store.latin_correction(ROMAN, "phalinna"), None);
+    assert_eq!(store.latin_correction(ROMAN, "Falinaa"), None);
+    assert_eq!(store.latin_compose(ROMAN, "phalinna", 4), ["phalinna", "phalina", "falina"]);
+}
+
+#[test]
+fn space_corrects_a_misspelling_to_the_common_spelling_of_its_word() {
+    let store = roman(true);
+    assert_eq!(store.latin_correction(ROMAN, "phlaina").as_deref(), Some("phalina"));
+    // One edit from the less common spelling still gives the common one.
+    assert_eq!(store.latin_correction(ROMAN, "fqlina").as_deref(), Some("phalina"));
+    assert_eq!(store.latin_correction(ROMAN, "Phlaina").as_deref(), Some("Phalina"));
+}
+
+#[test]
+fn romanized_corrections_by_edit_keep_the_first_letter_and_skip_short_words() {
+    let store = roman(true);
+    assert_eq!(store.latin_correction(ROMAN, "kelpo").as_deref(), Some("kelapo"));
+    assert_eq!(store.latin_correction(ROMAN, "belapo"), None);
+    assert_eq!(store.latin_correction(ROMAN, "tor"), None);
+}
+
+#[test]
+fn words_of_a_secondary_list_are_never_corrected_and_complete_last() {
+    assert_eq!(roman(true).latin_correction(ROMAN, "mint"), None);
+    assert_eq!(roman(true).latin_compose(ROMAN, "mi", 4), ["mi", "minto", "mind", "mint"]);
+    assert_eq!(roman(true).latin_compose(ROMAN, "dom", 4), ["dom", "doma", "domain"]);
+    // Without the optional English-like list one edit would turn it into the romanized word.
+    assert_eq!(roman(false).latin_correction(ROMAN, "mint").as_deref(), Some("minto"));
+}
+
+#[test]
+fn the_spell_checker_does_not_judge_romanized_spellings() {
+    let store = roman(true);
+    assert_eq!(store.spell("qaa", "falina", 4).status, crate::latin::Spelling::Neutral);
+    assert_eq!(store.spell("qaa", "phalinna", 4).status, crate::latin::Spelling::Neutral);
+}
+
+#[test]
+fn a_typed_word_of_the_list_gets_no_secondary_completions() {
+    assert_eq!(roman(true).latin_compose(ROMAN, "doma", 4), ["doma"]);
+}
+
+#[test]
+fn a_typed_secondary_word_is_not_offered_a_romanized_respelling() {
+    // "mmada" has the key of the English-like "mad"; typing "mad" means the English word.
+    assert_eq!(roman(true).latin_compose(ROMAN, "mad", 4), ["mad"]);
+    assert_eq!(roman(false).latin_compose(ROMAN, "mad", 4), ["mad", "mmada"]);
+}
+
+#[test]
+fn another_spelling_of_a_word_shares_its_listed_pairs() {
+    let store = roman(true);
+    assert_eq!(store.next_words(ROMAN, "falina", &[], 3), ["toru"]);
+    assert_eq!(store.next_words(ROMAN, "Phalina", &[], 3), ["toru"]);
+    assert_eq!(store.next_words(ROMAN, "kelapo", &[], 3), Vec::<String>::new());
+}

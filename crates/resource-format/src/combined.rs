@@ -43,6 +43,74 @@ pub struct DictionaryOptions {
     /// is one character for lookups, so `নহ’লে` finds `নহ'লে`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub word_apostrophe: Option<WordApostrophe>,
+    /// Which spellings count as the same word (romanized lists: `kemon`, `kemun`, `kaemon`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spelling_key: Option<SpellingKey>,
+}
+
+/// A word's spelling key: the lower-cased word rewritten by `rules` in order. With
+/// `collapse_repeats`, runs of one repeated letter collapse to one letter after every rule (and at
+/// the end), so the first rule still sees doubled letters (`ee`) and later ones see `kyaa` as
+/// `kya`. Words with equal keys are spellings of one word. A rule `[from, to]` replaces every
+/// `from` left to right; a `from` starting with `^` or ending with `$` matches only at the start
+/// or end of the word.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SpellingKey {
+    #[serde(default)]
+    pub collapse_repeats: bool,
+    pub rules: Vec<(String, String)>,
+}
+
+pub const MAX_SPELLING_RULES: usize = 128;
+
+impl SpellingKey {
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        if self.rules.len() > MAX_SPELLING_RULES {
+            return Err(ValidationError::new("dictionary.spelling_key.rules", format!("at most {MAX_SPELLING_RULES} rules")));
+        }
+        if self.rules.is_empty() && !self.collapse_repeats {
+            return Err(ValidationError::new("dictionary.spelling_key", "needs rules or collapse_repeats"));
+        }
+        for (i, (from, to)) in self.rules.iter().enumerate() {
+            let path = format!("dictionary.spelling_key.rules[{i}]");
+            let core = from.strip_prefix('^').unwrap_or(from);
+            let core = core.strip_suffix('$').unwrap_or(core);
+            let plain = |text: &str| text.chars().all(|c| c.is_alphabetic() && c.to_lowercase().eq(std::iter::once(c)));
+            if core.is_empty() || !plain(core) || !plain(to) || core.chars().count() > 8 || to.chars().count() > 8 {
+                return Err(ValidationError::new(path, "rules rewrite 1-8 lower-case letters (optional ^ or $) into 0-8 lower-case letters"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The key of `word` (see [`SpellingKey`]).
+    pub fn key(&self, word: &str) -> String {
+        let collapse = |text: String| -> String {
+            if !self.collapse_repeats {
+                return text;
+            }
+            let mut collapsed = String::with_capacity(text.len());
+            for c in text.chars() {
+                if !collapsed.ends_with(c) || !c.is_alphabetic() {
+                    collapsed.push(c);
+                }
+            }
+            collapsed
+        };
+        let mut text = word.to_lowercase();
+        for (from, to) in &self.rules {
+            let (start, rest) = match from.strip_prefix('^') { Some(rest) => (true, rest), None => (false, from.as_str()) };
+            let (end, core) = match rest.strip_suffix('$') { Some(core) => (true, core), None => (false, rest) };
+            text = collapse(match (start, end) {
+                (false, false) => text.replace(core, to),
+                (true, false) => match text.strip_prefix(core) { Some(tail) => format!("{to}{tail}"), None => text },
+                (false, true) => match text.strip_suffix(core) { Some(head) => format!("{head}{to}"), None => text },
+                (true, true) => if text == core { to.clone() } else { text },
+            });
+        }
+        collapse(text)
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -72,6 +140,9 @@ pub fn parse(text: &str, options: &DictionaryOptions) -> Result<Dictionary, Vali
     let path = "words.combined";
     if !(options.frequency_scale > 0.0 && options.frequency_scale <= 1.0) {
         return Err(ValidationError::new("dictionary.frequency_scale", "must be above 0 and at most 1"));
+    }
+    if let Some(key) = &options.spelling_key {
+        key.validate()?;
     }
     let mut dictionary = Dictionary::default();
     let mut header = false;
@@ -227,7 +298,7 @@ mod tests {
     const LIST: &str = "dictionary=main:en,locale=en,description=Test,version=1\n word=hello,f=255\n  bigram=there,f=128\n word=there,f=128,originalFreq=128\n word=damn,f=60,possibly_offensive=true\n word=ain't,f=10,not_a_word=true\n  shortcut=is not,f=whitelist\n";
 
     fn options() -> DictionaryOptions {
-        DictionaryOptions { frequency_scale: 0.05, frequency_counts: None, word_apostrophe: None }
+        DictionaryOptions { frequency_scale: 0.05, frequency_counts: None, word_apostrophe: None, spelling_key: None }
     }
 
     #[test]
@@ -261,7 +332,7 @@ mod tests {
     fn source_counts_preserve_precision_inside_a_frequency_bin() {
         let original = Dictionary { words: HashMap::from([("hello".into(), 1000), ("there".into(), 999)]), ..Default::default() };
         let (text, scale) = write(&original, "en", "Test", 1);
-        let mut back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None }).unwrap();
+        let mut back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None, spelling_key: None }).unwrap();
         assert_eq!(back.words["there"], 1000); // 8-bit quantisation loses this distinction.
         apply_counts(&mut back, br#"{"words":{"hello":1000,"there":999}}"#, scale).unwrap();
         assert_eq!(back.words, original.words);
@@ -281,6 +352,45 @@ mod tests {
         }
     }
 
+    fn key(rules: &[(&str, &str)], collapse_repeats: bool) -> SpellingKey {
+        SpellingKey { collapse_repeats, rules: rules.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() }
+    }
+
+    #[test]
+    fn spelling_keys_rewrite_in_order_then_collapse_repeated_letters() {
+        let k = key(&[("ee", "i"), ("sh", "s"), ("a$", ""), ("^x", "s")], true);
+        assert_eq!(k.key("Meeraa"), "mir");
+        assert_eq!(k.key("kyaa"), k.key("kya"));
+        assert_eq!(k.key("kya"), "ky");
+        assert_eq!(k.key("shaadi"), "sadi");
+        assert_eq!(k.key("xomoy"), "somoy");
+        assert_eq!(k.key("axom"), "axom");
+        assert_eq!(k.key("accha"), "ach");
+        assert_eq!(key(&[], true).key("Kyaa"), "kya");
+        assert_eq!(key(&[("a", "o")], false).key("baat"), "boot");
+    }
+
+    #[test]
+    fn spelling_keys_are_bounded_lower_case_letter_rules() {
+        assert!(key(&[("ph", "f"), ("a$", ""), ("^x", "")], true).validate().is_ok());
+        for bad in [
+            key(&[], false),
+            key(&[("", "a")], true),
+            key(&[("^$", "a")], true),
+            key(&[("Ph", "f")], true),
+            key(&[("p h", "f")], true),
+            key(&[("ph", "F")], true),
+            key(&[("abcdefghi", "a")], true),
+            key(&[("a", "1")], true),
+        ] {
+            assert!(bad.validate().is_err(), "{bad:?}");
+        }
+        let many = SpellingKey { collapse_repeats: false, rules: vec![("a".into(), "b".into()); MAX_SPELLING_RULES + 1] };
+        assert!(many.validate().is_err());
+        let options = DictionaryOptions { spelling_key: Some(key(&[("Ph", "f")], false)), ..options() };
+        assert!(parse(LIST, &options).is_err());
+    }
+
     #[test]
     fn written_lists_read_back_with_the_same_ranking() {
         let mut d = Dictionary::default();
@@ -290,7 +400,7 @@ mod tests {
         d.flags.insert("কম".into(), vec![DictionaryFlag::Offensive]);
         let (text, scale) = write(&d, "as", "Assamese words", 1);
         assert!(text.starts_with("dictionary=main:as,locale=as,description=Assamese words,version=1\n word=আৰু,f=255\n"));
-        let back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None }).unwrap();
+        let back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None, spelling_key: None }).unwrap();
         for (w, c) in &d.words {
             let ratio = back.words[w] as f64 / *c as f64;
             assert!((0.97..1.03).contains(&ratio), "{w}: {} vs {c}", back.words[w]);
