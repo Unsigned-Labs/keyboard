@@ -5,7 +5,7 @@
     "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
     "weights_license": "MIT",
     "weights_license_source": "https://github.com/openai/whisper/blob/86098128c0b4f24f0e2aa2994de830614b474227/LICENSE (README: code and model weights are released under the MIT License)",
-    "quantization": "q8_0 files reproduce byte-for-byte with whisper-quantize from the pinned third_party/whisper.cpp submodule"
+    "quantization": "q8_0 files reproduce byte-for-byte with whisper-quantize from whisper.cpp b028db2ee0a4cba654c1699b0f5400d515227365, the commit bindings/voice/deps.cmake pins"
   },
   "packs": [
     {
