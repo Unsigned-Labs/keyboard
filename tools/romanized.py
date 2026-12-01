@@ -290,14 +290,16 @@ def consonant_letters(scheme, spelling_key):
 ATTESTED_SHARE = 0.7
 
 
-def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None):
+def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None, avoid=frozenset()):
     """Latin spellings of a native word with their share of its uses (summing to 1).
 
     Attested spellings (Aksharantar pairs for this word) share ATTESTED_SHARE equally; model
     spellings within `keep` x the best guess fill up to `limit` spellings and share the rest in
-    proportion to their probabilities (all of it when nothing is attested)."""
+    proportion to their probabilities (all of it when nothing is attested). Model spellings in
+    `avoid` (English words: a guessed `theyre` or `bengla` reads as English, not as the native
+    word) are left out; attested ones are kept."""
     attested = list(dict.fromkeys(attested))
-    guesses = [(s, p) for s, p in model.romanize(native, n=n, allowed=allowed) if s not in attested]
+    guesses = [(s, p) for s, p in model.romanize(native, n=n, allowed=allowed) if s not in attested and s not in avoid]
     best = guesses[0][1] if guesses else 0
     guesses = [(s, p) for s, p in guesses if p >= keep * best][:max(0, max(limit, len(attested)) - len(attested))]
     if not guesses and not attested:
@@ -308,19 +310,19 @@ def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None):
         rest, guessed = 0.0, 1.0
     shares = {s: (1.0 - rest) / len(attested) for s in attested}
     shares.update({s: rest * p / guessed for s, p in guesses})
-    return with_short_vowels(shares)
+    return with_short_vowels(shares, avoid)
 
 
 SHORT_VOWEL_SHARE = 0.4
 
 
-def with_short_vowels(shares):
+def with_short_vowels(shares, avoid=frozenset()):
     """Add the spelling of the most common one with doubled vowels written once (aapuni ->
     apuni, khaana -> khana), as people type in chats and Aksharantar's annotators rarely do; it
     takes SHORT_VOWEL_SHARE of that spelling's share. Nothing changes if it is already listed."""
     best = max(shares.items(), key=lambda kv: (kv[1], kv[0]))[0]
     short = re.sub(r"([aeiou])\1+", r"\1", best)
-    if short == best or short in shares:
+    if short == best or short in shares or short in avoid:
         return shares
     shares = dict(shares)
     shares[short] = shares[best] * SHORT_VOWEL_SHARE

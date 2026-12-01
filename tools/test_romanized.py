@@ -99,54 +99,72 @@ def entry(path):
 
 
 class GeneratorTests(unittest.TestCase):
+    def build(self, tmp, extra_native=False):
+        """Runs the generator on a synthetic Hindi setup; returns (result, sources dir)."""
+        sources = tmp / "sources"
+        packs = [
+            ("default", "in.unsigned.dictionary.hi", {"dictionary": {"frequency_scale": 0.05, "frequency_counts": "frequency-counts.json"}},
+             {"words.combined": "dictionary=main:hi\n word=कम,f=1\n word=मल,f=1\n word=लक,f=1\n",
+              "frequency-counts.json": json.dumps({"words": {"कम": 300, "मल": 200, "लक": 100},
+                                                   "bigrams": {"कम": {"मल": 2, "लक": 1}, "मल": {"कम": 1}}})}),
+            ("default", "in.unsigned.transliteration.hi", {}, {"scheme.json": json.dumps({"consonants": {"क": ["k"], "म": ["m"], "ल": ["l"]}})}),
+            ("default", "in.unsigned.dictionary.en", {"dictionary": {"frequency_scale": 0.05}},
+             {"words.combined": "dictionary=main:en\n word=lam,f=10\n"}),
+        ]
+        if extra_native:
+            packs.append(("extras", "in.unsigned.dictionary.hi.wikipedia",
+                          {"license": "CC-BY-SA-4.0", "name": "Hindi dictionary (Wikipedia)",
+                           "dictionary": {"frequency_scale": 0.05, "frequency_counts": "frequency-counts.json",
+                                          "extends": "in.unsigned.dictionary.hi"}},
+                          {"words.combined": "dictionary=main:hi\n word=लक,f=1\n",
+                           "frequency-counts.json": json.dumps({"words": {"लक": 50}, "bigrams": {"लक": {"लक": 3}}})}))
+        for group, pack, manifest, files in packs:
+            directory = sources / group / pack
+            directory.mkdir(parents=True)
+            for name, text in files.items():
+                (directory / name).write_text(text, encoding="utf-8")
+            (directory / "pack.json").write_text(json.dumps({
+                "id": pack, "version": "1.0.0", "license": "MIT", "attribution": "fixture", "name": "fixture",
+                "files": [entry(directory / name) for name in files]} | manifest, ensure_ascii=False), encoding="utf-8")
+        (sources / "default" / "catalog.json").write_text("{}")
+        downloads = tmp / "downloads"
+        (downloads / "aksharantar").mkdir(parents=True)
+        (downloads / "ldnoobw").mkdir()
+        records = [{"native word": n, "english word": l, "source": "IndicCorp"} for n, l in PAIRS * 3]
+        records += [{"native word": "लम", "english word": "lam", "source": "IndicCorp"},  # an English word: not trained on
+                    {"native word": "कम", "english word": "kaam", "source": "Dakshina"}]  # excluded source
+        write_zip(downloads / "aksharantar" / "hin.zip", {
+            "hin_train.json": "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
+            "hin_valid.json": json.dumps({"native word": "मल", "english word": "maal", "source": "AK-Freq"}, ensure_ascii=False) + "\n"})
+        offensive = downloads / "ldnoobw" / "hi"
+        offensive.write_text("maal\ntwo words\nnotaword\n", encoding="utf-8")
+        lock = tmp / "sources.json"
+        lock.write_text(json.dumps({
+            "aksharantar": {"name": "Aksharantar", "repository": "https://example.invalid/aks", "revision": "r1",
+                            "citation": "c", "license": "l", "sources_used": ["IndicCorp", "AK-Freq"],
+                            "sources_excluded": {"Dakshina": "share-alike"}, "splits_used": ["train", "valid"],
+                            "files": {"hi": entry(downloads / "aksharantar" / "hin.zip") | {"path": "hin.zip"}}},
+        }, ensure_ascii=False))
+        corpora_lock = tmp / "corpora.json"
+        corpora_lock.write_text(json.dumps({"ldnoobw": {"files": {"hi": entry(offensive) | {"url": "https://example.invalid/hi"}}}}))
+        env = dict(os.environ, UNSIGNED_PACK_SOURCES=str(sources), PYTHONDONTWRITEBYTECODE="1")
+        command = [sys.executable, str(GENERATOR), "hi", "--downloads", str(downloads), "--offline",
+                   "--sources", str(lock), "--corpora", str(corpora_lock)]
+        if extra_native:
+            command += ["--native", str(sources / "extras" / "in.unsigned.dictionary.hi.wikipedia")]
+        return subprocess.run(command, env=env, capture_output=True, text=True), sources
+
     def test_builds_a_romanized_pack_from_pinned_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            sources = tmp / "sources"
-            for pack, manifest, files in [
-                ("in.unsigned.dictionary.hi", {"dictionary": {"frequency_scale": 0.05, "frequency_counts": "frequency-counts.json"}},
-                 {"words.combined": "dictionary=main:hi\n word=कम,f=1\n word=मल,f=1\n word=लक,f=1\n",
-                  "frequency-counts.json": json.dumps({"words": {"कम": 300, "मल": 200, "लक": 100}})}),
-                ("in.unsigned.transliteration.hi", {}, {"scheme.json": json.dumps({"consonants": {"क": ["k"], "म": ["m"], "ल": ["l"]}})}),
-                ("in.unsigned.dictionary.en", {"dictionary": {"frequency_scale": 0.05}},
-                 {"words.combined": "dictionary=main:en\n word=lam,f=10\n"}),
-            ]:
-                directory = sources / "default" / pack
-                directory.mkdir(parents=True)
-                for name, text in files.items():
-                    (directory / name).write_text(text, encoding="utf-8")
-                (directory / "pack.json").write_text(json.dumps({
-                    "id": pack, "version": "1.0.0", "license": "MIT", "attribution": "fixture",
-                    "files": [entry(directory / name) for name in files], **manifest}, ensure_ascii=False), encoding="utf-8")
-            (sources / "default" / "catalog.json").write_text("{}")
-            downloads = tmp / "downloads"
-            (downloads / "aksharantar").mkdir(parents=True)
-            (downloads / "wikipedia").mkdir()
-            records = [{"native word": n, "english word": l, "source": "IndicCorp"} for n, l in PAIRS * 3]
-            records += [{"native word": "लम", "english word": "lam", "source": "IndicCorp"},  # an English word: not trained on
-                        {"native word": "कम", "english word": "kaam", "source": "Dakshina"}]  # excluded source
-            write_zip(downloads / "aksharantar" / "hin.zip", {
-                "hin_train.json": "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
-                "hin_valid.json": json.dumps({"native word": "मल", "english word": "maal", "source": "AK-Freq"}, ensure_ascii=False) + "\n"})
-            dump = downloads / "wikipedia" / "hiwiki-test.xml.bz2"
-            dump.write_bytes(bz2.compress("कम मल. कम मल कम लक\n".encode()))
-            lock = tmp / "sources.json"
-            lock.write_text(json.dumps({
-                "aksharantar": {"name": "Aksharantar", "repository": "https://example.invalid/aks", "revision": "r1",
-                                "citation": "c", "license": "l", "sources_used": ["IndicCorp", "AK-Freq"],
-                                "sources_excluded": {"Dakshina": "share-alike"}, "splits_used": ["train", "valid"],
-                                "files": {"hi": entry(downloads / "aksharantar" / "hin.zip") | {"path": "hin.zip"}}},
-                "wikipedia": {"license": "CC-BY-SA-4.0", "files": {"hi": {"url": "https://example.invalid/hiwiki-test.xml.bz2", **{k: v for k, v in entry(dump).items() if k != "path"}}}},
-            }, ensure_ascii=False))
-            out = tmp / "out"
-            env = dict(os.environ, UNSIGNED_PACK_SOURCES=str(sources), PYTHONDONTWRITEBYTECODE="1")
-            result = subprocess.run([sys.executable, str(GENERATOR), "hi", "--downloads", str(downloads), "--offline",
-                                     "--sources", str(lock), "--pack-dir", str(out)], env=env, capture_output=True, text=True)
+            result, sources = self.build(Path(tmp))
             self.assertEqual(result.returncode, 0, result.stderr)
+            out = sources / "default" / "in.unsigned.dictionary.hi.latin"
             manifest = json.loads((out / "pack.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["id"], "in.unsigned.dictionary.hi.latin")
-            self.assertEqual((manifest["language"], manifest["script"], manifest["license"]), ("hi", "Latn", "CC-BY-SA-4.0 AND CC-BY-4.0"))
+            # The licence follows the native list's (MIT in the fixture) plus Aksharantar's.
+            self.assertEqual((manifest["language"], manifest["script"], manifest["license"]), ("hi", "Latn", "MIT AND CC-BY-4.0"))
             self.assertEqual(manifest["dictionary"]["spelling_key"]["rules"][0], ["ee", "i"])
+            self.assertNotIn("extends", manifest["dictionary"])
             self.assertEqual(sorted(f["path"] for f in manifest["files"]), ["PROVENANCE.md", "words.combined"])
             text = (out / "words.combined").read_text(encoding="utf-8")
             words = read_combined(text, manifest["dictionary"]["frequency_scale"])
@@ -155,10 +173,32 @@ class GeneratorTests(unittest.TestCase):
             self.assertIn("maal", words)
             self.assertNotIn("kaam", words)
             self.assertGreater(words["kam"], words["lak"])
-            # Pairs counted only where words are separated by spaces: कम मल twice, मल कम once, कम लक once.
+            # Pairs come from the native list's counts: कम मल twice, कम लक once, मल कम once.
             self.assertIn(" word=kam,f=255\n  bigram=mal,", text)
+            # A word of the LDNOOBW Hindi list is flagged; multi-word entries are not words.
+            self.assertIn(" word=maal,f=", text)
+            self.assertRegex(text, r" word=maal,f=\d+,possibly_offensive=true\n")
+            self.assertNotRegex(text, r" word=kam,f=\d+,possibly_offensive")
             provenance = (out / "PROVENANCE.md").read_text(encoding="utf-8")
             self.assertIn("Dakshina: share-alike", provenance)
+            self.assertIn("LDNOOBW", provenance)
+
+    def test_latin_list_of_an_extending_native_list_extends_the_latin_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result, sources = self.build(Path(tmp), extra_native=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            # Optional like its native list: written to extras/, outside the default bundle.
+            out = sources / "extras" / "in.unsigned.dictionary.hi.latin.wikipedia"
+            manifest = json.loads((out / "pack.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["license"], "CC-BY-SA-4.0 AND CC-BY-4.0")
+            self.assertEqual(manifest["dictionary"]["extends"], "in.unsigned.dictionary.hi.latin")
+            self.assertEqual(manifest["requires"], [{"id": "in.unsigned.dictionary.hi.latin", "version": "^1.0.0"}])
+            text = (out / "words.combined").read_text(encoding="utf-8")
+            # Only spellings of the extending list's word लक (the attested lak first), none of कम/मल.
+            words = read_combined(text, manifest["dictionary"]["frequency_scale"])
+            self.assertEqual(max(words, key=words.get), "lak")
+            self.assertFalse({"kam", "mal", "maal"} & set(words))
+            self.assertIn("  bigram=lak,", text)
 
     def test_refuses_an_input_that_does_not_match_its_pin(self):
         with tempfile.TemporaryDirectory() as tmp:
