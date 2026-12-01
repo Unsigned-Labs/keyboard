@@ -25,3 +25,23 @@ execFileSync("cargo", [
   "run", "--quiet", "--release", "--manifest-path", path.join(repo, "crates", "packtool", "Cargo.toml"), "--",
   "build", packsDir, "--platform", "web",
 ], { stdio: "inherit" });
+
+// The site's downloads are build outputs of the other apps, never committed. Each is copied from
+// where its own build writes it; a missing one leaves its download link dead and is reported.
+const downloads = [
+  ["unsigned-keyboard.apk", "apps/android/app/build/outputs/apk/release/app-release.apk",
+    "the signed release APK (apps/android: ./gradlew assembleRelease with keystore.properties)"],
+  ["extension-chrome.zip", "apps/extension/package/extension-chrome.zip", "apps/extension: npm run package"],
+  ["extension-firefox.zip", "apps/extension/package/extension-firefox.zip", "apps/extension: npm run package"],
+  ["unsigned-keyboard-linux-1.0.0.tar.gz", "apps/linux/package/unsigned-keyboard-linux-1.0.0.tar.gz",
+    "apps/linux: ./build.sh && ./package.sh"],
+];
+for (const [name, source, how] of downloads) {
+  const target = path.join(publicDir, name);
+  fs.rmSync(target, { force: true });
+  if (fs.existsSync(path.join(repo, source))) {
+    fs.copyFileSync(path.join(repo, source), target);
+  } else {
+    console.warn(`public/${name} is missing: build ${how}; its download link is dead until then`);
+  }
+}

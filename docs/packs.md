@@ -59,22 +59,61 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
 - `files`: each payload's `path`, lowercase SHA-256 and byte `size`. `packtool hash` refreshes existing entries. Every referenced payload must be listed; paths must be relative, without `..`, absolute paths or backslashes.
 - `name` is a display string, not a map. Unknown manifest fields are rejected.
 
-## Build, validate and bundle
+## Where packs live
 
-Run from the repository root (Rust toolchain required):
+Pack sources are **not in this repository** (and models never are). They live in one plain directory outside git, for now without history; eventually every pack comes only from the [registry](registry.md). The repository keeps the schemas, validators, `packtool`, the generators in `tools/` (with their source lockfiles in `tools/data`), small synthetic test packs in `fixtures/packs` and the docs.
 
-```sh
-cargo run --manifest-path crates/packtool/Cargo.toml -- check packs
-cargo run --manifest-path crates/packtool/Cargo.toml -- hash packs/org.example.input.english
-cargo run --manifest-path crates/packtool/Cargo.toml -- zip packs/org.example.input.english english.zip
-cargo run --manifest-path crates/packtool/Cargo.toml -- build packs out/packs --platform android
+```text
+<pack sources>/
+  default/            packs every app build bundles (was packs/ in this repo)
+    catalog.json      which of them are unremovable; per platform the default method and excluded kinds
+    in.unsigned.*/    one directory per pack id: pack.json + payload files
+  extras/             optional packs no default build includes (was extras/packs/)
+    in.unsigned.*/
 ```
 
-`build` accepts `android`, `linux`, `web` and `extension`. It writes ZIPs and `index.json`, using `packs/catalog.json` for platform exclusions, the default method and unremovable IDs. The catalog is distribution policy, not a claim an imported manifest can make. Use `zip` for individual authored packs. Combine pack ZIPs with any ordinary ZIP utility; imports validate the entire proposed set before changing the live store. The web pack editor downloads this same ZIP-of-packs format and can open it again.
+Every build and every test that needs real packs reads that directory from **one setting, the environment variable `UNSIGNED_PACK_SOURCES`**:
+
+```sh
+export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
+```
+
+Android (Gradle `copyPacks`), the web app (`scripts/copy-assets.mjs` in `pnpm dev`/`build`/`test`), the extension build, `apps/linux/build.sh`, the CLI's `npm run packs` and the N-API test all call `packtool build`, which bundles `$UNSIGNED_PACK_SOURCES/default` as its `catalog.json` says. The data generators (`tools/build-dictionary.py`, `build-english-dictionary.py`, `build-emoji-data.py`, `build-optional-layouts.py`, `build-bangla-layouts.py`) write into the same directory. When the variable is unset, or the directory has no `default/catalog.json`, every one of them stops with the same message naming `UNSIGNED_PACK_SOURCES`. Android Studio needs the variable in its own environment (or start it from a shell that has it).
+
+Builds that cannot see a local directory (CI) use a reproducible archive of it: `tools/archive-pack-sources.sh <pack sources> <out.tar.gz>` prints its SHA-256; put the file at a URL of your choice and `tools/fetch-pack-sources.sh <url> <sha256> <dir>` downloads, verifies and unpacks it. The workflows read that URL and hash from the repository variables `UNSIGNED_PACK_SOURCES_URL` and `UNSIGNED_PACK_SOURCES_SHA256` (the Android workflow also takes them as inputs); without them they stop at "Fetch pack sources". No hosting location is configured yet.
+
+### Tests
+
+Unit tests use the synthetic packs in `fixtures/packs` (`org.example.*`: a few Latin keys, a five-consonant toy scheme, made-up word lists; not language data). Tests that pin real typing output need the real packs and are kept apart, so CI can run them whenever the pack sources are available:
+
+```sh
+cargo test --manifest-path core/Cargo.toml                                # fixtures only
+cargo test --manifest-path core/Cargo.toml --features pack-sources        # + real packs (parity, gestures, …)
+cargo test --manifest-path crates/packtool/Cargo.toml --features pack-sources
+cargo test --manifest-path bindings/android/Cargo.toml --features pack-sources
+python3 -m unittest discover -s tools                                     # fixtures only
+python3 -m unittest discover -s tools -p 'sources_test*.py'               # real packs
+```
+
+The web tests (`pnpm test`), the N-API test and the binding smoke tests run against packtool output, so they need the pack sources too.
+
+## Build, validate and bundle
+
+Run from the repository root (Rust toolchain required). `<pack sources>` is `$UNSIGNED_PACK_SOURCES`:
+
+```sh
+cargo run --manifest-path crates/packtool/Cargo.toml -- check
+cargo run --manifest-path crates/packtool/Cargo.toml -- hash <pack sources>/default/<pack id>
+cargo run --manifest-path crates/packtool/Cargo.toml -- zip <pack sources>/default/<pack id> pack.zip
+cargo run --manifest-path crates/packtool/Cargo.toml -- build out/packs --platform android
+cargo run --manifest-path crates/packtool/Cargo.toml -- build out/packs --platform linux --packs fixtures/packs
+```
+
+`check` and `build` default to `$UNSIGNED_PACK_SOURCES/default`; `check <dir>` and `build … --packs <dir>` take another directory of packs with its own `catalog.json`. `build` accepts `android`, `linux`, `web` and `extension`. It writes ZIPs and `index.json`, using that directory's `catalog.json` for platform exclusions, the default method and unremovable IDs. The catalog is distribution policy, not a claim an imported manifest can make. Use `zip` for individual authored packs. Combine pack ZIPs with any ordinary ZIP utility; imports validate the entire proposed set before changing the live store. The web pack editor downloads this same ZIP-of-packs format and can open it again.
 
 ## Layouts
 
-Use the bundled `packs/in.unsigned.layout.*` directories as working examples. The loader supports a validated CLDR Keyboard 3.0 subset: touch layers, keys, display labels, widths, gaps, long-press alternatives, layer switching and the supported consonant-following vowel transform. With explicit standard `<settings normalization="disabled"/>`, it also supports ordered simple-transform groups of literal Unicode/escaped literals and named markers (`\m{dead}`), including suffix deletion/replacement. Regex/captures, reordering, imports and explicit backspace transforms remain unsupported and are refused. Literal programs are bounded to 16 groups/4096 rules/128 atoms per rule. The shared direct-edit runtime implements the standard default backspace (one scalar and adjacent markers, whole emoji clusters), not an invented undo stack. The projection retains these groups and marker outputs through CLDR authoring roundtrips; clients must call the shared edit operation rather than commit marker-bearing key output directly.
+Use the bundled `default/in.unsigned.layout.*` pack sources as working examples. The loader supports a validated CLDR Keyboard 3.0 subset: touch layers, keys, display labels, widths, gaps, long-press alternatives, layer switching and the supported consonant-following vowel transform. With explicit standard `<settings normalization="disabled"/>`, it also supports ordered simple-transform groups of literal Unicode/escaped literals and named markers (`\m{dead}`), including suffix deletion/replacement. Regex/captures, reordering, imports and explicit backspace transforms remain unsupported and are refused. Literal programs are bounded to 16 groups/4096 rules/128 atoms per rule. The shared direct-edit runtime implements the standard default backspace (one scalar and adjacent markers, whole emoji clusters), not an invented undo stack. The projection retains these groups and marker outputs through CLDR authoring roundtrips; clients must call the shared edit operation rather than commit marker-bearing key output directly.
 
 Manifest `layout` has `input` (`latin` or `direct`), `role`, optional `numbering`, and a `frame` map. CLDR gap keys reserve positions for frame IDs; the manifest maps those IDs to platform actions (`shift`, `delete`, `enter`, `next_input_method`, `symbols`, `emoji`, `arrow`). Normal characters, space, long-press alternatives and layer switches stay in XML. The core projects the XML into the JSON layout renderers consume; clients must use returned page IDs/targets rather than assume names like `main` or `numbers`.
 
@@ -121,13 +160,13 @@ Borders use the standard DTCG dimension token `keyboard.border.width`, with a va
 
 `image` must name a hashed manifest file, have a safe relative PNG/JPEG path and a raster signature, and be at most 8 MiB. `brightness` is a finite number from 0 (black) to 1 (unaltered). All platforms validate and project this metadata through the core; Android renders it. The Android decoder additionally limits dimensions to 16,384 per side / 40 million source pixels and downsamples to at most 2,048 per side. The editor exports a metadata-free 1,280×720 crop. Disabled/removed selected themes fall back to the mandatory appearance pack without hardcoded colors.
 
-Optional authored themes live in `extras/packs`, outside every default build input. Build them individually with `packtool zip`; they are not a registry or network feature.
+Optional authored themes live in the pack sources' `extras/`, outside every default build input. Build them individually with `packtool zip` (see [optional-packs.md](optional-packs.md)); they are not a registry or network feature.
 
 ### Optional native touch layouts
 
-`extras/packs` also contains separately importable Assamese/Bangla/Hindi InScript and Bangla Probhat touch adaptations of pinned, LGPL-2.1-or-later m17n source maps, each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. `extras/native-layouts.md` specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
+The pack sources' `extras/` also contains separately importable Assamese/Bangla/Hindi InScript and Bangla Probhat touch adaptations of pinned, LGPL-2.1-or-later m17n source maps, each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. [native-layouts.md](native-layouts.md) specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
 
-Modern Bangla Jatiyo and Unijoy are separate optional layout+method pairs under `extras/packs`. `extras/bangla-deadkeys.md` supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
+Modern Bangla Jatiyo and Unijoy are separate optional layout+method pairs in `extras/`. [bangla-deadkeys.md](bangla-deadkeys.md) supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
 
 ## Android hardware input and subtypes
 

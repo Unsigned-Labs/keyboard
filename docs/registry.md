@@ -34,8 +34,8 @@ bad hashes and malformed contents. It does not re-hash invalid input to make it 
 
 The index contains id, version, name, kind, languages, original dependency ranges, a pinned
 `install` closure, ZIP size/SHA-256, SPDX licence and original attribution. Source licences
-are not replaced by the app's MIT licence. `packs/` supplies bundled inventory; `extras/packs/`
-supplies non-default optional themes/native layouts (including their redistribution notices).
+are not replaced by the app's MIT licence. The pack sources' `default/` supplies bundled inventory;
+`extras/` supplies non-default optional themes/native layouts (including their redistribution notices).
 Adding them to this catalog does **not** add them to any default platform assets.
 
 Objects are written/fsynced first, under immutable content-hash names. Only after validation
@@ -53,7 +53,7 @@ roots operator-controlled; the server is a reader, not an untrusted-file submiss
 python3 -m venv .venv-registry
 .venv-registry/bin/python -m pip install -r registry/requirements.txt
 cargo build --locked --manifest-path crates/packtool/Cargo.toml
-crates/packtool/target/debug/packtool registry /tmp/keyboard-registry packs extras/packs
+crates/packtool/target/debug/packtool registry /tmp/keyboard-registry "$UNSIGNED_PACK_SOURCES/default" "$UNSIGNED_PACK_SOURCES/extras"
 .venv-registry/bin/python registry/server.py --catalog /tmp/keyboard-registry --port 8765
 ```
 
