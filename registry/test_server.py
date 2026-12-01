@@ -73,6 +73,29 @@ class RegistryApiTest(unittest.TestCase):
             with TestClient(module.create_app(root)) as client:
                 self.assertEqual(client.get("/v1/packs").status_code, 503)
 
+    def test_translation_models_have_their_own_larger_limit(self):
+        spec = importlib.util.spec_from_file_location("registry_server", SERVER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "objects").mkdir()
+            data = bytes(range(256)) * (200 * 4096)  # 200 MiB: over the speech model limit
+            digest = hashlib.sha256(data).hexdigest()
+            (root / "objects" / (digest + ".zip")).write_bytes(data)
+            model = dict(id="org.example.translate", version="1.0.0", kind="translation", name="Translate", languages=["en", "hi", "as"], dependencies=[], size=len(data), sha256=digest, license="MIT", attribution="Test fixture", install=[{"id": "org.example.translate", "version": "1.0.0"}])
+            (root / "catalog.json").write_text(json.dumps(dict(schema_version=1, packs=[model])))
+            with TestClient(module.create_app(root)) as client:
+                self.assertEqual(client.get("/v1/packs", params={"kind": "translation", "language": "as"}).json()["packs"], [model])
+                response = client.get("/v1/packs/org.example.translate/1.0.0/download")
+                self.assertEqual((response.status_code, response.headers["content-length"]), (200, str(len(data))))
+                self.assertEqual(hashlib.sha256(response.content).hexdigest(), digest)
+            # The same size is refused for a voice model: the catalog becomes unavailable.
+            (root / "catalog.json").write_text(json.dumps(dict(schema_version=1, packs=[dict(model, kind="speech_to_text")])))
+            with TestClient(module.create_app(root)) as client:
+                self.assertEqual(client.get("/v1/packs").status_code, 503)
+
 
 if __name__ == "__main__":
     unittest.main()

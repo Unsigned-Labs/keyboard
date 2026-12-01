@@ -23,7 +23,7 @@ use std::process::ExitCode;
 
 use serde::Deserialize;
 use unsigned_resource_format::container::{build_pack, manifest_json, sha256_hex, write_zip_storing};
-use unsigned_resource_format::speech;
+use unsigned_resource_format::{speech, translation};
 use unsigned_resource_format::index::{Index, IndexEntry};
 use unsigned_resource_format::{version_matches, Manifest, Pack, ResourceKind, FORMAT_VERSION, MANIFEST};
 
@@ -178,6 +178,11 @@ fn zip(dir: &Path, out: &Path) -> Result<(), String> {
         speech::open_speech_pack(std::io::Cursor::new(&bytes)).map_err(|e| e.to_string())?;
         return fs::write(out, bytes).map_err(|e| e.to_string());
     }
+    if pack.manifest.kind == ResourceKind::Translation {
+        let bytes = write_zip_storing(&files, &translation::ENGINE_FILES).map_err(|e| e.to_string())?;
+        translation::open_translation_pack(std::io::Cursor::new(&bytes)).map_err(|e| e.to_string())?;
+        return fs::write(out, bytes).map_err(|e| e.to_string());
+    }
     let bytes = unsigned_resource_format::container::write_zip(&files).map_err(|e| e.to_string())?;
     fs::write(out, bytes).map_err(|e| e.to_string())
 }
@@ -292,6 +297,69 @@ mod tests {
         // A tampered model is refused before anything is published.
         fs::write(dir.join("model.bin"), [&model[..100], &[0u8], &model[101..]].concat()).unwrap();
         assert!(registry::build(&base.join("bad"), &[dir.to_string_lossy().into()]).unwrap_err().contains("model.bin"));
+        assert!(!base.join("bad/catalog.json").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn translation_model_packs_are_stored_verified_and_published_with_their_languages() {
+        let base = std::env::temp_dir().join(format!("packtool-translate-{}", std::process::id()));
+        let dir = base.join("src/org.example.translate.en-indic");
+        fs::create_dir_all(&dir).unwrap();
+        // Synthetic CTranslate2 header + filler: a format fixture, not a model. Larger than the
+        // 192 MiB speech limit, which translation packs may exceed.
+        let mut model = 6u32.to_le_bytes().to_vec();
+        model.extend_from_slice(&16u16.to_le_bytes());
+        model.extend_from_slice(b"TransformerSpec\0");
+        model.resize(200 * 1024 * 1024, 3);
+        let vocabulary = br#"["<s>", "<blank>", "</s>", "<unk>", "eng_Latn", "hin_Deva", "asm_Beng"]"#.to_vec();
+        let files: Vec<(&str, Vec<u8>)> = vec![
+            ("model.bin", model),
+            ("config.json", br#"{"add_source_eos": true, "decoder_start_token": "</s>"}"#.to_vec()),
+            ("source_vocabulary.json", vocabulary.clone()),
+            ("target_vocabulary.json", vocabulary),
+            ("source.spm", b"spm".to_vec()),
+            ("target.spm", b"spm".to_vec()),
+            ("LICENSE", b"MIT".to_vec()),
+        ];
+        for (name, data) in &files {
+            fs::write(dir.join(name), data).unwrap();
+        }
+        let manifest = serde_json::json!({
+            "format_version": 2, "id": "org.example.translate.en-indic", "kind": "translation", "version": "1.0.0",
+            "name": "English to Indic", "license": "MIT", "attribution": "test", "engine": {"abi": 1},
+            "files": files.iter().map(|(name, data)| serde_json::json!({"path": name, "sha256": sha256_hex(data), "size": data.len()})).collect::<Vec<_>>(),
+            "translation": {"format": "ctranslate2", "preprocessing": "indictrans2", "source_languages": ["en"], "target_languages": ["hi", "as"]}
+        });
+        fs::write(dir.join("pack.json"), serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+        let zipped = base.join("translate.zip");
+        zip(&dir, &zipped).unwrap();
+        let pack = translation::open_translation_pack(fs::File::open(&zipped).unwrap()).unwrap();
+        assert_eq!(pack.regions["model.bin"].size, 200 * 1024 * 1024);
+        // The opposite direction as a second pack: together over the typing packs' 256 MiB budget.
+        let reverse = base.join("src/org.example.translate.indic-en");
+        fs::create_dir_all(&reverse).unwrap();
+        for (name, data) in &files {
+            fs::write(reverse.join(name), data).unwrap();
+        }
+        let mut reverse_manifest = manifest.clone();
+        reverse_manifest["id"] = "org.example.translate.indic-en".into();
+        reverse_manifest["translation"]["source_languages"] = serde_json::json!(["hi", "as"]);
+        reverse_manifest["translation"]["target_languages"] = serde_json::json!(["en"]);
+        fs::write(reverse.join("pack.json"), serde_json::to_vec_pretty(&reverse_manifest).unwrap()).unwrap();
+        let catalog = base.join("catalog");
+        registry::build(&catalog, &[dir.to_string_lossy().into(), reverse.to_string_lossy().into()]).unwrap();
+        let index: serde_json::Value = serde_json::from_slice(&fs::read(catalog.join("catalog.json")).unwrap()).unwrap();
+        let entry = &index["packs"][0];
+        assert_eq!((entry["kind"].as_str(), &entry["languages"]), (Some("translation"), &serde_json::json!(["en", "hi", "as"])));
+        assert_eq!(index["packs"][1]["languages"], serde_json::json!(["hi", "as", "en"]));
+        let object = catalog.join("objects").join(format!("{}.zip", entry["sha256"].as_str().unwrap()));
+        assert_eq!(fs::read(&object).unwrap(), fs::read(&zipped).unwrap(), "same deterministic stored ZIP");
+        // A vocabulary without a tag for an offered language is refused before publishing.
+        let mut broken = manifest.clone();
+        broken["translation"]["target_languages"] = serde_json::json!(["bn"]);
+        fs::write(dir.join("pack.json"), serde_json::to_vec_pretty(&broken).unwrap()).unwrap();
+        assert!(registry::build(&base.join("bad"), &[dir.to_string_lossy().into()]).unwrap_err().contains("has no ben_Beng tag"));
         assert!(!base.join("bad/catalog.json").exists());
         fs::remove_dir_all(base).unwrap();
     }

@@ -179,6 +179,9 @@ impl PackManager {
         if pack.kind() == ResourceKind::SpeechToText {
             return Err(unsigned_resource_format::ValidationError::new("kind", "voice models are not typing packs").into());
         }
+        if pack.kind() == ResourceKind::Translation {
+            return Err(unsigned_resource_format::ValidationError::new("kind", "translation models are not typing packs").into());
+        }
         let info = pack.info();
         self.imported.insert(pack.manifest.id.clone(), Source { bytes, manifest: pack.manifest, removable: true });
         Ok(info)
@@ -436,6 +439,9 @@ impl PackManager {
             if pack.kind() == ResourceKind::SpeechToText {
                 // Models stay out of the typing store: it would hold their bytes in memory.
                 return Err(format!("{} is a voice model; install it from voice typing settings", pack.manifest.name));
+            }
+            if pack.kind() == ResourceKind::Translation {
+                return Err(format!("{} is a translation model; install it from translation settings", pack.manifest.name));
             }
             if packs.iter().any(|(p, _)| p.manifest.id == pack.manifest.id) {
                 return Err(format!("the file holds {} twice", pack.manifest.id));

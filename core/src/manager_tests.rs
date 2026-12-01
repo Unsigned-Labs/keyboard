@@ -361,3 +361,32 @@ fn voice_models_are_not_imported_into_the_typing_store() {
     assert!(manager.add_imported(bytes).is_err());
     assert_eq!(manager.state_json(), before);
 }
+
+#[test]
+fn translation_models_are_not_imported_into_the_typing_store() {
+    let mut model = 6u32.to_le_bytes().to_vec();
+    model.extend_from_slice(&16u16.to_le_bytes());
+    model.extend_from_slice(b"TransformerSpec\0");
+    let vocabulary = br#"["<s>", "<blank>", "</s>", "<unk>", "eng_Latn", "hin_Deva"]"#.to_vec();
+    let mut manifest: Manifest = serde_json::from_value(serde_json::json!({
+        "format_version": 2, "id": "org.example.translate", "kind": "translation", "version": "1.0.0",
+        "name": "Translate", "license": "MIT", "engine": {"abi": 1},
+        "translation": {"format": "ctranslate2", "preprocessing": "indictrans2", "source_languages": ["en"], "target_languages": ["hi"]}
+    })).unwrap();
+    manifest.files = vec![];
+    let files = vec![
+        ("model.bin".into(), model),
+        ("config.json".into(), br#"{"add_source_eos": true, "decoder_start_token": "</s>"}"#.to_vec()),
+        ("source_vocabulary.json".into(), vocabulary.clone()),
+        ("target_vocabulary.json".into(), vocabulary),
+        ("source.spm".into(), b"spm".to_vec()),
+        ("target.spm".into(), b"spm".to_vec()),
+    ];
+    let bytes = build_pack(manifest, files).unwrap().1;
+    let mut manager = bundled();
+    let before = manager.state_json();
+    assert_eq!(manager.plan_import(&bytes).unwrap_err(), "Translate is a translation model; install it from translation settings");
+    assert!(manager.import(&bytes, true).is_err());
+    assert_eq!(manager.add_imported(bytes).unwrap_err().to_string(), "kind: translation models are not typing packs");
+    assert_eq!(manager.state_json(), before);
+}
