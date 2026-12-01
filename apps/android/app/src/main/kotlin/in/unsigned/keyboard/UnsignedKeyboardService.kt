@@ -279,6 +279,20 @@ class UnsignedKeyboardService : InputMethodService() {
         return true
     }
 
+    private var pendingSubtype: String? = null
+
+    override fun onCurrentInputMethodSubtypeChanged(subtype: android.view.inputmethod.InputMethodSubtype?) {
+        super.onCurrentInputMethodSubtypeChanged(subtype)
+        PackRepository.ensureLoaded(this)
+        val selected = subtypeMethod(subtype?.getExtraValueOf("pack"), enabledInputMethods())
+        pendingSubtype = selected
+        if (inputSession && ::keyboardView.isInitialized) {
+            activate(selected ?: prefs.getString(PREF_INPUT_METHOD, null), remember = selected != null)
+            pendingSubtype = null
+            updateHardwareStrip()
+        }
+    }
+
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
         inputSession = true
@@ -762,7 +776,8 @@ class UnsignedKeyboardService : InputMethodService() {
             Engine.setPersonalWords("", emptyArray())
         }
         if (temporaryLayout == null) {
-            activate(prefs.getString(PREF_INPUT_METHOD, null) ?: PackRepository.defaultInputMethod(), remember = false)
+            activate(pendingSubtype ?: prefs.getString(PREF_INPUT_METHOD, null) ?: PackRepository.defaultInputMethod(), remember = pendingSubtype != null)
+            pendingSubtype = null
         } else {
             setCandidates(emptyList())
             keyboardView.setInputMethods(emptyList(), null)

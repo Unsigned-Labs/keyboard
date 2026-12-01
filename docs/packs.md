@@ -128,6 +128,14 @@ Optional authored themes live in `extras/packs`, outside every default build inp
 
 Modern Bangla Jatiyo and Unijoy are separate optional layout+method pairs under `extras/packs`. `extras/bangla-deadkeys.md` supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
 
+## Android hardware input and subtypes
+
+[Physical keyboard integration](hardware-keyboards.md) consumes the same shared typing and
+native-transform paths. System subtypes are generated from the Android distribution's pack
+metadata; downloaded languages use an IME-owned unified subtype because Android's dynamic
+additional-subtype API is deprecated. Runtime pack removal does not rewrite the APK's static
+system subtype list.
+
 ## Backups are a separate format
 
 Settings → Backup and restore uses a local, selectable Android backup ZIP with

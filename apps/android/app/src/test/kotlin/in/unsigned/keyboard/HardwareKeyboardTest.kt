@@ -84,6 +84,14 @@ class HardwareKeyboardTest {
         assertEquals(HardwareAction.Pass, keys.route(key(code = KeyEvent.KEYCODE_SPACE, unicode = 32, modifiers = KeyEvent.META_ALT_ON), true, 0, false))
     }
 
+    @Test fun removedOrDisabledSubtypeCannotResurrectAPack() {
+        val methods = listOf(`in`.unsigned.keyboard.packs.InputMethodInfo(
+            "org.example.input.live", "Example", "EX", "org.example.layout.live", null))
+        assertEquals("org.example.input.live", subtypeMethod("org.example.input.live", methods))
+        assertNull(subtypeMethod("org.example.input.removed", methods))
+        assertNull(subtypeMethod(null, methods))
+    }
+
     @Test fun textIsTranslatedWithoutLosingItsPairedKeyUp() {
         val keys = HardwareKeyboard()
         assertEquals(HardwareAction.Text("a"), keys.route(key(), true, 0, false))
