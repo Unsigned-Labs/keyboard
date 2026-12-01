@@ -22,6 +22,12 @@ object Engine {
     external fun importedBytes(id: String): ByteArray?
     /** Stream-verifies a speech model pack file; JSON with its manifest and stored model region. */
     external fun speechPack(path: String): String
+    /** Stream-verifies a translation model pack file; JSON with manifest, directions and file regions. */
+    external fun translationPack(path: String): String
+    /** IndicTrans2 model input for [text] (JSON); throws IllegalArgumentException for unsupported pairs. */
+    external fun translationPrepare(text: String, source: String, target: String): String
+    /** Translated text from [outputs], one raw engine output per prepared segment. */
+    external fun translationFinish(prepared: String, outputs: Array<String>): String
     external fun inputMethodJson(id: String): String?
     external fun layout(id: String): String?
     /** UTF-16 suffix replacement + opaque editor-local context; discard context on caret/editor changes. */

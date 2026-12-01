@@ -12,6 +12,7 @@ pub mod emoji;
 pub mod manager;
 pub mod store;
 pub mod text;
+pub mod translation;
 pub mod transliterator;
 pub mod types;
 pub mod unicode;

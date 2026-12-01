@@ -17,6 +17,7 @@
 //! | `cldr_data` | `numberingSystems.json`, `numbers/<lang>.json` | CLDR JSON |
 //! | `theme` | `tokens.json` | W3C Design Tokens 2025.10 + Material 3 roles |
 //! | `speech_to_text` | `model.bin` | whisper.cpp GGML (see [`speech`]) |
+//! | `translation` | `model.bin`, `config.json`, vocabularies, `source.spm`, `target.spm` | CTranslate2 + SentencePiece (see [`translation`]) |
 //!
 //! This crate reads and validates packs (and writes them, for tools), so every platform accepts
 //! and rejects exactly the same files.
@@ -28,8 +29,10 @@ pub mod emoji;
 pub mod index;
 pub mod layout;
 pub mod literal;
+pub mod model_pack;
 pub mod speech;
 pub mod theme;
+pub mod translation;
 
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
@@ -46,6 +49,7 @@ pub use layout::{
 };
 pub use speech::{SpeechOptions, WhisperHeader};
 pub use theme::{Appearance, Theme, ThemeOptions};
+pub use translation::{Ct2Header, TranslationOptions};
 
 pub const FORMAT_VERSION: u32 = 2;
 pub const MANIFEST: &str = "pack.json";
@@ -83,6 +87,7 @@ pub enum ResourceKind {
     CldrData,
     Theme,
     SpeechToText,
+    Translation,
 }
 
 impl ResourceKind {
@@ -103,6 +108,7 @@ impl ResourceKind {
             Self::CldrData => &["numberingSystems.json"],
             Self::Theme => &["tokens.json"],
             Self::SpeechToText => &[speech::MODEL_FILE],
+            Self::Translation => &translation::ENGINE_FILES,
             Self::InputMethod => &[],
         }
     }
@@ -197,6 +203,8 @@ pub struct Manifest {
     pub theme: Option<ThemeOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speech_to_text: Option<SpeechOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<TranslationOptions>,
 }
 
 const ISO_15924: &str = include_str!("../data/iso15924.txt");
@@ -358,6 +366,13 @@ impl Manifest {
             // A multilingual model describes no single language/script of its own.
             if self.language.is_some() {
                 return Err(ValidationError::new("language", "speech_to_text packs list languages in speech_to_text.languages"));
+            }
+        }
+        section(self.translation.is_some(), "translation", ResourceKind::Translation)?;
+        if let Some(translation) = &self.translation {
+            translation.validate()?;
+            if self.language.is_some() {
+                return Err(ValidationError::new("language", "translation packs list languages in the translation section"));
             }
         }
         if let Some(method) = &self.input_method {
@@ -539,6 +554,8 @@ pub enum Payload {
     Theme(Theme),
     /// Metadata only: the model bytes are never kept in memory by the pack store.
     SpeechToText(WhisperHeader),
+    /// Metadata only, like speech models.
+    Translation(Ct2Header),
 }
 
 #[derive(Debug, Clone)]
@@ -677,6 +694,15 @@ impl Pack {
                 required(speech::MODEL_FILE),
                 manifest.speech_to_text.as_ref().expect("validated"),
             )?),
+            ResourceKind::Translation => {
+                translation::check_model_metadata(
+                    manifest.translation.as_ref().expect("validated"),
+                    required(translation::CONFIG_FILE),
+                    required(translation::SOURCE_VOCABULARY),
+                    required(translation::TARGET_VOCABULARY),
+                )?;
+                Payload::Translation(translation::parse_ct2_header(required(translation::MODEL_FILE))?)
+            }
         })
     }
 

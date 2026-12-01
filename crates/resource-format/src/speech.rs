@@ -10,9 +10,9 @@ use std::collections::HashSet;
 use std::io::{Read, Seek};
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
-use crate::{Manifest, ResourceError, ResourceKind, ValidationError, MANIFEST};
+use crate::model_pack::verify_model_pack;
+use crate::{Manifest, ResourceError, ResourceKind, ValidationError};
 
 /// The only payload file of a speech pack, apart from optional licence/notice files.
 pub const MODEL_FILE: &str = "model.bin";
@@ -114,107 +114,15 @@ pub struct SpeechPack {
     pub size: u64,
 }
 
-fn archive(message: impl std::fmt::Display) -> ResourceError {
-    ResourceError::Archive(message.to_string())
-}
-
 /// Stream-verify a speech pack without holding the model in memory. Refuses other kinds,
 /// unlisted or compressed model entries, wrong sizes/hashes and invalid GGML headers.
-pub fn open_speech_pack<R: Read + Seek>(mut reader: R) -> Result<SpeechPack, ResourceError> {
-    let size = reader.seek(std::io::SeekFrom::End(0)).map_err(archive)?;
-    if size > MAX_SPEECH_PACK_BYTES {
-        return Err(archive(format!("larger than {} MiB", MAX_SPEECH_PACK_BYTES >> 20)));
-    }
-    reader.rewind().map_err(archive)?;
-    let mut whole = Sha256::new();
-    let mut buffer = vec![0u8; 1 << 16];
-    loop {
-        let count = reader.read(&mut buffer).map_err(archive)?;
-        if count == 0 {
-            break;
-        }
-        whole.update(&buffer[..count]);
-    }
-    let sha256 = hex(whole.finalize().as_slice());
-    reader.rewind().map_err(archive)?;
-    let mut zip = zip::ZipArchive::new(reader).map_err(archive)?;
-    if zip.len() > crate::container::MAX_PACK_ENTRIES {
-        return Err(archive("too many files"));
-    }
-    let manifest = {
-        let mut entry = zip.by_name(MANIFEST).map_err(|_| ValidationError::new(MANIFEST, "missing"))?;
-        let mut data = Vec::new();
-        entry.by_ref().take(1024 * 1024 + 1).read_to_end(&mut data).map_err(archive)?;
-        if data.len() > 1024 * 1024 {
-            return Err(ValidationError::new(MANIFEST, "larger than 1 MiB").into());
-        }
-        Manifest::parse(&data)?
-    };
-    if manifest.kind != ResourceKind::SpeechToText {
-        return Err(ValidationError::new("kind", "not a speech_to_text pack").into());
-    }
-    let options = manifest.speech_to_text.clone().expect("validated");
-    let listed: HashSet<&str> = manifest.files.iter().map(|f| f.path.as_str()).collect();
-    let mut total = 0u64;
-    for i in 0..zip.len() {
-        let entry = zip.by_index_raw(i).map_err(archive)?;
-        let name = entry.name().map_err(archive)?.to_string();
-        if entry.is_dir() {
-            continue;
-        }
-        if name != MANIFEST && !listed.contains(name.as_str()) {
-            return Err(archive(format!("{name:?} isn't listed in pack.json")));
-        }
-        total = total.saturating_add(entry.size());
-    }
-    if total > MAX_SPEECH_PACK_BYTES {
-        return Err(archive("too large uncompressed"));
-    }
-    let mut model = None;
-    for file in &manifest.files {
-        let mut entry = zip.by_name(&file.path).map_err(|_| ValidationError::new(&file.path, "listed in pack.json but missing"))?;
-        if entry.size() != file.size {
-            return Err(ValidationError::new(&file.path, "size doesn't match pack.json").into());
-        }
-        let stored = entry.compression() == zip::CompressionMethod::Stored;
-        let offset = entry.data_start();
-        let mut hash = Sha256::new();
-        let mut head = Vec::with_capacity(HEADER_BYTES);
-        let mut read = 0u64;
-        loop {
-            let count = entry.read(&mut buffer).map_err(archive)?;
-            if count == 0 {
-                break;
-            }
-            if head.len() < HEADER_BYTES {
-                head.extend_from_slice(&buffer[..count.min(HEADER_BYTES - head.len())]);
-            }
-            hash.update(&buffer[..count]);
-            read += count as u64;
-            if read > file.size {
-                break;
-            }
-        }
-        let actual = hex(hash.finalize().as_slice());
-        if read != file.size || actual != file.sha256 {
-            return Err(ValidationError::new(
-                &file.path,
-                format!("content doesn't match pack.json (SHA-256 {actual}, {read} bytes): the file is damaged or was changed"),
-            )
-            .into());
-        }
-        if file.path == MODEL_FILE {
-            if !stored {
-                return Err(ValidationError::new(MODEL_FILE, "must be stored uncompressed in the ZIP").into());
-            }
-            let offset = offset.ok_or_else(|| archive("model offset unknown"))?;
-            model = Some((parse_whisper_header(&head, &options)?, offset, file.size));
-        }
-    }
-    let (header, model_offset, model_size) = model.ok_or_else(|| ValidationError::new("files", "needs model.bin"))?;
-    Ok(SpeechPack { manifest, header, model_offset, model_size, sha256, size })
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+pub fn open_speech_pack<R: Read + Seek>(reader: R) -> Result<SpeechPack, ResourceError> {
+    let (verified, _) = verify_model_pack(reader, ResourceKind::SpeechToText, MAX_SPEECH_PACK_BYTES, HEADER_BYTES)?;
+    let options = verified.manifest.speech_to_text.clone().expect("validated");
+    let model = verified.entries.get(MODEL_FILE).ok_or_else(|| ValidationError::new("files", "needs model.bin"))?;
+    let model_offset =
+        model.offset.ok_or_else(|| ValidationError::new(MODEL_FILE, "must be stored uncompressed in the ZIP"))?;
+    let header = parse_whisper_header(&model.head, &options)?;
+    let model_size = model.size;
+    Ok(SpeechPack { manifest: verified.manifest, header, model_offset, model_size, sha256: verified.sha256, size: verified.size })
 }

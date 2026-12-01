@@ -429,6 +429,73 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_speechPack(mut env: JNIEnv, _
     result_string(&mut env, result)
 }
 
+/// Stream-verify a translation model pack file on disk (sizes, SHA-256s, CTranslate2 header,
+/// vocabulary tags) without loading it. Returns its manifest, directions and the stored
+/// region of every engine file.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_translationPack(mut env: JNIEnv, _class: JClass, path: JString) -> jstring {
+    let path = string(&mut env, &path);
+    let result = std::fs::File::open(&path)
+        .map_err(|e| format!("translation model file: {e}"))
+        .and_then(|file| {
+            transliterator::format::translation::open_translation_pack(std::io::BufReader::new(file)).map_err(|e| e.to_string())
+        })
+        .map(|pack| {
+            let options = pack.manifest.translation.as_ref().expect("validated");
+            let regions: serde_json::Map<String, serde_json::Value> =
+                pack.regions.iter().map(|(name, r)| (name.clone(), json!([r.offset, r.size]))).collect();
+            json!({
+                "id": pack.manifest.id, "version": pack.manifest.version, "name": pack.manifest.name,
+                "license": pack.manifest.license, "attribution": pack.manifest.attribution,
+                "format": options.format, "preprocessing": options.preprocessing,
+                "source_languages": options.source_languages, "target_languages": options.target_languages,
+                "regions": regions, "sha256": pack.sha256, "size": pack.size,
+            })
+            .to_string()
+        });
+    result_string(&mut env, result)
+}
+
+/// IndicTrans2 input for `text`: JSON {source_tag, target_tag, target, segments:[{source,…}]}.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_translationPrepare(
+    mut env: JNIEnv,
+    _class: JClass,
+    text: JString,
+    source: JString,
+    target: JString,
+) -> jstring {
+    let (text, source, target) = (string(&mut env, &text), string(&mut env, &source), string(&mut env, &target));
+    let result = transliterator::translation::prepare(&text, &source, &target)
+        .map_err(|e| e.to_string())
+        .and_then(|prepared| serde_json::to_string(&prepared).map_err(|e| e.to_string()));
+    result_string(&mut env, result)
+}
+
+/// Text from raw engine outputs (one per segment of `prepared`).
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_translationFinish(
+    mut env: JNIEnv,
+    _class: JClass,
+    prepared: JString,
+    outputs: JObjectArray,
+) -> jstring {
+    let prepared = string(&mut env, &prepared);
+    let mut raw = Vec::new();
+    let count = env.get_array_length(&outputs).unwrap_or(0);
+    for i in 0..count {
+        let item = env.get_object_array_element(&outputs, i).map(JString::from);
+        match item {
+            Ok(item) => raw.push(string(&mut env, &item)),
+            Err(e) => return result_string(&mut env, Err(e.to_string())),
+        }
+    }
+    let result = serde_json::from_str::<transliterator::translation::Prepared>(&prepared)
+        .map_err(|e| e.to_string())
+        .and_then(|prepared| transliterator::translation::finish(&prepared, &raw).map_err(|e| e.to_string()));
+    result_string(&mut env, result)
+}
+
 /// A pack in use as JSON (info plus its projection), or null.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_packJson(mut env: JNIEnv, _class: JClass, id: JString) -> jstring {
