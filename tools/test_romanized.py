@@ -63,6 +63,39 @@ class WordListTests(unittest.TestCase):
         self.assertEqual(romanized.spellings(model, "कम", attested=["kom", "kma"], limit=2), {"kom": 0.5, "kma": 0.5})
         self.assertEqual(romanized.spellings(model, "कम", keep=0.5, limit=3), {"kma": 1.0})
 
+    def test_attested_spellings_the_model_finds_implausible_are_left_out(self):
+        # A name label paired with the wrong word (को -> "haque"): the model reads क as k only,
+        # so the mined spelling scores 0 against the best guess and must not lead the list.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 3, "m": 1}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", mined=["haque"], keep=0.2, limit=3),
+                         {"kma": 0.75, "km": 0.25})
+        # A rare-but-possible mined spelling (km scores 1/3 of the best) still counts as attested.
+        shares = romanized.spellings(model, "कम", mined=["km"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"km": 0.7, "kma": 0.3})
+        # Spellings people typed are kept whatever the model thinks of them.
+        shares = romanized.spellings(model, "कम", attested=["haque"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"haque": 0.7, "kma": 0.3})
+
+    def test_name_labels_need_a_spelling_the_model_finds_likely(self):
+        # Wikidata name labels pair common words with surnames (को -> "haque") that the model,
+        # trained on those same labels, still reads at a few thousandths of its best guess.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 97, "m": 2, "mu": 1}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", labels=["kmu"], keep=0.5, limit=2), {"kma": 1.0})
+        # The same rare spelling from a mined sentence pair is still taken.
+        shares = romanized.spellings(model, "कम", mined=["kmu"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"kmu": 0.7, "kma": 0.3})
+        # A label the model reads as a likely spelling of the word counts as attested.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 3, "m": 1}}, {}, {}, {}])
+        shares = romanized.spellings(model, "कम", labels=["km"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"km": 0.7, "kma": 0.3})
+
+    def test_model_scores_a_spelling_over_all_its_splits(self):
+        model = romanized.Model([{("क",): {"k": 1, "ka": 1}, ("म",): {"a": 1, "ma": 1}}, {}, {}, {}])
+        # "kama" only splits as ka+ma (0.5 x 0.5); "ka" only as k+a (no empty chunk for म).
+        self.assertEqual(model.score("कम", "kama"), 0.25)
+        self.assertEqual(model.score("कम", "ka"), 0.25)
+        self.assertEqual(model.score("कम", "xyz"), 0.0)
+
     def test_the_common_spelling_also_gets_a_short_vowel_variant(self):
         shares = romanized.with_short_vowels({"aapuni": 0.8, "apooni": 0.2})
         self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"aapuni": 0.48, "apuni": 0.32, "apooni": 0.2})
@@ -132,7 +165,9 @@ class GeneratorTests(unittest.TestCase):
         (downloads / "ldnoobw").mkdir()
         records = [{"native word": n, "english word": l, "source": "IndicCorp"} for n, l in PAIRS * 3]
         records += [{"native word": "लम", "english word": "lam", "source": "IndicCorp"},  # an English word: not trained on
-                    {"native word": "कम", "english word": "kaam", "source": "Dakshina"}]  # excluded source
+                    {"native word": "कम", "english word": "kaam", "source": "Dakshina"},  # excluded source
+                    # A mined name label paired with the wrong word, too long to align (not learned).
+                    {"native word": "लक", "english word": "haquehaque", "source": "IndicCorp"}]
         write_zip(downloads / "aksharantar" / "hin.zip", {
             "hin_train.json": "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
             "hin_valid.json": json.dumps({"native word": "मल", "english word": "maal", "source": "AK-Freq"}, ensure_ascii=False) + "\n"})
@@ -172,6 +207,8 @@ class GeneratorTests(unittest.TestCase):
             self.assertIn("kam", words)
             self.assertIn("maal", words)
             self.assertNotIn("kaam", words)
+            # A mined pair the model cannot read as the word is not taken as its spelling.
+            self.assertNotIn("haquehaque", words)
             self.assertGreater(words["kam"], words["lak"])
             # Pairs come from the native list's counts: कम मल twice, कम लक once, मल कम once.
             self.assertIn(" word=kam,f=255\n  bigram=mal,", text)

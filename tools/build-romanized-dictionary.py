@@ -160,15 +160,19 @@ def main():
     allowed = set(aks["sources_used"])
     english, english_digest = english_words()
     model = train(zip_path, language, allowed, aks["splits_used"], cache, zip_entry["sha256"], english, english_digest)
-    attested = {}
+    # Pairs people typed (AK-*) are attested as they are; mined pairs and Wikidata name labels
+    # only when the model finds them plausible (romanized.spellings).
+    attested, mined, labels = {}, {}, {}
     for split in aks["splits_used"]:
-        for native, latin in romanized.read_aksharantar(zip_path, language, split, allowed):
+        for native, latin, source in romanized.read_aksharantar(zip_path, language, split, allowed, with_source=True):
             if native in native_counts:
-                attested.setdefault(native, []).append(latin)
+                kind = attested if source.startswith("AK-") else labels if source == "Wikidata" else mined
+                kind.setdefault(native, []).append(latin)
     scheme = json.loads((default_packs() / f"in.unsigned.transliteration.{args.tag}" / "scheme.json").read_text(encoding="utf-8"))
     letters = romanized.consonant_letters(scheme, keys[args.tag])
     words, canonical = romanized.romanized_words(
-        model, native_counts, attested, limit_for=lambda rank: 3 if rank < 10_000 else 2, allowed=letters, avoid=english)
+        model, native_counts, attested, limit_for=lambda rank: 3 if rank < 10_000 else 2, mined=mined,
+        labels=labels, allowed=letters, avoid=english)
     bigrams = romanized.project_pairs(native_pairs, canonical)
 
     # The Latin list of a native list that extends another extends that one's Latin list.
