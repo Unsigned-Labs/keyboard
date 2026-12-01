@@ -161,6 +161,17 @@ A word's key is the lower-cased word rewritten by each rule in order (`[from, to
 
 The key belongs to the word list, so a dictionary without one keeps plain one-edit behaviour (English). How the bundled romanized lists are built and measured: [romanized.md](romanized.md).
 
+### Word lists that extend another list
+
+Data under a different licence (share-alike Wikipedia counts, say) can ship as its own optional pack that adds to a bundled list instead of replacing it. Its manifest names the list it extends, and requires it:
+
+```json
+"requires": [{"id": "in.unsigned.dictionary.hi", "version": "^1.0.0"}],
+"dictionary": {"frequency_scale": 0.05, "extends": "in.unsigned.dictionary.hi"}
+```
+
+While both are in use (same language and script), the engine treats the extending list's words, pairs and flags as part of the base list, so every typing style using the base list improves without naming the new pack. Counts are scaled to the base list's size (each list keeps the weight of its own relative frequencies). The extending list's own `words.combined` is an ordinary AOSP list: its pairs name words of its own list. Removing or disabling it restores the base list as its pack has it. There is no standard for this, so `extends` is our own field.
+
 ### Secondary word lists
 
 People mix languages that share a script: English words in romanized Hindi chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.

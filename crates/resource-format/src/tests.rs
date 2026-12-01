@@ -534,3 +534,30 @@ fn loose_spellings_count_toward_the_input_alphabet() {
     s.loose.insert("क".into(), vec!["q".into()]);
     assert_eq!(s.input_alphabet(), ['k', 'q']);
 }
+
+fn word_list_extending(base: Option<&str>, requires: Vec<Requirement>) -> String {
+    let mut m = manifest(ResourceKind::Dictionary);
+    m.id = "org.example.dictionary.extra".into();
+    m.language = Some("en".into());
+    m.script = Some("Latn".into());
+    m.files = vec![PackFile { path: "words.combined".into(), sha256: "0".repeat(64), size: 1 }];
+    m.dictionary = Some(DictionaryOptions {
+        frequency_scale: 0.05, frequency_counts: None, word_apostrophe: None, spelling_key: None,
+        extends: base.map(str::to_string),
+    });
+    m.requires = requires;
+    m.validate().map(|_| String::new()).unwrap_or_else(|e| e.to_string())
+}
+
+#[test]
+fn a_word_list_extends_another_it_requires() {
+    let base = || Requirement { id: "org.example.dictionary.latin".into(), version: "^1.0.0".into(), optional: false };
+    assert_eq!(word_list_extending(Some("org.example.dictionary.latin"), vec![base()]), "");
+    assert_eq!(word_list_extending(None, vec![]), "");
+    assert_eq!(word_list_extending(Some("org.example.dictionary.latin"), vec![]),
+        "dictionary.extends: org.example.dictionary.latin must also be listed in requires");
+    assert_eq!(word_list_extending(Some("org.example.dictionary.latin"), vec![Requirement { optional: true, ..base() }]),
+        "dictionary.extends: the requires entry for org.example.dictionary.latin must have optional: false");
+    assert_eq!(word_list_extending(Some("org.example.dictionary.extra"), vec![]),
+        "dictionary.extends: a word list cannot extend itself");
+}

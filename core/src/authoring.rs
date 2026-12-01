@@ -76,7 +76,8 @@ pub fn build_draft(draft: &Draft) -> Result<Vec<u8>, String> {
         let (text, scale) = combined::write(&words, &locale, &manifest.name, 1);
         let word_apostrophe = manifest.dictionary.as_ref().and_then(|d| d.word_apostrophe);
         let spelling_key = manifest.dictionary.as_ref().and_then(|d| d.spelling_key.clone());
-        manifest.dictionary = Some(DictionaryOptions { frequency_scale: scale, frequency_counts: Some("frequency-counts.json".into()), word_apostrophe, spelling_key });
+        let extends = manifest.dictionary.as_ref().and_then(|d| d.extends.clone());
+        manifest.dictionary = Some(DictionaryOptions { frequency_scale: scale, frequency_counts: Some("frequency-counts.json".into()), word_apostrophe, spelling_key, extends });
         let counts = serde_json::to_vec(&serde_json::json!({ "words": dictionary.words })).map_err(message)?;
         packs.push(part(manifest, vec![("words.combined".into(), text.into_bytes()), ("frequency-counts.json".into(), counts)])?);
     }

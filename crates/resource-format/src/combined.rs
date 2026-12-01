@@ -46,6 +46,11 @@ pub struct DictionaryOptions {
     /// Which spellings count as the same word (romanized lists: `kemon`, `kemun`, `kaemon`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spelling_key: Option<SpellingKey>,
+    /// Id of the word list this one adds to (same language and script): while both are in use,
+    /// its words, pairs and flags count as part of that list. Lets data under another licence
+    /// (share-alike) ship as a separate, optional pack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
 }
 
 /// A word's spelling key: the lower-cased word rewritten by `rules` in order. With
@@ -298,7 +303,7 @@ mod tests {
     const LIST: &str = "dictionary=main:en,locale=en,description=Test,version=1\n word=hello,f=255\n  bigram=there,f=128\n word=there,f=128,originalFreq=128\n word=damn,f=60,possibly_offensive=true\n word=ain't,f=10,not_a_word=true\n  shortcut=is not,f=whitelist\n";
 
     fn options() -> DictionaryOptions {
-        DictionaryOptions { frequency_scale: 0.05, frequency_counts: None, word_apostrophe: None, spelling_key: None }
+        DictionaryOptions { frequency_scale: 0.05, frequency_counts: None, word_apostrophe: None, spelling_key: None, extends: None }
     }
 
     #[test]
@@ -332,7 +337,7 @@ mod tests {
     fn source_counts_preserve_precision_inside_a_frequency_bin() {
         let original = Dictionary { words: HashMap::from([("hello".into(), 1000), ("there".into(), 999)]), ..Default::default() };
         let (text, scale) = write(&original, "en", "Test", 1);
-        let mut back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None, spelling_key: None }).unwrap();
+        let mut back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None, spelling_key: None, extends: None }).unwrap();
         assert_eq!(back.words["there"], 1000); // 8-bit quantisation loses this distinction.
         apply_counts(&mut back, br#"{"words":{"hello":1000,"there":999}}"#, scale).unwrap();
         assert_eq!(back.words, original.words);
@@ -400,7 +405,7 @@ mod tests {
         d.flags.insert("কম".into(), vec![DictionaryFlag::Offensive]);
         let (text, scale) = write(&d, "as", "Assamese words", 1);
         assert!(text.starts_with("dictionary=main:as,locale=as,description=Assamese words,version=1\n word=আৰু,f=255\n"));
-        let back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None, spelling_key: None }).unwrap();
+        let back = parse(&text, &DictionaryOptions { frequency_scale: scale, frequency_counts: None, word_apostrophe: None, spelling_key: None, extends: None }).unwrap();
         for (w, c) in &d.words {
             let ratio = back.words[w] as f64 / *c as f64;
             assert!((0.97..1.03).contains(&ratio), "{w}: {} vs {c}", back.words[w]);

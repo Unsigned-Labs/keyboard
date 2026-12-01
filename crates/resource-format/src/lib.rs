@@ -384,6 +384,20 @@ impl Manifest {
         if let Some(method) = &self.input_method {
             self.validate_input_method(method)?;
         }
+        if let Some(base) = self.dictionary.as_ref().and_then(|d| d.extends.as_deref()) {
+            let path = "dictionary.extends";
+            validate_id(base, path)?;
+            if base == self.id {
+                return Err(ValidationError::new(path, "a word list cannot extend itself"));
+            }
+            match self.requires.iter().find(|r| r.id == base) {
+                Some(r) if !r.optional => {}
+                Some(_) => {
+                    return Err(ValidationError::new(path, format!("the requires entry for {base} must have optional: false")))
+                }
+                None => return Err(ValidationError::new(path, format!("{base} must also be listed in requires"))),
+            }
+        }
         if let Some(layout) = &self.layout {
             for (id, frame) in &layout.frame {
                 non_empty(&frame.label, &format!("layout.frame.{id}.label"))?;
