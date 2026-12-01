@@ -20,6 +20,8 @@ jobs:
     steps:
       # Actions pinned to commit SHAs, not mutable tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
 
       - name: Resolve short commit SHA
         id: meta

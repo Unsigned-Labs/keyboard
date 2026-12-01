@@ -12,6 +12,14 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace 'in.unsigned.keyboard'
     compileSdk 34
+    ndkVersion '27.0.12077973'
+
+    externalNativeBuild {
+        cmake {
+            path file('../../../bindings/voice/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
 
     defaultConfig {
         applicationId "in.unsigned.keyboard"
@@ -20,6 +28,12 @@ android {
         versionCode 2
         versionName "1.1.0"
         buildConfigField 'String', 'REGISTRY_TEST_URL', '""'
+        externalNativeBuild {
+            cmake {
+                targets 'voice_whisper'
+                arguments '-DANDROID_STL=c++_shared'
+            }
+        }
 
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
