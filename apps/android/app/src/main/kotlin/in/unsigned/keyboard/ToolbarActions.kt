@@ -18,7 +18,7 @@ enum class ToolbarAction(
     INCOGNITO("incognito", R.string.toolbar_incognito, R.drawable.ic_kb_incognito, true),
     UNDO("undo", R.string.edit_undo, R.drawable.ic_kb_undo, false),
     REDO("redo", R.string.edit_redo, R.drawable.ic_kb_redo, false),
-    VOICE("voice", R.string.toolbar_voice, 0, false, available = false),
+    VOICE("voice", R.string.toolbar_voice, R.drawable.ic_kb_mic, true),
     TRANSLATE("translate", R.string.toolbar_translate, 0, false, available = false);
 
     companion object {

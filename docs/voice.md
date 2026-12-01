@@ -1,134 +1,170 @@
-# Offline voice engine checkpoint (chunk 8, incomplete)
+# Offline voice typing (Android)
 
-**Voice typing is not available in the IME yet.** This change integrates the real,
-CPU-only whisper.cpp decoder and exercises Java → JNI → model inference on Linux
-and Android. It intentionally adds no nonfunctional microphone button or fake
-transcript. Existing typing/hardware behaviour and pack/registry formats are unchanged.
-Chunk7 physical USB/Bluetooth acceptance remains open independently.
+Speech is recognised on the device by [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
+running an OpenAI Whisper model. Models are **not bundled**: they are `speech_to_text` packs
+downloaded on request from our own pack registry ([registry.md](registry.md)). The app never
+contacts upstream model hosts, and there is no network access until the user opts in to the
+registry and confirms a download. Audio stays in memory on the device; it is never stored or sent.
 
-## Dependency and build
+## Using it
 
-`third_party/whisper.cpp` is a Git submodule pinned to
-`b028db2ee0a4cba654c1699b0f5400d515227365`, MIT (ggml authors). Initialize with:
+1. Settings → Voice typing → **Get voice models** opens the pack registry filtered to voice
+   models. Allow registry access, Browse, pick a model, read its licence, confirm the download.
+2. Tap the **mic** in the keyboard toolbar (pinned by default). The first time, Android asks for
+   microphone access in a small activity (an input method cannot show that prompt itself);
+   tap the mic again afterwards.
+3. Speak. The panel shows *Speak now* / *Listening…* with a level bar, **Stop** and **Cancel**.
+   Recording ends on Stop, after the configured silence once speech was heard (Settings → Stop
+   after silence: off/1/2/3/5 s, default 2 s), when no speech starts within 8 s, or at 30 s.
+4. *Transcribing…* runs on a worker thread; the text is inserted into the same field, with a
+   separating space after preceding text. It is inserted as typed text: no learning/autocorrect.
 
-```sh
-git submodule update --init --recursive
+Voice language: *Match typing language* (the typing style's language if the model offers it,
+else the model's first language) or an explicit language from the model's list. Whisper's own
+language detection is not used.
+
+The mic is disabled — and refuses to record — in password fields, non-text fields and incognito
+(manual or editor-requested `IME_FLAG_NO_PERSONALIZED_LEARNING`). Leaving the field, switching
+editors, hiding the keyboard, rotating, or the service being destroyed cancels the session;
+there is no background recording. A late transcript is discarded unless the same input session,
+package, field id and input type are still current.
+
+Errors are shown in the panel with a recovery action: microphone permission denied or revoked
+(*Allow microphone*; after a permanent denial app settings open), no model installed, model
+missing/damaged/incompatible (re-verified on every session) or out of memory (*Voice typing*
+settings), microphone unavailable or busy.
+
+## Model packs
+
+A `speech_to_text` pack is an ordinary pack ZIP ([packs.md](packs.md)): `pack.json`, the
+upstream whisper.cpp GGML file as `model.bin`, `LICENSE` and `PROVENANCE.md`, each listed with
+SHA-256 and size. The manifest section names the format and the languages the model is
+**offered** for (evaluated, see below):
+
+```json
+"speech_to_text": {"format": "whisper.cpp-ggml", "languages": ["en"]}
 ```
 
-Android Gradle builds `libvoice_whisper.so` for arm64-v8a, armeabi-v7a and x86_64,
-NDK27.0.12077973 / minSdk24. This is separate from the unchanged Rust JNI library.
-The native dependency is compiled into the APK; **model weights are not**. Full
-upstream MIT notice is included in `assets/licenses/whisper.cpp-MIT.txt`.
+`model.bin` must be STORED (uncompressed) so apps read the weights in place. The shared Rust
+verifier (`speech::open_speech_pack`, JNI `Engine.speechPack`) streams the file: every listed
+size/SHA-256, no unlisted entries, GGML magic and whisper hyper-parameters; English-only
+vocabularies may only claim `en`. Speech packs may be up to 192 MiB (typing packs stay at
+32 MiB), cannot depend on other packs, and are refused by the typing pack store: Android keeps
+them under `noBackupFilesDir/voice` (not in backups) and the typing engine never loads them.
+Removal is in Voice typing settings; registry update checks include installed model versions.
 
-CPU/GPU/provider downloads are not runtime dependencies. GPU, OpenMP, BLAS and
-host-native instruction assumptions are disabled. In particular `GGML_NATIVE=OFF`
-alone is insufficient: upstream defaults still enable AVX2/FMA/F16C/BMI2. These
-caused an observed SIGILL on the test host and are explicitly disabled. whisper/ggml
-and the JNI adapter are compiled with `-O3` in every variant, including debug APKs
-(AGP's debug configuration otherwise builds them unoptimized).
-
-## Engine boundary
-
-`in.unsigned.keyboard.voice.NativeWhisper` accepts an **already verified local**
-standard whisper.cpp GGML file and normalized mono16kHz float PCM. It has no
-microphone, network, registry, editor, dictionary or personal-data access.
-
-- Call open/decode/close on a worker, never on the UI thread. The IME does not call
-  this adapter yet; the bounded microphone/session worker is still to be implemented.
-- Each segment is at most30seconds, each call1–4CPU threads, explicit supported
-  Whisper language (not translation), optional UTF8 prompt capped1024bytes.
-- Sub250ms fragments and effectively zero-energy audio return empty, not a fabricated
-  transcript. This energy gate is **not** a speech detector or a silence auto-stop UI.
-- Cancel permanently invalidates that instance. Close is idempotent. An in-flight
-  native call owns its context until it exits, even if another thread cancels/closes.
-  Concurrent decode on the same context is refused, not queued or raced.
-- Cancellation uses the official encoder/graph callbacks, but can wait for a large
-  noninterruptible kernel. Observed host latency included5.6seconds; do not block the
-  main thread waiting for it. No stale editor insertion is implemented at this layer.
-- Invalid inputs, missing/basic-invalid GGML, incompatible model loading, C++ allocation
-  exceptions and inference errors surface as Java exceptions. This does not guarantee
-  recovery from the OS low-memory killer or every malformed native tensor file. A512MiB
-  file ceiling is not an Android memory-availability guarantee; full verified provenance,
-  streaming hash validation and model-specific memory admission remain required above it.
-
-UTF8 crosses JNI as byte arrays, avoiding JNI modified-UTF8 corruption of Indic text.
-Raw audio is never persisted or transmitted by the adapter. Explicit test tools read
-licensed fixture files; they are not production audio storage or download code.
-
-## Reproduce real host inference
-
-Provide weights prepared server-side; the test does not fetch them. JDK17, CMake3.22+,
-Ninja and a C/C++ compiler are required. Keep output and models outside Git:
+Preparing registry packs (operator side, never in the app):
 
 ```sh
-JAVA_HOME=/path/to/jdk17 python3 bindings/voice/tests/smoke.py \
-  --model /operator-prepared/ggml-tiny.bin --out /scratch/voice-smoke
+tools/build-voice-packs.py /path/to/upstream-ggml-files /path/to/voice-packs
+crates/packtool/target/debug/packtool registry /path/to/catalog /path/to/voice-packs/*
 ```
 
-This exercises the actual Java adapter/native decoder against the pinned upstream
-`samples/jfk.wav`, checks its independently known speech, silence/short segments,
-invalid inputs/model/closed handles, permanent cancellation and busy/close races.
-In-flight tests observe native execution/CPU use rather than sleeping or adding
-production test hooks. `DecodePcm.java` evaluates arbitrary signed16mono16kHz PCM
-through the same adapter without substituting expected text.
+`tools/data/voice/models.json` pins each published model: upstream file, revision, size,
+SHA-256, offered languages and evaluation note. The tool refuses files that differ and never
+downloads. Prepared so far (local registry only; nothing is deployed):
 
-`bindings/voice/tests/build-android-fixture.py IME_DEBUG_APK OUT` builds a **disposable**
-Android test package, using the exact packaged x86_64 JNI bytes and the repository's
-public debug key. Its instrumentation accepts `model_uri`, `pcm_uri`, `model_sha256`
-from operator-created user-specific MediaStore fixtures. It verifies the model hash,
-executes inference off the main thread and reports the actual output/performance.
-It records no microphone input. Remove its package/data and restore the prior user
-when done; this is not permission/download/editor/mic UI acceptance.
+| Pack | Upstream file | Bytes | SHA-256 | Languages |
+|---|---|---:|---|---|
+| `in.unsigned.voice.whisper.tiny` 1.0.0 | `ggml-tiny-q8_0.bin` | 43537433 | `c2085835…2d1cca` | en |
+| `in.unsigned.voice.whisper.base` 1.0.0 | `ggml-base-q8_0.bin` | 81768585 | `c577b9a8…cbb7d9` | en |
 
-## Observed models and quality, not a product default
+Source: Hugging Face `ggerganov/whisper.cpp` revision `5359861c739e955e79d9a303bcbc70fb988958b1`.
+These q8_0 files are byte-identical to `whisper-quantize` output from the pinned submodule
+applied to the same revision's f16 files, so they are reproducible. Weights: OpenAI Whisper,
+MIT (`openai/whisper` revision `86098128c0b4f24f0e2aa2994de830614b474227` README: "code and
+model weights are released under the MIT License"); GGML conversion by the whisper.cpp
+contributors (MIT). FUTO's voice models are not used (non-MIT licence).
 
-Weights were fetched by test preparation, not by the keyboard, from the official
-whisper.cpp model location, Hugging Face `ggerganov/whisper.cpp` revision
-`5359861c739e955e79d9a303bcbc70fb988958b1`. They use standard upstream GGML, no custom
-model payload. Model card says MIT; OpenAI Whisper revision
-`86098128c0b4f24f0e2aa2994de830614b474227` README explicitly applies MIT to model
-weights, with copyright2022OpenAI. No model is bundled or committed here.
+## Engine
 
-| Model | Bytes | SHA256 |
-|---|---:|---|
-| multilingual tiny | 77691713 | `be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21` |
-| multilingual small | 487601967 | `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b` |
+`third_party/whisper.cpp` is a submodule pinned at `b028db2ee0a4cba654c1699b0f5400d515227365`
+(MIT; `git submodule update --init --recursive`). `bindings/voice` builds `libvoice_whisper.so`
+for arm64-v8a, armeabi-v7a and x86_64 (NDK 27, minSdk 24) through Gradle/CMake, separate from
+the Rust JNI library. The full whisper.cpp MIT notice is in Settings → Third-party notices (`res/raw/third_party_notices.txt`).
 
-Tiny transcribed the11second JFK fixture correctly on Linux and Android:
+- Kernels are compiled `-O3` in every variant. AGP's debug configuration had built ggml at
+  `-O0`: that alone made the 11 s JFK sample take 69.9 s on the Android VM.
+- `GGML_NATIVE` is off and AVX/AVX2/FMA/F16C/BMI2 are disabled explicitly (upstream defaults
+  enabled them; a SIGILL was observed on an AVX-only CPU). x86_64 uses the Android ABI baseline
+  (SSE4.2); arm64 uses baseline NEON (no dotprod/fp16 assumption, so Cortex-A53 still works).
+- `NativeWhisper.open(path, offset, size)` reads the model region in place through a whisper.cpp
+  model loader. Decode is greedy, no timestamps, no translation, explicit language, ≤30 s of
+  16 kHz mono float PCM, 1–4 threads (`availableProcessors`, capped at 4), optional ≤1 KiB prompt.
+  UTF-8 crosses JNI as byte arrays. Near-silent or <250 ms input returns empty text instead of
+  letting the model invent text.
+- Handles are IDs into a `shared_ptr` map: close during decode cannot free a running context;
+  a second concurrent decode is refused. Cancel uses whisper's abort callbacks; it may wait for
+  a running kernel (host observations 30 ms–5.6 s), so the UI never waits for it.
+- Android (`VoiceInput`): one recorder thread (AudioRecord `VOICE_RECOGNITION`, bounded 30 s
+  buffer) and one worker that verifies, opens, decodes and closes in order, so a new session
+  can't load a second model while an old one decodes. Buffers are zeroed after use. Only timing
+  is logged (`UnsignedVoice` tag), never text or audio.
+- `audio_ctx` trimming (encoding less than the 30 s window) was measured and rejected: tiny f16,
+  q5_1 and q8_0 all looped/hallucinated on the JFK sample.
 
-> And so my fellow Americans ask not what your country can do for you ask what you can do for your country.
+## Measurements
 
-Host i7-2600K/4CPU threads: ~5.9s decode; earlier smoke JVM peak240136KiBRSS.
-Android13x86_64 VM: ~69.9s decode; loaded process PSS203294KiB. These are different
-metrics/environments, not device-wide/mobile benchmarks. Small required~58–61s and
-~776–778MiBRSS on the host for9–16s Indic clips.
+One Intel i7-2600K host (4 cores/8 threads; builds limited to SSE4.2). The Android 13 x86_64 VM
+runs on that host's CPU; **these are VM/desktop numbers, not phone numbers.** JFK 11 s sample.
 
-**Language-token acceptance does not establish Assamese support or usable accuracy.**
-One fixed first-test-archive sample per language from Google FLEURS revision
-`70bb2e84b976b7e960aa89f1c648e09c59f894dd` (CC-BY-4.0, Google/FLEURS contributors)
-was decoded with explicit as/bn/hi. Tiny emitted romanized text for all3; small emitted
-Devanagari for Assamese/Bangla and inaccurate Hindi. Thus neither is an accepted
-multilingual default. These are severe observed spot-check failures, not corpus WER
-or proof that every utterance fails. No synthetic speech or invented recognition
-output is used. Retained external QA evidence has exact filenames, references,
-attributions, hashes, actual transcripts and logs; do not infer accuracy from tags.
+| Where | Model | Threads | Decode | Memory |
+|---|---|---:|---:|---|
+| VM, decoder-boundary instrumentation, before (`-O0`) | tiny f16 | 4 | 69 917 ms | PSS 203 MB |
+| same, `-O3` | tiny f16 | 4 | 4 781 ms | PSS 203 MB |
+| same, `-O3` | tiny q5_1 | 4 | 3 755 ms | PSS 160 MB |
+| same, `-O3` | tiny q8_0 | 1 / 2 / 4 | 7 500 / 4 004 / 2 125 ms | PSS 170 MB |
+| VM, full IME path, injected audio (13 s incl. silence) | tiny q8_0 pack | 4 | 4 468 ms; 6 370 ms while sampling `dumpsys meminfo` | IME PSS 118 MB idle → 196 MB loaded → 285 MB peak → 137 MB after |
+| host `whisper-cli` | tiny f16 / q5_1 / q8_0 | 4 | 5.46 / 5.43 / 1.68 s total | — |
 
-## Still required before voice typing is usable
+On the VM, model verification (full SHA-256) and loading took ~1.4 s, overlapped with speaking.
+q8_0 is fastest here because ggml has SSSE3 q8_0 kernels while f16 needs F16C. ARM phones
+were not measured.
 
-1. Extend the existing validated ZIP manifest/artifact scheme for speech metadata and
-   standard GGML with per-file verified licences/attribution; large-file streaming and
-   memory admission. Current `speech_to_text` kind is still refused by shared validation.
-2. On-demand models only through our own read-only registry and explicit consent.
-   The current32MiB registry limit is too small; do not silently raise every pack limit.
-   No local model catalog/download acceptance has been completed in this checkpoint.
-3. Android toolbar/mic action, first-use permission/model selection/download, recording
-   indicator, local AudioRecord/routing, bounded segmented worker and long-form flow.
-4. Guard partial/final insertion by current field/editor/user/session identity; cancel
-   on switching/rotation/hide/revoke/unsupported/password fields; no background recording.
-   Privacy-gated optional personal-word prompt, configurable silence auto-stop, errors/retry.
-5. Real user10 touch download/permissions/mic/stop/cancel/editor switching and independent
-   text readback. Physical Bluetooth microphone quality and live VM audio remain unverified.
-6. Suitable multilingual model evaluation, especially actual Assamese transcription/script.
+## Recognition quality (measured)
 
-No cloud speech API, provider proxy, secret, deployment, signing/security design,
-localization, version bump or physical-hardware workaround is introduced.
+FLEURS (google/fleurs revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd`, CC-BY-4.0), first
+20 test utterances per language in archive order (not cherry-picked), decoded like the app
+(greedy, explicit language, no fallback). CER/WER after lower-casing and removing punctuation,
+capped at 1.0 per utterance.
+
+| Model | en WER | hi CER | bn CER | as CER |
+|---|---:|---:|---:|---:|
+| tiny q8_0 | 0.165 | 0.999 (romanised) | 1.000 (romanised) | 1.000 (romanised) |
+| base q8_0 | 0.115 | 1.000 (romanised/Urdu script) | 1.000 | 0.999 |
+| base q8_0 + native-script prompt | — | 0.837 | 0.972 | 0.984 |
+| small q8_0 (264 MB) | — | 0.303 | 1.000 (Devanagari output) | 0.999 (Devanagari output) |
+
+The published packs therefore offer **English only**. Hindi needs at least `small`, which is
+over the 192 MiB limit, slow (~15 s per utterance on the host) and still poor. Whisper up to
+`small` does **not** produce usable Bangla or Assamese; it writes them in Devanagari. Assamese
+support cannot be inferred from the language tag. A better Indic model (MIT/Apache-licensed,
+GGML-convertible) can be published as a pack with those languages without code changes.
+
+Evidence (outputs, references, hashes, logs): `builds/keyboard/chunk8-voice-qa/`.
+
+## Tests
+
+```sh
+cargo test --manifest-path crates/resource-format/Cargo.toml   # speech pack format
+cargo test --manifest-path crates/packtool/Cargo.toml          # stored ZIP + registry publication
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tools.test_voice_packs -v
+JAVA_HOME=/path/to/jdk17 python3 bindings/voice/tests/smoke.py --model ggml-tiny-q8_0.bin --out /scratch/voice
+cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+```
+
+`smoke.py` runs the real Java → JNI → whisper path on the host against the pinned
+`samples/jfk.wav` (silence, short input, invalid arguments/models, model regions inside a larger
+file, cancel and busy/close races); `DecodePcm.java` decodes arbitrary PCM the same way. Device
+helpers (outputs stay outside Git): `build-android-fixture.py` (decoder-boundary
+instrumentation) and `build-ime-injection.py`, an instrumentation that runs inside the **debug**
+IME and sets `VoiceInput.debugInjectedPcm`, so the mic key records given PCM instead of the
+microphone (release builds ignore it). Results obtained that way are labelled *injected audio*,
+not live-microphone acceptance.
+
+## Not done
+
+Streaming partial results (one window of ≤30 s, inserted when final); recordings longer than
+30 s; a speech/VAD model (end-pointing is energy-based: steady loud noise keeps recording until
+Stop or 30 s); live-microphone acceptance on a phone; ARM/phone latency; registry deployment and
+signing; web/Linux voice UI; usable as/bn/hi models.
