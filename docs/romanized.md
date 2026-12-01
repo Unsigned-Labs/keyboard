@@ -10,18 +10,20 @@ shared Latin path as English.
 
 | Pack | Payload | Licence |
 |---|---|---|
-| `in.unsigned.dictionary.{as,bn,hi}.latin` | `words.combined` (AOSP list: spellings + word pairs), `PROVENANCE.md` | CC-BY-SA-4.0 AND CC-BY-4.0 |
+| `in.unsigned.dictionary.{as,bn,hi}.latin` | `words.combined` (AOSP list: spellings + word pairs), `PROVENANCE.md` | CC-BY-4.0 AND LicenseRef-CC-BY-2.0-FR AND CC-BY-4.0 (native list + Aksharantar) |
+| `in.unsigned.dictionary.{as,bn,hi}.latin.wikipedia` (optional, `extras/`) | the same, spelled from the Wikipedia list; `dictionary.extends` the Latin list | CC-BY-SA-4.0 AND CC-BY-4.0 |
 | `in.unsigned.input.{as,bn,hi}.latin` | manifest only: QWERTY, the romanized list, English as a secondary list | MIT |
 
 Both use the standard formats from [packs.md](packs.md). Two optional manifest fields were added
 for them and are documented there: `dictionary.spelling_key` (which spellings are the same word)
 and `input_method.secondary_dictionaries` (English words mixed into the text).
 
-**Default bundle:** all three dictionaries are in the default pack sources, so every build ships
-them (ZIP sizes: Assamese 0.63 MB, Bangla 0.82 MB, Hindi 0.71 MB; the native dictionaries are
-0.4–0.5 MB). They are optional dependencies: removing one leaves its style typing plain Latin. A
-larger list (more native words, more pairs) would be a registry pack with the same id and a
-higher version; none is built yet.
+**Default bundle:** the three `.latin` lists are in the default pack sources, so every build ships
+them. They are optional dependencies: removing one leaves its style typing plain Latin. The
+`.latin.wikipedia` lists are share-alike, so they are registry packs only: installed, they add
+Wikipedia's vocabulary and word pairs to the bundled Latin list (`dictionary.extends`,
+[packs.md](packs.md#word-lists-that-extend-another-list)); sizes and what they add are in
+[language-data.md](language-data.md).
 
 ## How the word lists are made
 
@@ -42,16 +44,18 @@ runs):
    - A consonant's spelling must start with a letter our own phonetic scheme
      (`in.unsigned.transliteration.<tag>`) types it with, or one the spelling key treats as the
      same (`w`/`v`): no `c` for क.
-2. **Words and weights.** Every word of the native dictionary pack (Wikipedia counts) gets up to
+2. **Words and weights.** Every word of the native dictionary pack (`--native`, by default the
+   bundled `in.unsigned.dictionary.<tag>`, see [language-data.md](language-data.md)) gets up to
    three spellings (two after the 10,000 most frequent): attested Aksharantar spellings of that
    word share 70 % of its uses, the model's spellings within 1/5 of the best share the rest by
    probability. The most common spelling also gets a short-vowel variant (`aapuni` → `apuni`) with
    40 % of its share, as chats write doubled vowels once. A Latin spelling's count is the sum over
-   the native words it spells.
-3. **Next word.** Word pairs counted in the same Wikipedia dump (only words with nothing but
-   spaces between them), mapped onto each word's most common spelling; the 32 most frequent
-   followers per word, 60,000 pairs at most. Wikipedia is not chat text, so these are encyclopedic
-   (`kya` → `hai`, `aap`, `nahin`); the user's own pairs are learned on the device as for English.
+   the native words it spells. A guessed (not attested) spelling that is a word of the English
+   list is dropped: guesses such as `theyre` or `take` for Bangla words otherwise read as English
+   and showed up as English next words after `ami`.
+3. **Next word.** The native list's own word pairs (its `frequency-counts.json`; Sangraha news
+   text plus Tatoeba's everyday sentences for the bundled lists), mapped onto each word's most
+   common spelling. The user's own pairs are learned on the device as for English.
 4. **Spelling key** (`tools/data/romanized/spelling-keys.json`, copied into the manifest): only
    merges spellings of one sound (doubled vowels, `ee`/`i`, `oo`/`u`, `ph`/`f`, `z`/`j`, `w`/`v`
    for Hindi, `bh`/`v` and `sh`/`s` for Bangla, `x`/`s`/`ch`/`sh` for Assamese). Aspiration and
@@ -65,11 +69,12 @@ runs):
 | — its `Dakshina` pairs | — | Google Dakshina is CC-BY-SA-4.0 ([README](https://github.com/google-research-datasets/dakshina#license)); AI4Bharat's CC0 statement cannot drop the share-alike term | left out |
 | — its `Existing` pairs | — | older datasets not named one by one | left out (licence not checkable) |
 | Google Dakshina | — | CC-BY-SA-4.0; no Assamese | not used. Could become an optional registry pack (share-alike data only as separate packs) |
-| Wikipedia dumps 20261101 (as, bn, hi) | which words exist, how common, word pairs | CC-BY-SA-4.0 | used, as for the native dictionaries; the romanized lists are adapted works under CC BY-SA 4.0 |
+| Native word lists (see [language-data.md](language-data.md)) | which words exist, how common, word pairs | bundled: CC-BY-4.0 (Sangraha) + CC-BY-2.0-FR (Tatoeba); optional: CC-BY-SA-4.0 (Wikipedia) | the Latin list carries its native list's licence |
+| LDNOOBW `hi` list, commit `5faf2ba` | `possibly_offensive` flags on Hindi Latin words | CC-BY-4.0 | used |
 | AI4Bharat IndicXlit models | — | MIT | not used: needs PyTorch/fairseq at build time; the stdlib model is enough to start |
 
-Each pack's `PROVENANCE.md` lists the exact input files and hashes. If the native dictionaries are
-ever rebuilt from non-share-alike counts, rerun the generator and the romanized lists follow.
+Each pack's `PROVENANCE.md` lists the exact input files and hashes. Rebuild the Latin lists after
+the native ones; they follow the native lists' words, pairs and licence.
 
 ## English in the same text
 

@@ -2,6 +2,11 @@
 
 Unsigned Keyboard is MIT-licensed. Some bundled data comes from other projects under their own licences.
 
+Word lists, word pairs and transliteration schemes are packs, not compiled in: each pack carries
+its own `license`, `attribution` and `PROVENANCE.md`. Their
+sources (Sangraha CC BY 4.0, Tatoeba CC BY 2.0 FR, SCOWL, LDNOOBW CC BY 4.0, CLDR Unicode-3.0,
+Aksharantar CC BY 4.0) are listed in [language-data.md](language-data.md).
+
 ## Unicode emoji data and CLDR annotations
 
 - `core/data/emoji/emoji.txt` is generated from Unicode's `emoji-test.txt` (Emoji 18.0,
