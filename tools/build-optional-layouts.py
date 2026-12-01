@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Regenerate non-default touch adaptations from vendored, pinned m17n maps.
 
-Source files and redistribution notices live in each layout pack. Not a general
-m17n interpreter: fail on unsupported syntax instead of inventing a mapping.
+Source files and redistribution notices live in each layout pack, in the optional packs of
+$UNSIGNED_PACK_SOURCES (extras/). Not a general m17n interpreter: fail on unsupported syntax
+instead of inventing a mapping.
 """
 import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKS = ROOT / 'extras/packs'
+sys.path.insert(0, str(ROOT / 'tools'))
+from packfiles import default_packs, extra_packs  # noqa: E402
 REVISION = 'ea13b5a7b3e5e66f98814435fedf74cc3723f247'
 NS = 'https://schemas.unicode.org/cldr/49/keyboard3'
 ROWS = ['1234567890-=', 'qwertyuiop[]\\', "asdfghjkl;'", 'zxcvbnm,./']
@@ -61,8 +64,8 @@ def files(directory):
 
 def generate(tag, style, display):
     suffix = f'{tag}.{style}'
-    directory = PACKS / f'in.unsigned.layout.{suffix}'
-    (directory / 'PROVENANCE.md').write_bytes((ROOT / 'extras/native-layouts.md').read_bytes())
+    directory = extra_packs() / f'in.unsigned.layout.{suffix}'
+    (directory / 'PROVENANCE.md').write_bytes((ROOT / 'docs/native-layouts.md').read_bytes())
     mapping = read_map((directory / 'source.mim').read_text())
     special = mapping.pop('dd', None)
     if special is not None:
@@ -135,7 +138,7 @@ def generate(tag, style, display):
         'attribution': f'm17n-db {REVISION}; original copyright and LGPL notice in source.mim; touch adaptation by Unsigned Labs. See COPYING and PROVENANCE.md.',
         'engine': {'abi': 1}, 'files': files(directory),
         'layout': {'input': 'direct', 'role': 'letters', 'frame': frame}})
-    method = PACKS / f'in.unsigned.input.{suffix}'
+    method = extra_packs() / f'in.unsigned.input.{suffix}'
     method.mkdir(exist_ok=True)
     write_json(method / 'pack.json', {
         'format_version': 2, 'id': f'in.unsigned.input.{suffix}', 'kind': 'input_method',
@@ -147,7 +150,7 @@ def generate(tag, style, display):
 
 def generate_compact():
     """Original 8-column varnamala arrangement, not a claimed standard."""
-    source = ROOT / 'packs/in.unsigned.layout.hi.native/layout.xml'
+    source = default_packs() / 'in.unsigned.layout.hi.native/layout.xml'
     root = ET.parse(source).getroot()
     ns = {'k': NS}
     ET.register_namespace('', NS)
@@ -174,7 +177,7 @@ def generate_compact():
         layer = ET.SubElement(layers, '{' + NS + '}layer', id=name)
         for row in rows:
             ET.SubElement(layer, '{' + NS + '}row', keys=' '.join(row))
-    directory = PACKS / 'in.unsigned.layout.hi.compact'
+    directory = extra_packs() / 'in.unsigned.layout.hi.compact'
     directory.mkdir(exist_ok=True)
     ET.indent(root, space='  ')
     ET.ElementTree(root).write(directory / 'layout.xml', encoding='utf-8', xml_declaration=True)
@@ -182,10 +185,10 @@ def generate_compact():
         stream.write('\n')
     provenance = directory / 'PROVENANCE.md'
     provenance.write_text('''# Hindi compact (Unsigned 8-column)\n\nOriginal Unsigned Labs MIT touch arrangement, not InScript, a desktop layout,\nor a claimed national standard. Outputs, long presses and consonant-vowel\ncomposition reuse this repository's original MIT Hindi varnamala pack.\n\nBase rows (left to right):\n\n- क ख ग घ ङ च छ ज\n- झ ञ ट ठ ड ढ ण त\n- थ द ध न प फ ब भ\n- म य र ल व श ष स\n\nVowels/signs page:\n\n- अ आ इ ई उ ऊ ऋ ए\n- ऐ ओ औ ऍ ऑ ह ऽ ₹\n- ँ ं ः ़ ा ि ी ु\n- ू ृ े ै ो ौ ॅ ॉ\n\nEach page ends with its opposite-page key, globe, explicit virama, Space,\ndanda (long-press punctuation), Delete, Enter. Independent vowel keys emit\nthe corresponding vowel sign immediately after a consonant, as in the\noriginal pack; long-press exposes explicit signs. The system symbols page\nprovides digits and punctuation. No Shift layer and no hidden desktop\ndead-key rules. Eight character columns instead of ten trades page switching\nfor larger targets. No unlicensed third-party arrangement was used.\n\nRegenerate with tools/build-optional-layouts.py.\n''')
-    manifest = json.loads((ROOT / 'packs/in.unsigned.layout.hi.native/pack.json').read_text())
+    manifest = json.loads((default_packs() / 'in.unsigned.layout.hi.native/pack.json').read_text())
     manifest.update(id='in.unsigned.layout.hi.compact', name='Hindi compact (Unsigned 8-column)', files=files(directory))
     write_json(directory / 'pack.json', manifest)
-    method = PACKS / 'in.unsigned.input.hi.compact'
+    method = extra_packs() / 'in.unsigned.input.hi.compact'
     method.mkdir(exist_ok=True)
     write_json(method / 'pack.json', {
         'format_version': 2, 'id': 'in.unsigned.input.hi.compact', 'kind': 'input_method',

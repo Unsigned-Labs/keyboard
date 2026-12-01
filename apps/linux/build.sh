@@ -15,10 +15,11 @@ cd -
 echo "Building IBus engine..."
 cargo build --release
 
-# Bundled packs (index.json + one ZIP per pack)
+# Bundled packs (index.json + one ZIP per pack) from the default packs in $UNSIGNED_PACK_SOURCES
+# (outside git; see docs/packs.md). packtool says what to set when it is missing.
 echo "Building packs..."
 rm -rf packs
-cargo run --release --manifest-path ../../crates/packtool/Cargo.toml -- build ../../packs packs --platform linux
+cargo run --release --manifest-path ../../crates/packtool/Cargo.toml -- build packs --platform linux
 
 echo ""
 echo "Build completed successfully!"

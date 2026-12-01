@@ -105,15 +105,23 @@ android {
     }
 }
 
-// Build the same standard-format pack ZIPs and catalog as every other platform.
+// Build the same standard-format pack ZIPs and catalog as every other platform, from the default
+// packs in $UNSIGNED_PACK_SOURCES (pack sources live outside git; see docs/packs.md).
+def packSources = providers.environmentVariable('UNSIGNED_PACK_SOURCES').orNull
+def defaultPacks = packSources ? file("$packSources/default") : null
 def copyPacks = tasks.register('copyPacks', Exec) {
     workingDir "${rootDir}/../.."
-    inputs.dir "${rootDir}/../../packs"
+    // The setting itself is an input: an unset or changed directory never reuses old assets.
+    inputs.property 'packSources', packSources ?: ''
+    if (defaultPacks != null && new File(defaultPacks, 'catalog.json').isFile()) {
+        inputs.dir defaultPacks
+    }
     inputs.dir "${rootDir}/../../crates/packtool"
     inputs.dir "${rootDir}/../../crates/resource-format"
     outputs.dir "$buildDir/generated/packAssets/packs"
+    // packtool resolves the same variable and names it when it is missing or wrong.
     commandLine 'cargo', 'run', '--quiet', '--manifest-path', 'crates/packtool/Cargo.toml', '--',
-        'build', 'packs', "$buildDir/generated/packAssets/packs", '--platform', 'android'
+        'build', "$buildDir/generated/packAssets/packs", '--platform', 'android'
 }
 def generateSubtypes = tasks.register('generateSubtypes', Exec) {
     dependsOn copyPacks

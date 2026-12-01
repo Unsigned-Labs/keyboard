@@ -2,7 +2,8 @@
 //!
 //! - `fixture*`: the small synthetic packs committed in `fixtures/packs` (not language data), for
 //!   behaviour that doesn't depend on real content.
-//! - `pack*`: the repo's real bundled packs, for tests that pin real typing output.
+//! - `pack*` (feature `pack-sources`): the real default packs from `$UNSIGNED_PACK_SOURCES`, for
+//!   tests that pin real typing output. Without the directory they fail saying what to set.
 
 use std::path::{Path, PathBuf};
 
@@ -46,22 +47,26 @@ pub fn fixture_ids() -> Vec<String> {
     ids_in(&fixtures_dir())
 }
 
-/// The real packs the apps bundle.
+/// `$UNSIGNED_PACK_SOURCES/default`: the real packs the apps bundle.
+#[cfg(feature = "pack-sources")]
 pub fn packs_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../packs")
+    unsigned_resource_format::sources::default_packs().unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// The real optional packs.
+/// `$UNSIGNED_PACK_SOURCES/extras`: the real optional packs.
+#[cfg(feature = "pack-sources")]
 pub fn extras_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../extras/packs")
+    unsigned_resource_format::sources::extra_packs().unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// A real default pack.
+#[cfg(feature = "pack-sources")]
 pub fn pack(id: &str) -> Vec<u8> {
     zip_dir(&packs_dir().join(id))
 }
 
 /// Every real default pack id, sorted.
+#[cfg(feature = "pack-sources")]
 pub fn all_ids() -> Vec<String> {
     ids_in(&packs_dir())
 }

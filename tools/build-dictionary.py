@@ -4,7 +4,7 @@
     curl -LO https://dumps.wikimedia.org/aswiki/latest/aswiki-latest-pages-articles.xml.bz2
     tools/build-dictionary.py as aswiki-latest-pages-articles.xml.bz2
 
-writes packs/in.unsigned.dictionary.as/words.combined (AOSP combined word list) and updates the
+writes $UNSIGNED_PACK_SOURCES/default/in.unsigned.dictionary.as/words.combined (AOSP combined word list) and updates the
 pack's pack.json (file hash, frequency_scale). Pass --pack-dir to write elsewhere.
 
 Counts every run of script letters in the dump, normalises to NFC (the form the transliteration packs
@@ -21,7 +21,7 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from packfiles import PACKS, combined, update_pack  # noqa: E402
+from packfiles import combined, default_packs, update_pack  # noqa: E402
 
 LANGUAGES = {
     "as": {
@@ -107,7 +107,7 @@ def main():
     options = {"frequency_scale": scale, "frequency_counts": "frequency-counts.json"}
     if args.tag == "as":
         options["word_apostrophe"] = "canonical"
-    update_pack(args.pack_dir or PACKS / f"in.unsigned.dictionary.{args.tag}", {"words.combined": text, "frequency-counts.json": json.dumps({"words": words}, ensure_ascii=False, sort_keys=True).encode("utf-8")},
+    update_pack(args.pack_dir or default_packs() / f"in.unsigned.dictionary.{args.tag}", {"words.combined": text, "frequency-counts.json": json.dumps({"words": words}, ensure_ascii=False, sort_keys=True).encode("utf-8")},
                 dictionary=options)
     print(f"{args.tag}: {len(words)} words", file=sys.stderr)
 

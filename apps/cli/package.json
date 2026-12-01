@@ -9,7 +9,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node index.js",
-    "packs": "cargo run --release --manifest-path ../../crates/packtool/Cargo.toml -- build ../../packs packs --platform linux"
+    "packs": "cargo run --release --manifest-path ../../crates/packtool/Cargo.toml -- build packs --platform linux"
   },
   "keywords": [
     "transliteration",

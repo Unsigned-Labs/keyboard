@@ -1,12 +1,15 @@
 //! packtool: build and check Unsigned Keyboard packs.
 //!
 //! ```text
-//! packtool build <packs-dir> <out-dir> --platform <android|web|extension|linux>
+//! packtool build <out-dir> --platform <android|web|extension|linux> [--packs <packs-dir>]
 //!     Zip every pack in <packs-dir> the platform bundles into <out-dir>/<id>.zip and write
 //!     <out-dir>/index.json (catalogue with removable flags and the default input method, from
-//!     <packs-dir>/catalog.json). Every build step (Gradle, web, extension, Linux) calls this.
-//! packtool check <packs-dir>
+//!     <packs-dir>/catalog.json). Every build step (Gradle, web, extension, Linux, CLI) calls this.
+//! packtool check [<packs-dir>]
 //!     Read every pack (hashes, manifest, payload) and check that every requirement is bundled.
+//!
+//! <packs-dir> defaults to `$UNSIGNED_PACK_SOURCES/default`: pack sources live outside the
+//! repository (docs/packs.md), and every build names them with that one setting.
 //! packtool hash <pack-dir>...
 //!     Rewrite the files list of each pack.json (size, SHA-256) after editing payload files.
 //! packtool zip <pack-dir> <out.zip>
@@ -23,7 +26,7 @@ use std::process::ExitCode;
 
 use serde::Deserialize;
 use unsigned_resource_format::container::{build_pack, manifest_json, sha256_hex, write_zip_storing};
-use unsigned_resource_format::{speech, translation};
+use unsigned_resource_format::{sources, speech, translation};
 use unsigned_resource_format::index::{Index, IndexEntry};
 use unsigned_resource_format::{version_matches, Manifest, Pack, ResourceKind, FORMAT_VERSION, MANIFEST};
 
@@ -187,14 +190,26 @@ fn zip(dir: &Path, out: &Path) -> Result<(), String> {
     fs::write(out, bytes).map_err(|e| e.to_string())
 }
 
+/// An explicit packs directory, or the default packs from `$UNSIGNED_PACK_SOURCES`.
+fn packs_dir(explicit: Option<&String>) -> Result<PathBuf, String> {
+    match explicit {
+        Some(dir) => Ok(PathBuf::from(dir)),
+        None => sources::default_packs(),
+    }
+}
+
 fn run(args: &[String]) -> Result<(), String> {
-    let usage = "usage: packtool build <packs-dir> <out-dir> --platform <name> | check <packs-dir> | hash <pack-dir>... | zip <pack-dir> <out.zip> | registry <out-dir> <source-dir-or-zip>...";
-    match args.first().map(String::as_str) {
-        Some("registry") if args.len() >= 3 => registry::build(Path::new(&args[1]), &args[2..]),
-        Some("build") if args.len() == 5 && args[3] == "--platform" => build(Path::new(&args[1]), Path::new(&args[2]), &args[4]),
-        Some("check") if args.len() == 2 => check(Path::new(&args[1])),
-        Some("hash") if args.len() >= 2 => args[1..].iter().try_for_each(|d| hash(Path::new(d))),
-        Some("zip") if args.len() == 3 => zip(Path::new(&args[1]), Path::new(&args[2])),
+    let usage = "usage: packtool build <out-dir> --platform <name> [--packs <packs-dir>] | check [<packs-dir>] | hash <pack-dir>... | zip <pack-dir> <out.zip> | registry <out-dir> <source-dir-or-zip>...";
+    match (args.first().map(String::as_str), &args.get(1..).unwrap_or_default()[..]) {
+        (Some("registry"), [out, sources @ ..]) if !sources.is_empty() => registry::build(Path::new(out), sources),
+        (Some("build"), [out, flag, platform]) if flag == "--platform" => build(&packs_dir(None)?, Path::new(out), platform),
+        (Some("build"), [out, flag, platform, packs_flag, packs]) if flag == "--platform" && packs_flag == "--packs" => {
+            build(&packs_dir(Some(packs))?, Path::new(out), platform)
+        }
+        (Some("check"), []) => check(&packs_dir(None)?),
+        (Some("check"), [packs]) => check(&packs_dir(Some(packs))?),
+        (Some("hash"), dirs) if !dirs.is_empty() => dirs.iter().try_for_each(|d| hash(Path::new(d))),
+        (Some("zip"), [dir, out]) => zip(Path::new(dir), Path::new(out)),
         _ => Err(usage.to_string()),
     }
 }
@@ -214,48 +229,106 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
-    fn repo_packs() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs")
+    /// The committed synthetic packs (fixtures/packs; not language data) with their own catalog.
+    fn fixture_packs() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/packs")
     }
 
     #[test]
-    fn every_repo_pack_reads_and_its_requirements_are_bundled() {
-        check(&repo_packs()).unwrap();
+    fn every_fixture_pack_reads_and_its_requirements_are_bundled() {
+        check(&fixture_packs()).unwrap();
     }
 
     #[test]
     fn build_writes_an_index_with_removable_flags_and_verifiable_zips() {
         let out = std::env::temp_dir().join(format!("packtool-test-{}", std::process::id()));
-        build(&repo_packs(), &out, "android").unwrap();
+        build(&fixture_packs(), &out, "android").unwrap();
         let index: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
-        assert_eq!(index.default_input_method, "in.unsigned.input.en");
+        assert_eq!(index.default_input_method, "org.example.input.latin");
         let entry = |id: &str| index.packs.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} missing"));
-        for id in ["in.unsigned.layout.qwerty", "in.unsigned.layout.symbols", "in.unsigned.theme.light", "in.unsigned.emoji", "in.unsigned.cldr"] {
+        for id in ["org.example.layout.letters", "org.example.theme.light"] {
             assert!(!entry(id).removable, "{id}");
         }
-        for id in ["in.unsigned.input.as.phonetic", "in.unsigned.dictionary.en", "in.unsigned.emoji.annotations.hi", "in.unsigned.kaomoji"] {
+        for id in ["org.example.input.toy", "org.example.dictionary.latin", "org.example.theme.dark", "org.example.kaomoji"] {
             assert!(entry(id).removable, "{id}");
         }
-        let qwerty = entry("in.unsigned.layout.qwerty");
-        let bytes = fs::read(out.join(&qwerty.file)).unwrap();
-        assert_eq!(sha256_hex(&bytes), qwerty.sha256);
-        assert_eq!(Pack::from_zip(&bytes).unwrap().manifest.id, "in.unsigned.layout.qwerty");
-        let ids: Vec<&str> = index.closure("in.unsigned.input.as.phonetic").iter().map(|e| e.id.as_str()).collect();
-        assert_eq!(ids, ["in.unsigned.layout.qwerty", "in.unsigned.transliteration.as", "in.unsigned.dictionary.as", "in.unsigned.input.as.phonetic"]);
-        build(&repo_packs(), &out, "web").unwrap();
+        let letters = entry("org.example.layout.letters");
+        let bytes = fs::read(out.join(&letters.file)).unwrap();
+        assert_eq!(sha256_hex(&bytes), letters.sha256);
+        assert_eq!(Pack::from_zip(&bytes).unwrap().manifest.id, "org.example.layout.letters");
+        let ids: Vec<&str> = index.closure("org.example.input.toy").iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["org.example.layout.letters", "org.example.transliteration.toy", "org.example.dictionary.toy", "org.example.input.toy"]);
+        build(&fixture_packs(), &out, "web").unwrap();
         let web: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
-        assert!(!web.packs.iter().any(|p| p.kind == ResourceKind::Emoji));
-        assert!(!out.join("in.unsigned.emoji.zip").exists(), "stale zips are removed");
+        assert!(!web.packs.iter().any(|p| p.kind == ResourceKind::Kaomoji));
+        assert!(!out.join("org.example.kaomoji.zip").exists(), "stale zips are removed");
         fs::remove_dir_all(out).unwrap();
     }
 
     #[test]
     fn unknown_platforms_and_broken_requirements_are_refused() {
         let out = std::env::temp_dir().join(format!("packtool-test-bad-{}", std::process::id()));
-        assert!(build(&repo_packs(), &out, "toaster").unwrap_err().contains("no platform toaster"));
-        let packs: Vec<Pack> = pack_dirs(&repo_packs()).unwrap().iter().map(|d| read_dir_pack(d).unwrap().0).collect();
-        let without_qwerty: Vec<Pack> = packs.into_iter().filter(|p| p.manifest.id != "in.unsigned.layout.qwerty").collect();
-        assert!(check_requirements(&without_qwerty).unwrap_err().contains("needs in.unsigned.layout.qwerty"));
+        assert!(build(&fixture_packs(), &out, "toaster").unwrap_err().contains("no platform toaster"));
+        let packs: Vec<Pack> = pack_dirs(&fixture_packs()).unwrap().iter().map(|d| read_dir_pack(d).unwrap().0).collect();
+        let without_letters: Vec<Pack> = packs.into_iter().filter(|p| p.manifest.id != "org.example.layout.letters").collect();
+        assert!(check_requirements(&without_letters).unwrap_err().contains("needs org.example.layout.letters"));
+    }
+
+    #[test]
+    fn the_command_line_names_the_packs_or_needs_the_pack_sources_setting() {
+        let out = std::env::temp_dir().join(format!("packtool-test-cli-{}", std::process::id()));
+        let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let fixtures = fixture_packs().to_string_lossy().into_owned();
+        let out_arg = out.to_string_lossy().into_owned();
+        run(&args(&["build", &out_arg, "--platform", "linux", "--packs", &fixtures])).unwrap();
+        let index: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+        assert_eq!((index.platform.as_str(), index.packs.len()), ("linux", 6));
+        run(&args(&["check", &fixtures])).unwrap();
+        // The old positional form is not accepted.
+        assert!(run(&args(&["build", &fixtures, &out_arg, "--platform", "linux"])).unwrap_err().starts_with("usage: "));
+        fs::remove_dir_all(out).unwrap();
+    }
+
+    /// Every real default pack (`--features pack-sources`, `$UNSIGNED_PACK_SOURCES`).
+    #[cfg(feature = "pack-sources")]
+    mod sources_tests {
+        use super::*;
+
+        #[test]
+        fn every_default_pack_reads_and_builds_for_every_platform() {
+            let packs = sources::default_packs().unwrap_or_else(|e| panic!("{e}"));
+            check(&packs).unwrap();
+            let out = std::env::temp_dir().join(format!("packtool-sources-{}", std::process::id()));
+            build(&packs, &out, "android").unwrap();
+            let index: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+            assert_eq!(index.default_input_method, "in.unsigned.input.en");
+            let entry = |id: &str| index.packs.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} missing"));
+            for id in ["in.unsigned.layout.qwerty", "in.unsigned.layout.symbols", "in.unsigned.theme.light", "in.unsigned.emoji", "in.unsigned.cldr"] {
+                assert!(!entry(id).removable, "{id}");
+            }
+            for id in ["in.unsigned.input.as.phonetic", "in.unsigned.dictionary.en", "in.unsigned.emoji.annotations.hi", "in.unsigned.kaomoji"] {
+                assert!(entry(id).removable, "{id}");
+            }
+            let ids: Vec<&str> = index.closure("in.unsigned.input.as.phonetic").iter().map(|e| e.id.as_str()).collect();
+            assert_eq!(ids, ["in.unsigned.layout.qwerty", "in.unsigned.transliteration.as", "in.unsigned.dictionary.as", "in.unsigned.input.as.phonetic"]);
+            for platform in ["web", "extension", "linux"] {
+                build(&packs, &out, platform).unwrap();
+            }
+            let linux: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+            assert!(!linux.packs.iter().any(|p| p.kind == ResourceKind::Emoji || p.kind == ResourceKind::Theme));
+            fs::remove_dir_all(out).unwrap();
+        }
+
+        #[test]
+        fn every_extra_pack_reads_beside_the_default_packs() {
+            let mut packs = Vec::new();
+            for dir in [sources::default_packs(), sources::extra_packs()].map(|d| d.unwrap_or_else(|e| panic!("{e}"))) {
+                for pack in pack_dirs(&dir).unwrap() {
+                    packs.push(read_dir_pack(&pack).unwrap().0);
+                }
+            }
+            check_requirements(&packs).unwrap();
+        }
     }
 
     #[test]
@@ -287,7 +360,7 @@ mod tests {
         let pack = speech::open_speech_pack(fs::File::open(&zipped).unwrap()).unwrap();
         assert_eq!(pack.model_size, model.len() as u64);
         let catalog = base.join("catalog");
-        registry::build(&catalog, &[dir.to_string_lossy().into(), repo_packs().join("in.unsigned.theme.light").to_string_lossy().into()]).unwrap();
+        registry::build(&catalog, &[dir.to_string_lossy().into(), fixture_packs().join("org.example.theme.light").to_string_lossy().into()]).unwrap();
         let index: serde_json::Value = serde_json::from_slice(&fs::read(catalog.join("catalog.json")).unwrap()).unwrap();
         let entry = index["packs"].as_array().unwrap().iter().find(|p| p["id"] == "org.example.voice.tiny").unwrap();
         assert_eq!(entry["kind"], "speech_to_text");

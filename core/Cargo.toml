@@ -17,3 +17,17 @@ unsigned-resource-format = { path = "../crates/resource-format" }
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[features]
+# Tests that pin real typing output read the out-of-git default packs from $UNSIGNED_PACK_SOURCES
+# (`cargo test --features pack-sources`). Without the feature only the committed synthetic
+# fixtures (fixtures/packs) are used.
+pack-sources = []
+
+[[test]]
+name = "parity"
+required-features = ["pack-sources"]
+
+[[test]]
+name = "gesture"
+required-features = ["pack-sources"]

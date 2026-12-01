@@ -12,3 +12,7 @@ serde_json = "1.0"
 unsigned-resource-format = { path = "../resource-format" }
 semver = "1.0"
 transliterator = { path = "../../core" }
+
+[features]
+# Tests over the real packs in $UNSIGNED_PACK_SOURCES (`cargo test --features pack-sources`).
+pack-sources = []

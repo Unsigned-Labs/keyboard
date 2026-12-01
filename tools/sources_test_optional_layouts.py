@@ -1,11 +1,16 @@
-"""Independent key/output oracles from pinned m17n source and the compact specification."""
+"""Independent key/output oracles from pinned m17n source and the compact specification, over the
+real optional packs in $UNSIGNED_PACK_SOURCES (run with
+`python3 -m unittest discover -s tools -p 'sources_test*.py'`)."""
 import json
 from pathlib import Path
+import sys
 import unittest
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
-EXTRAS = ROOT / 'extras/packs'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from packfiles import default_packs, extra_packs  # noqa: E402
+
+DEFAULT, EXTRAS = default_packs(), extra_packs()
 NS = {'k': 'https://schemas.unicode.org/cldr/49/keyboard3'}
 
 
@@ -58,10 +63,10 @@ class OptionalLayoutTests(unittest.TestCase):
         self.assertEqual(output('hi.compact', 'vowels', (0, 1)), 'आ')
 
     def test_native_extras_are_not_in_any_default_catalog(self):
-        catalog = json.loads((ROOT / 'packs/catalog.json').read_text())
+        catalog = json.loads((DEFAULT / 'catalog.json').read_text())
         for layout in ('as.inscript', 'bn.inscript', 'hi.inscript', 'bn.probhat', 'bn.jatiyo', 'bn.unijoy'):
             pack_id = f'in.unsigned.layout.{layout}'
-            self.assertFalse((ROOT / 'packs' / pack_id).exists())
+            self.assertFalse((DEFAULT / pack_id).exists())
             self.assertNotIn(pack_id, json.dumps(catalog))
             manifest = json.loads((EXTRAS / pack_id / 'pack.json').read_text())
             self.assertEqual(manifest['license'], 'LGPL-2.1-or-later')

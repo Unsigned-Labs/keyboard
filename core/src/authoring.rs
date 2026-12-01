@@ -162,8 +162,8 @@ mod tests {
     }
 }
 
-/// Round trips pinned to the real Assamese style.
-#[cfg(test)]
+/// Round trips pinned to the real Assamese style (`--features pack-sources`).
+#[cfg(all(test, feature = "pack-sources"))]
 mod source_tests {
     use super::*;
     use crate::testing::pack;

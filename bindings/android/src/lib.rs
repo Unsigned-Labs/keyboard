@@ -961,15 +961,15 @@ mod fixture_tests {
     }
 }
 
-/// Personal-word matching pinned to the real Assamese scheme.
-#[cfg(test)]
+/// Personal-word matching pinned to the real Assamese scheme (`--features pack-sources`).
+#[cfg(all(test, feature = "pack-sources"))]
 mod tests {
     use super::*;
     use transliterator::format::container::write_zip;
     use transliterator::format::{Manifest, MANIFEST};
 
     fn pack(id: &str) -> Vec<u8> {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs").join(id);
+        let dir = transliterator::format::sources::default_packs().unwrap_or_else(|e| panic!("{e}")).join(id);
         let manifest_bytes = std::fs::read(dir.join(MANIFEST)).unwrap();
         let manifest: Manifest = serde_json::from_slice(&manifest_bytes).unwrap();
         let mut files = vec![(MANIFEST.to_string(), manifest_bytes)];

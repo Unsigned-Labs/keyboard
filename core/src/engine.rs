@@ -166,8 +166,8 @@ mod tests {
     }
 }
 
-/// The same JSON with the real default packs.
-#[cfg(test)]
+/// The same JSON with the real default packs (`--features pack-sources`).
+#[cfg(all(test, feature = "pack-sources"))]
 mod source_tests {
     use super::*;
     use crate::testing::{all_ids, pack};

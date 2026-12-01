@@ -1,5 +1,5 @@
 //! cargo run --example suggest -- <input method id> <word>...
-//! Prints the candidates for each word using the packs in the repo's packs/ directory.
+//! Prints the candidates for each word using the default packs in $UNSIGNED_PACK_SOURCES.
 
 use transliterator::format::Pack;
 
@@ -7,7 +7,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let im = args.next().expect("input method id");
     let mut store = transliterator::PackStore::new();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packs");
+    let root = transliterator::format::sources::default_packs().unwrap_or_else(|e| panic!("{e}"));
     for entry in std::fs::read_dir(root).unwrap().flatten() {
         let dir = entry.path();
         if dir.join("pack.json").is_file() {

@@ -372,7 +372,8 @@ impl CandidateModel {
     }
 }
 
-#[cfg(test)]
+/// Loose-spelling behaviour pinned to the real Assamese scheme (`--features pack-sources`).
+#[cfg(all(test, feature = "pack-sources"))]
 mod tests {
     use super::*;
     use crate::{TransliterationSchema, Transliterator};

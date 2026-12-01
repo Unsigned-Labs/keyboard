@@ -386,7 +386,8 @@ fn translation_models_are_not_imported_into_the_typing_store() {
     assert_eq!(manager.state_json(), before);
 }
 
-/// The same loader with the real default packs.
+/// The same loader with the real default packs (`--features pack-sources`).
+#[cfg(feature = "pack-sources")]
 mod sources {
     use super::*;
     use crate::testing::{all_ids, pack, packs_dir};

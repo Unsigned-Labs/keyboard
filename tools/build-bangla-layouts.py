@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('optional', ROOT / 'tools/build-optional-layouts.py')
 optional = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(optional)
-PACKS, ROWS, SHIFT, NS = optional.PACKS, optional.ROWS, optional.SHIFT, optional.NS
+ROWS, SHIFT, NS = optional.ROWS, optional.SHIFT, optional.NS
 TOKEN = re.compile(r';[^\n]*|"(?:[^"\\]|\\.)*"|(?:\\.|[^\s();"\\])+|[()]')
 MARKER = r'\m{dead}'
 
@@ -81,7 +81,7 @@ def escape(text):
 
 def generate(style, display):
     suffix = 'bn.' + style
-    directory = PACKS / ('in.unsigned.layout.' + suffix)
+    directory = optional.extra_packs() / ('in.unsigned.layout.' + suffix)
     source = (directory / 'source.mim').read_text()
     assert sexps(source)[0] == ['input-method', 'bn', 'jatiya' if style == 'jatiyo' else 'unijoy']
     live, dead, independent = mapping(source)
@@ -142,7 +142,7 @@ def generate(style, display):
     ET.ElementTree(root).write(directory / 'layout.xml', encoding='utf-8', xml_declaration=True)
     with (directory / 'layout.xml').open('a') as stream:
         stream.write('\n')
-    (directory / 'PROVENANCE.md').write_bytes((ROOT / 'extras/bangla-deadkeys.md').read_bytes())
+    (directory / 'PROVENANCE.md').write_bytes((ROOT / 'docs/bangla-deadkeys.md').read_bytes())
     frame = {k: {'action': a, 'label': label} for k, a, label in [('delete', 'delete', '⌫'), ('enter', 'enter', '↵'), ('globe', 'next_input_method', '🌐'), ('symbols', 'symbols', '?123')]}
     optional.write_json(directory / 'pack.json', {
         'format_version': 2, 'id': 'in.unsigned.layout.' + suffix, 'kind': 'keyboard_layout', 'version': '1.0.0',
@@ -152,7 +152,7 @@ def generate(style, display):
         'attribution': f'm17n-db {optional.REVISION}; touch adaptation by Unsigned Labs. Original notices and full licence follow.\n\n'
                        + source.split('(input-method', 1)[0] + '\n' + (directory / 'COPYING').read_text(),
         'engine': {'abi': 1}, 'files': optional.files(directory), 'layout': {'input': 'direct', 'role': 'letters', 'frame': frame}})
-    method = PACKS / ('in.unsigned.input.' + suffix)
+    method = optional.extra_packs() / ('in.unsigned.input.' + suffix)
     method.mkdir(exist_ok=True)
     optional.write_json(method / 'pack.json', {
         'format_version': 2, 'id': 'in.unsigned.input.' + suffix, 'kind': 'input_method', 'version': '1.0.0',

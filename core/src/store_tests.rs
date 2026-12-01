@@ -57,7 +57,8 @@ fn theme_background_requires_a_hashed_raster_payload() {
     assert!(build_pack(manifest, vec![("tokens.json".into(), serde_json::to_vec(&tokens).unwrap())]).is_err());
 }
 
-/// Behaviour pinned to the real default packs.
+/// Behaviour pinned to the real default packs (`--features pack-sources`).
+#[cfg(feature = "pack-sources")]
 mod sources {
     use unsigned_resource_format::container::{build_pack, read_zip};
     use unsigned_resource_format::{Appearance, LayoutRole, Manifest};

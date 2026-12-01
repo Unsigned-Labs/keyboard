@@ -1,5 +1,6 @@
 // Copies the wasm engine and the bundled packs into public/ before dev and build. The packs and
-// their index.json come from packtool, the one index builder every platform uses.
+// their index.json come from packtool, the one index builder every platform uses, built from the
+// default packs in $UNSIGNED_PACK_SOURCES (outside git; see docs/packs.md).
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -22,5 +23,5 @@ if (fs.existsSync(wasm)) {
 fs.rmSync(packsDir, { recursive: true, force: true });
 execFileSync("cargo", [
   "run", "--quiet", "--release", "--manifest-path", path.join(repo, "crates", "packtool", "Cargo.toml"), "--",
-  "build", path.join(repo, "packs"), packsDir, "--platform", "web",
+  "build", packsDir, "--platform", "web",
 ], { stdio: "inherit" });

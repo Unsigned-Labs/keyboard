@@ -7,10 +7,10 @@
     #   cldr-annotations-derived-full/annotationsDerived/<lang>/annotations.json
     tools/build-emoji-data.py emoji-test.txt <cldr-json dir>
 
-- packs/in.unsigned.emoji/emoji-test.txt: emoji-test.txt trimmed to its header, group and subgroup
+- $UNSIGNED_PACK_SOURCES/default/in.unsigned.emoji/emoji-test.txt: emoji-test.txt trimmed to its header, group and subgroup
   lines and fully-qualified sequences (no Component group). Same format, so the engine reads it
   like the full file.
-- packs/in.unsigned.emoji.annotations.<lang>/: CLDR annotations.json and annotationsDerived.json
+- $UNSIGNED_PACK_SOURCES/default/in.unsigned.emoji.annotations.<lang>/: CLDR annotations.json and annotationsDerived.json
   trimmed to entries for emoji in that list (fields `default` and `tts`); derived entries only
   where annotations.json has no name.
 
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from packfiles import PACKS, update_pack  # noqa: E402
+from packfiles import default_packs, update_pack  # noqa: E402
 
 LANGUAGES = ["en", "as", "bn", "hi"]
 TONES = {chr(c) for c in range(0x1F3FB, 0x1F400)}
@@ -86,14 +86,14 @@ def compact(obj):
 def main():
     test_file, cldr = Path(sys.argv[1]), Path(sys.argv[2])
     kept, wanted = trim_test_file(test_file.read_text(encoding="utf-8").splitlines())
-    update_pack(PACKS / "in.unsigned.emoji", {"emoji-test.txt": ("\n".join(kept) + "\n").encode("utf-8")})
+    update_pack(default_packs() / "in.unsigned.emoji", {"emoji-test.txt": ("\n".join(kept) + "\n").encode("utf-8")})
     for lang in LANGUAGES:
         base = json.loads((cldr / f"cldr-annotations-full/annotations/{lang}/annotations.json").read_text(encoding="utf-8"))
         derived = json.loads(
             (cldr / f"cldr-annotations-derived-full/annotationsDerived/{lang}/annotations.json").read_text(encoding="utf-8")
         )
         trimmed, trimmed_derived = trim_annotations(base, derived, wanted)
-        update_pack(PACKS / f"in.unsigned.emoji.annotations.{lang}",
+        update_pack(default_packs() / f"in.unsigned.emoji.annotations.{lang}",
                     {"annotations.json": compact(trimmed), "annotationsDerived.json": compact(trimmed_derived)})
         print(lang, len(trimmed["annotations"]["annotations"]), "+", len(trimmed_derived["annotationsDerived"]["annotations"]))
 

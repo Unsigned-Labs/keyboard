@@ -16,6 +16,10 @@ jni = "0.21"
 serde_json = "1.0"
 unicode-segmentation = "=1.13.3"
 
+[features]
+# Tests pinned to real packs read $UNSIGNED_PACK_SOURCES (`cargo test --features pack-sources`).
+pack-sources = []
+
 [profile.release]
 opt-level = "z"
 lto = true

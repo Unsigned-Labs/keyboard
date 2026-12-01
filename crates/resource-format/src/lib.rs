@@ -30,6 +30,7 @@ pub mod index;
 pub mod layout;
 pub mod literal;
 pub mod model_pack;
+pub mod sources;
 pub mod speech;
 pub mod theme;
 pub mod translation;
