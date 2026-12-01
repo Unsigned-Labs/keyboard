@@ -68,6 +68,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         fun onSpace()
         fun onEnter()
         fun onNextInputMethod()
+        fun onSystemInputMethod()
         fun onInputMethodSelected(id: String)
         fun onCandidateSelected(index: Int)
         fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean
@@ -101,6 +102,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var enterLabel: String? = null
 
     private var candidates: List<String> = emptyList()
+    private var hardwareCandidate = -1
+
+    fun setHardwareCandidate(index: Int) {
+        hardwareCandidate = index
+        invalidate()
+    }
     private var candidateCells: List<Pair<RectF, Int>> = emptyList()
     private var showStrip = true
     private var incognito = false
@@ -701,6 +708,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             val save = canvas.save()
             canvas.clipRect(cell)
             canvas.drawText(candidates[i], cell.centerX(), y, paint)
+            if (i == hardwareCandidate) canvas.drawRect(cell.left + 4, cell.bottom - 4, cell.right - 4, cell.bottom, paint)
             canvas.restoreToCount(save)
             if (i > 0) canvas.drawRect(cell.left, h * 0.25f, cell.left + 2f, h * 0.75f, separatorPaint)
         }
@@ -1151,6 +1159,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2).apply { setMargins(0, 16, 0, 16) }
             setBackgroundColor(colorScheme.keyboardSeparator)
         })
+        popupView.addView(item(context.getString(R.string.hardware_system_ime)) { listener?.onSystemInputMethod() })
         popupView.addView(item("⚙  Settings") {
             context.startActivity(Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })

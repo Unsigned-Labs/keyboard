@@ -123,6 +123,13 @@
             android:dependency="swipe_typing" app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/hardware_title" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat android:key="show_soft_keyboard_hardware" android:title="@string/hardware_show_soft"
+            android:summary="@string/hardware_show_soft_summary" android:defaultValue="false" app:iconSpaceReserved="false" />
+        <Preference android:key="hardware_shortcuts" android:summary="@string/hardware_shortcuts"
+            android:selectable="false" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/settings_keys" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             android:key="number_row"
