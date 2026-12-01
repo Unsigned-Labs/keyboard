@@ -1,0 +1,104 @@
+{
+  "description": "Hand-written input for tools/build-scheme-spellings.py: how people type a letter by its sound where that differs from the letter-by-letter (CLDR) spelling, signs they leave out, and CLDR spellings that are wrong for a language or for typing. Each entry says why.",
+  "as": {
+    "loose": {
+      "ক্ষ": {
+        "spellings": [
+          "kkh",
+          "ksh"
+        ],
+        "why": "ক্ষ is said and typed like kkh (xikkha for শিক্ষা) or the Hindi-style ksh"
+      },
+      "ঁ": {
+        "spellings": [
+          "n"
+        ],
+        "why": "a typed chandrabindu is written n: paon for পাওঁ"
+      }
+    },
+    "optional_signs": {
+      "ঁ": "the chandrabindu is rarely typed: pao for পাওঁ"
+    },
+    "exclude": {
+      "ৱ": {
+        "spellings": [
+          "r"
+        ],
+        "why": "CLDR InterIndic reads ৱ as ra; in Assamese it is wa"
+      },
+      "ঁ": {
+        "spellings": [
+          "m"
+        ],
+        "why": "CLDR writes the chandrabindu m̐; typists leave it out or write n"
+      },
+      "": {
+        "spellings": [
+          "a"
+        ],
+        "why": "CLDR's inherent vowel is a, but typists write a after a consonant for া: reading it as the inherent vowel made bisa বিচ"
+      }
+    }
+  },
+  "bn": {
+    "loose": {
+      "স": {
+        "spellings": [
+          "sh"
+        ],
+        "why": "Bangla স is mostly said sh: bhalobashi for ভালবাসি"
+      },
+      "ক্ষ": {
+        "spellings": [
+          "kkh",
+          "ksh"
+        ],
+        "why": "ক্ষ is said kkh: shikkha for শিক্ষা"
+      },
+      "ঁ": {
+        "spellings": [
+          "n"
+        ],
+        "why": "a typed chandrabindu is written n: chand for চাঁদ"
+      }
+    },
+    "optional_signs": {
+      "ঁ": "the chandrabindu is rarely typed: chad for চাঁদ"
+    },
+    "exclude": {
+      "ঁ": {
+        "spellings": [
+          "m"
+        ],
+        "why": "CLDR writes the chandrabindu m̐; typists leave it out or write n"
+      },
+      "": {
+        "spellings": [
+          "a"
+        ],
+        "why": "CLDR's inherent vowel is a, but typists write a after a consonant for া: reading it as the inherent vowel made bisa বিচ"
+      }
+    }
+  },
+  "hi": {
+    "loose": {
+      "ँ": {
+        "spellings": [
+          "n"
+        ],
+        "why": "a typed chandrabindu is written n: maan for माँ"
+      }
+    },
+    "optional_signs": {
+      "ँ": "the chandrabindu is rarely typed: maa for माँ"
+    },
+    "exclude": {
+      "ँ": {
+        "spellings": [
+          "m"
+        ],
+        "why": "CLDR writes the chandrabindu m̐; typists leave it out or write n"
+      }
+    }
+  }
+}
