@@ -47,8 +47,8 @@ APOSTROPHES = "'’ʼ"
 ASSAMESE_MARKER_TRANSLATION = str.maketrans({c: "'" for c in APOSTROPHES})
 
 
-def count_words(tag, dump):
-    """{word: count} for the most frequent words of `tag` in a dump (.bz2) or cached counts (.json)."""
+def tokenizer(tag):
+    """(regex of raw word tokens, function turning a raw token into a dictionary word or None)."""
     lang = LANGUAGES[tag]
     run = f"[{lang['range']}\u200c\u200d]+"
     token = re.compile(run)
@@ -62,6 +62,34 @@ def count_words(tag, dump):
     # A nukta belongs right after a consonant; after a vowel sign it's a typo in the source.
     misplaced_nukta = re.compile("[\u09be-\u09cc\u093e-\u094c][\u09bc\u093c]")
 
+    def word_of(raw):
+        word = unicodedata.normalize("NFC", raw.replace("\u200c", "").replace("\u200d", ""))
+        if any(c in APOSTROPHES for c in word):
+            if tag != "as" or not token.fullmatch(word):
+                return None
+            word = word.translate(ASSAMESE_MARKER_TRANSLATION)
+        if not word or starts_with_mark.match(word):
+            return None
+        if len(word) == 1 and word not in lang["vowels"]:
+            return None
+        if word.endswith(("\u09cd", "\u094d")):
+            return None
+        if misplaced_nukta.search(word):
+            return None
+        if any(c in lang["reject"] for c in word):
+            return None
+        if any(c != "'" and unicodedata.category(c)[0] in "NP" for c in word):
+            return None
+        return word
+
+    return token, word_of
+
+
+def count_words(tag, dump):
+    """{word: count} for the most frequent words of `tag` in a dump (.bz2) or cached counts (.json)."""
+    lang = LANGUAGES[tag]
+    token, word_of = tokenizer(tag)
+
     counts = collections.Counter()
     if dump.endswith(".json"):
         # Raw counts saved earlier as [[token, count], ...], to skip re-reading a big dump.
@@ -73,24 +101,9 @@ def count_words(tag, dump):
 
     words = collections.Counter()
     for raw, count in counts.items():
-        word = unicodedata.normalize("NFC", raw.replace("\u200c", "").replace("\u200d", ""))
-        if any(c in APOSTROPHES for c in word):
-            if tag != "as" or not token.fullmatch(word):
-                continue
-            word = word.translate(ASSAMESE_MARKER_TRANSLATION)
-        if not word or starts_with_mark.match(word):
-            continue
-        if len(word) == 1 and word not in lang["vowels"]:
-            continue
-        if word.endswith(("\u09cd", "\u094d")):
-            continue
-        if misplaced_nukta.search(word):
-            continue
-        if any(c in lang["reject"] for c in word):
-            continue
-        if any(c != "'" and unicodedata.category(c)[0] in "NP" for c in word):
-            continue
-        words[word] += count
+        word = word_of(raw)
+        if word is not None:
+            words[word] += count
 
     return dict((w, c) for w, c in words.most_common(lang["size"]) if c >= MIN_COUNT)
 

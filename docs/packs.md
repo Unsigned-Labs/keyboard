@@ -78,7 +78,7 @@ Every build and every test that needs real packs reads that directory from **one
 export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
 ```
 
-Android (Gradle `copyPacks`), the web app (`scripts/copy-assets.mjs` in `pnpm dev`/`build`/`test`), the extension build, `apps/linux/build.sh`, the CLI's `npm run packs` and the N-API test all call `packtool build`, which bundles `$UNSIGNED_PACK_SOURCES/default` as its `catalog.json` says. The data generators (`tools/build-dictionary.py`, `build-english-dictionary.py`, `build-emoji-data.py`, `build-optional-layouts.py`, `build-bangla-layouts.py`) write into the same directory. When the variable is unset, or the directory has no `default/catalog.json`, every one of them stops with the same message naming `UNSIGNED_PACK_SOURCES`. Android Studio needs the variable in its own environment (or start it from a shell that has it).
+Android (Gradle `copyPacks`), the web app (`scripts/copy-assets.mjs` in `pnpm dev`/`build`/`test`), the extension build, `apps/linux/build.sh`, the CLI's `npm run packs` and the N-API test all call `packtool build`, which bundles `$UNSIGNED_PACK_SOURCES/default` as its `catalog.json` says. The data generators (`tools/build-dictionary.py`, `build-english-dictionary.py`, `build-romanized-dictionary.py`, `build-emoji-data.py`, `build-optional-layouts.py`, `build-bangla-layouts.py`) write into the same directory. When the variable is unset, or the directory has no `default/catalog.json`, every one of them stops with the same message naming `UNSIGNED_PACK_SOURCES`. Android Studio needs the variable in its own environment (or start it from a shell that has it).
 
 Builds that cannot see a local directory (CI) use a reproducible archive of it: `tools/archive-pack-sources.sh <pack sources> <out.tar.gz>` prints its SHA-256; put the file at a URL of your choice and `tools/fetch-pack-sources.sh <url> <sha256> <dir>` downloads, verifies and unpacks it. The workflows read that URL and hash from the repository variables `UNSIGNED_PACK_SOURCES_URL` and `UNSIGNED_PACK_SOURCES_SHA256` (the Android workflow also takes them as inputs); without them they stop at "Fetch pack sources". No hosting location is configured yet.
 
@@ -159,7 +159,7 @@ A word's key is the lower-cased word rewritten by each rule in order (`[from, to
 - autocorrects on Space only a misspelling: listed spellings and unlisted spellings with a listed key are variants and stay as typed (the strip offers the usual spelling). For anything else a word one edit away is considered, more strictly than for English because romanized words are dense: the first letter stays, the typed word has at least 4 letters, every candidate stands for its whole group (the uses of all spellings add up), and the winning group must be used at least once in about 60,000 words of the list and clearly beat the next one. A listed spelling is never changed to another one;
 - predicts the next word from the pairs of any spelling of the previous word.
 
-The key belongs to the word list, so a dictionary without one keeps plain one-edit behaviour (English).
+The key belongs to the word list, so a dictionary without one keeps plain one-edit behaviour (English). How the bundled romanized lists are built and measured: [romanized.md](romanized.md).
 
 ### Secondary word lists
 
