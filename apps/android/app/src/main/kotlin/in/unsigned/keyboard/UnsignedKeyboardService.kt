@@ -47,7 +47,16 @@ import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
 import `in`.unsigned.keyboard.theme.KeyboardTheme
+import `in`.unsigned.keyboard.panels.TranslateBar
 import `in`.unsigned.keyboard.panels.VoicePanel
+import `in`.unsigned.keyboard.translate.LanguagePair
+import `in`.unsigned.keyboard.translate.PREF_TRANSLATE_PAIR
+import `in`.unsigned.keyboard.translate.TRANSLATE_MAX_CHARS
+import `in`.unsigned.keyboard.translate.TranslateSession
+import `in`.unsigned.keyboard.translate.TranslateTarget
+import `in`.unsigned.keyboard.translate.previousTranslationLength
+import `in`.unsigned.keyboard.translate.translateBlockedReason
+import `in`.unsigned.keyboard.translate.translateDirectionLabel
 import `in`.unsigned.keyboard.voice.DEFAULT_SILENCE_MS
 import `in`.unsigned.keyboard.voice.PREF_VOICE_LANGUAGE
 import `in`.unsigned.keyboard.voice.PREF_VOICE_SILENCE_MS
@@ -311,6 +320,7 @@ class UnsignedKeyboardService : InputMethodService() {
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
         cancelVoice()
+        endTranslate()
         inputGeneration++
         inputSession = true
         hardwareSession = false
@@ -499,8 +509,16 @@ class UnsignedKeyboardService : InputMethodService() {
         clearSwipe()
         keyboardView.setSwipeTyping(false, false, 100)
         resetDirectContext()
-        val bar = searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
-        if (bar.parent == null) searchFrame.addView(bar)
+        val bar: View = if (target == SEARCH_TRANSLATE) {
+            translateBar ?: TranslateBar(this, panelUi, translateBarListener).also { translateBar = it }
+        } else {
+            searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
+        }
+        if (bar.parent !== searchFrame) {
+            searchFrame.removeAllViews()
+            (bar.parent as? ViewGroup)?.removeView(bar)
+            searchFrame.addView(bar)
+        }
         mediaPanel?.dismissPopups()
         clipboardPanel?.dismissPopups()
         searchTarget = target
@@ -515,12 +533,14 @@ class UnsignedKeyboardService : InputMethodService() {
     /** Back from the search box returns to the panel it came from. */
     private fun closeSearch() {
         val target = searchTarget ?: return
+        if (target == SEARCH_TRANSLATE) return endTranslate()
         endSearch()
         if (target == SEARCH_EMOJI) showEmojiPanel() else showClipboardPanel()
     }
 
     private fun endSearch() {
         searchDirectContext = ""
+        if (searchTarget == SEARCH_TRANSLATE) return endTranslate()
         if (searchTarget == null) return
         searchTarget = null
         searchTyped.clear()
@@ -528,15 +548,35 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setStripSuppressed(false)
     }
 
-    /** The query as the active style writes it: phonetic styles transliterate the typed Latin. */
+    /**
+     * The query as the active style writes it: phonetic styles transliterate the typed Latin. The
+     * translate bar writes each word as the field would show it (the top dictionary-ranked
+     * candidate, else the scheme's output), so `ja` gives जा there too.
+     */
     private val searchQuery: String
         get() {
             val typed = searchTyped.toString()
             val scheme = inputMethod?.transliterationId?.takeIf { layout?.input == LayoutInput.LATIN && editorLayout == null }
+            val ranked = inputMethod?.takeIf { searchTarget == SEARCH_TRANSLATE }
             return if (scheme == null) typed else typed.split(' ').joinToString(" ") { word ->
-                if (word.isEmpty()) word else Engine.transliterate(scheme, word)
+                when {
+                    word.isEmpty() -> word
+                    ranked != null -> translateWords.getOrPut("${ranked.id}\u0000$word") { rankedWord(ranked, scheme, word) }
+                    else -> Engine.transliterate(scheme, word)
+                }
             }
         }
+
+    /** Words already written for the translate bar in this session (typing re-reads every word). */
+    private val translateWords = HashMap<String, String>()
+
+    /** The field's composing choice for [word]: the first allowed ranked candidate, else the scheme's output. */
+    private fun rankedWord(im: InputMethodInfo, scheme: String, word: String): String {
+        val first = runCatching {
+            JSONArray(Engine.candidates(im.id, word, 1)).optJSONObject(0)?.optString("text")
+        }.getOrNull()
+        return first?.takeIf { it.isNotEmpty() && !blocked(im, it) } ?: Engine.transliterate(scheme, word)
+    }
 
     private fun searchType(text: String, afterConsonant: String?) {
         val current = layout
@@ -545,14 +585,14 @@ class UnsignedKeyboardService : InputMethodService() {
             searchTyped.setLength(searchTyped.length - edit.getInt("delete_utf16"))
             searchTyped.append(edit.getString("text"))
             searchDirectContext = edit.getString("context")
-            if (searchTyped.length > 64) { searchTyped.setLength(64); searchDirectContext = "" }
+            if (searchTyped.length > searchLimit) { searchTyped.setLength(searchLimit); searchDirectContext = "" }
             updateSearch()
             return
         }
         val consonantBefore = searchTyped.isNotEmpty() && current?.input == LayoutInput.DIRECT &&
             searchTyped.last().toString() in current.consonants
         searchTyped.append(if (afterConsonant != null && consonantBefore) afterConsonant else text)
-        if (searchTyped.length > 64) searchTyped.setLength(64)
+        if (searchTyped.length > searchLimit) searchTyped.setLength(searchLimit)
         updateSearch()
     }
 
@@ -577,7 +617,10 @@ class UnsignedKeyboardService : InputMethodService() {
         updateSearch()
     }
 
+    private val searchLimit get() = if (searchTarget == SEARCH_TRANSLATE) TRANSLATE_MAX_CHARS else 64
+
     private fun updateSearch() {
+        if (searchTarget == SEARCH_TRANSLATE) return updateTranslate()
         val bar = searchBar ?: return
         val query = searchQuery
         if (searchTarget == SEARCH_EMOJI) {
@@ -704,6 +747,9 @@ class UnsignedKeyboardService : InputMethodService() {
     override fun onDestroy() {
         voice?.release()
         voice = null
+        endTranslate()
+        translateSession?.shutdown()
+        translateSession = null
         runCatching { clipboardManager?.removePrimaryClipChangedListener(clipChanged) }
         super.onDestroy()
     }
@@ -810,6 +856,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         cancelVoice()
+        endTranslate()
         if (::keyboardView.isInitialized) keyboardView.cancelGesture()
         clearSwipe()
         resetDirectContext()
@@ -832,6 +879,7 @@ class UnsignedKeyboardService : InputMethodService() {
     override fun onFinishInput() {
         super.onFinishInput()
         cancelVoice()
+        endTranslate()
         inputGeneration++
         inputSession = false
         hardwareSession = false
@@ -885,6 +933,8 @@ class UnsignedKeyboardService : InputMethodService() {
         // A recording never survives the view being rebuilt (rotation, theme, size).
         cancelVoice()
         voicePanel = null
+        endTranslate()
+        translateBar = null
         // InputMethodService recreates its window frames; do not reparent a cached old tree.
         inputRoot = null
         hardwareStrip = null
@@ -957,6 +1007,7 @@ class UnsignedKeyboardService : InputMethodService() {
                 enabled = when (action) {
                     ToolbarAction.INCOGNITO -> !incognitoRequired
                     ToolbarAction.VOICE -> voiceBlocked() == null
+                    ToolbarAction.TRANSLATE -> translateBlocked() == null
                     else -> true
                 }
             )
@@ -975,6 +1026,7 @@ class UnsignedKeyboardService : InputMethodService() {
             ToolbarAction.UNDO -> editCommand(EditCommand.UNDO, false)
             ToolbarAction.REDO -> editCommand(EditCommand.REDO, false)
             ToolbarAction.VOICE -> startVoice()
+            ToolbarAction.TRANSLATE -> if (searchTarget == SEARCH_TRANSLATE) closeSearch() else startTranslate()
             else -> {}
         }
     }
@@ -1037,6 +1089,115 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun cancelVoice() { voice?.cancel() }
+
+    // Translate panel: the keys type into the bar (searchTyped); translations replace the
+    // panel's previous translation in the field while it is still right before the cursor.
+    private var translateBar: TranslateBar? = null
+    private var translateSession: TranslateSession? = null
+    private var translatePair = LanguagePair("en", "hi")
+    private var translateInserted = ""
+    private var translateTargetField: TranslateTarget? = null
+    private val translateHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val translateNow = Runnable { requestTranslation() }
+
+    private fun translateBlocked(): String? =
+        translateBlockedReason(currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL)
+            ?: if (!inputSession) "No text field is active" else null
+
+    private fun translateTarget() = currentInputEditorInfo.let { TranslateTarget(inputGeneration, it?.packageName, it?.fieldId ?: 0, it?.inputType ?: 0) }
+
+    private val translateBarListener = object : TranslateBar.Listener {
+        override fun onTranslateClose() = endTranslate()
+        override fun onTranslatePair(pair: LanguagePair) {
+            translatePair = pair
+            prefs.edit().putString(PREF_TRANSLATE_PAIR, pair.serialize()).apply()
+            updateTranslate()
+        }
+        override fun onTranslateModels() {
+            endTranslate()
+            startActivity(Intent(this@UnsignedKeyboardService, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_PAGE, SettingsActivity.PAGE_TRANSLATE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        }
+    }
+
+    private val translateListener = object : TranslateSession.Listener {
+        override fun onTranslateState(request: Long, state: TranslateSession.State) {
+            val bar = translateBar ?: return
+            if (searchTarget != SEARCH_TRANSLATE) return
+            when (state) {
+                TranslateSession.State.Loading -> bar.showStatus(getString(R.string.translate_loading))
+                TranslateSession.State.Translating -> bar.showStatus(getString(R.string.translate_working))
+                is TranslateSession.State.Failed -> bar.showStatus(state.message, state.needsModels)
+                is TranslateSession.State.Done -> {
+                    // Only the field the panel was opened in, in the same input session.
+                    if (!inputSession || state.target != translateTarget() || state.target != translateTargetField || translateBlocked() != null) return
+                    replaceTranslation(state.text)
+                    val pair = translateDirectionLabel(translatePair.source, translatePair.target)
+                    bar.showStatus(if (state.text.isEmpty()) "" else getString(R.string.translate_ready, pair))
+                }
+            }
+        }
+    }
+
+    private fun startTranslate() {
+        hidePanel()
+        // A word being composed in the field stays as typed; the bar starts a fresh context.
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        val blocked = translateBlocked()
+        translateWords.clear()
+        translatePair = LanguagePair.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
+        startSearch(SEARCH_TRANSLATE)
+        val bar = translateBar ?: return
+        bar.setPair(translatePair)
+        translateInserted = ""
+        translateTargetField = translateTarget()
+        if (blocked != null) { bar.showStatus(blocked); return }
+        if (translateSession == null) translateSession = TranslateSession(applicationContext, translateListener)
+        // Load the model while the user starts typing.
+        requestTranslation()
+    }
+
+    private fun updateTranslate() {
+        val bar = translateBar ?: return
+        bar.showInput(searchQuery)
+        translateHandler.removeCallbacks(translateNow)
+        translateHandler.postDelayed(translateNow, TRANSLATE_DEBOUNCE_MS)
+    }
+
+    private fun requestTranslation() {
+        if (searchTarget != SEARCH_TRANSLATE || translateBlocked() != null) return
+        val target = translateTargetField ?: return
+        translateSession?.request(target, searchQuery, translatePair)
+    }
+
+    /** Swap the panel's previous translation for [text]; never touches text the user moved away from. */
+    private fun replaceTranslation(text: String) {
+        val ic = currentInputConnection ?: return
+        if (text == translateInserted) return
+        val previous = previousTranslationLength(ic.getTextBeforeCursor(translateInserted.length, 0), translateInserted)
+        ic.beginBatchEdit()
+        if (previous != null && previous > 0) ic.deleteSurroundingText(previous, 0)
+        if (text.isNotEmpty()) ic.commitText(text, 1)
+        ic.endBatchEdit()
+        translateInserted = text
+    }
+
+    /** Close the panel: the inserted translation stays, the model is freed, pending work is dropped. */
+    private fun endTranslate() {
+        translateHandler.removeCallbacks(translateNow)
+        if (searchTarget != SEARCH_TRANSLATE) return
+        translateSession?.release()
+        translateInserted = ""
+        translateTargetField = null
+        searchTarget = null
+        searchTyped.clear()
+        searchDirectContext = ""
+        searchFrame.visibility = View.GONE
+        keyboardView.setStripSuppressed(false)
+    }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {
         val all = PackRepository.typingMethods()
@@ -1573,5 +1734,8 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val MAX_EXTRACT = 100_000
         private const val SEARCH_EMOJI = "emoji"
         private const val SEARCH_CLIPBOARD = "clipboard"
+        private const val SEARCH_TRANSLATE = "translate"
+        /** Pause in typing before the panel's text is translated again. */
+        private const val TRANSLATE_DEBOUNCE_MS = 300L
     }
 }
