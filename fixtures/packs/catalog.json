@@ -1,0 +1,31 @@
+{
+  "unremovable": [
+    "org.example.layout.letters",
+    "org.example.theme.light"
+  ],
+  "platforms": {
+    "android": {
+      "default_input_method": "org.example.input.latin"
+    },
+    "web": {
+      "default_input_method": "org.example.input.toy",
+      "exclude_kinds": [
+        "kaomoji"
+      ]
+    },
+    "extension": {
+      "default_input_method": "org.example.input.toy",
+      "exclude_kinds": [
+        "kaomoji",
+        "theme"
+      ]
+    },
+    "linux": {
+      "default_input_method": "org.example.input.toy",
+      "exclude_kinds": [
+        "kaomoji",
+        "theme"
+      ]
+    }
+  }
+}

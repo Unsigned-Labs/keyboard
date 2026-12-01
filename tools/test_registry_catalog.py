@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+# Committed synthetic packs (not language data); real packs: sources_test_registry_catalog.py.
+FIXTURES = ROOT / "fixtures/packs"
 PACKTOOL = Path(os.environ.get("PACKTOOL", ROOT / "crates/packtool/target/debug/packtool"))
 
 
@@ -18,10 +20,10 @@ class RegistryCatalogTest(unittest.TestCase):
     def test_builds_deterministic_standard_pack_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "catalog"
-            result = self.run_builder(out, ROOT / "packs", ROOT / "extras/packs")
+            result = self.run_builder(out, FIXTURES)
             self.assertEqual(result.returncode, 0, result.stderr)
             catalog = json.loads((out / "catalog.json").read_bytes())
-            expected = sorted(json.loads(p.read_text())["id"] for directory in [ROOT / "packs", ROOT / "extras/packs"] for p in directory.glob("*/pack.json"))
+            expected = sorted(json.loads(p.read_text())["id"] for p in FIXTURES.glob("*/pack.json"))
             self.assertEqual([p["id"] for p in catalog["packs"]], expected)
             first = (out / "catalog.json").read_bytes()
             for entry in catalog["packs"]:
@@ -32,13 +34,13 @@ class RegistryCatalogTest(unittest.TestCase):
                 self.assertIn("attribution", entry)
                 self.assertIn("languages", entry)
                 self.assertIn("dependencies", entry)
-            self.assertEqual(self.run_builder(out, ROOT / "extras/packs", ROOT / "packs").returncode, 0)
+            self.assertEqual(self.run_builder(out, *sorted((p.parent for p in FIXTURES.glob("*/pack.json")), reverse=True)).returncode, 0)
             self.assertEqual((out / "catalog.json").read_bytes(), first)
 
     def theme(self, root, version="1.0.0"):
         import shutil
         target = Path(root) / version
-        shutil.copytree(ROOT / "extras/packs/in.unsigned.theme.plum", target)
+        shutil.copytree(FIXTURES / "org.example.theme.light", target)
         manifest = json.loads((target / "pack.json").read_text())
         manifest["version"] = version
         (target / "pack.json").write_text(json.dumps(manifest))
@@ -50,9 +52,9 @@ class RegistryCatalogTest(unittest.TestCase):
             theme = self.theme(tmp)
             self.assertEqual(self.run_builder(out, theme).returncode, 0)
             previous = (out / "catalog.json").read_bytes()
-            result = self.run_builder(out, ROOT / "packs/in.unsigned.input.en")
+            result = self.run_builder(out, FIXTURES / "org.example.input.latin")
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("needs in.unsigned.layout.qwerty", result.stderr)
+            self.assertIn("needs org.example.layout.letters", result.stderr)
             self.assertEqual((out / "catalog.json").read_bytes(), previous)
 
     def test_duplicate_resource_version_is_refused(self):
@@ -60,7 +62,7 @@ class RegistryCatalogTest(unittest.TestCase):
             theme = self.theme(tmp)
             result = self.run_builder(Path(tmp) / "out", theme, theme)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("duplicate in.unsigned.theme.plum 1.0.0", result.stderr)
+            self.assertIn("duplicate org.example.theme.light 1.0.0", result.stderr)
 
     def test_semver_order_is_not_lexical(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,7 +72,7 @@ class RegistryCatalogTest(unittest.TestCase):
             self.assertEqual(self.run_builder(out, new, old).returncode, 0)
             entries = json.loads((out / "catalog.json").read_bytes())["packs"]
             self.assertEqual([p["version"] for p in entries], ["1.9.0", "1.10.0"])
-            self.assertEqual(entries[1]["install"], [{"id":"in.unsigned.theme.plum", "version":"1.10.0"}])
+            self.assertEqual(entries[1]["install"], [{"id":"org.example.theme.light", "version":"1.10.0"}])
 
     def test_malformed_payload_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -95,7 +97,7 @@ class RegistryCatalogTest(unittest.TestCase):
     def test_accepts_existing_standard_zip_without_rewriting_its_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "theme.zip"
-            result = subprocess.run([str(PACKTOOL), "zip", str(ROOT / "extras/packs/in.unsigned.theme.plum"), str(archive)], capture_output=True)
+            result = subprocess.run([str(PACKTOOL), "zip", str(FIXTURES / "org.example.theme.light"), str(archive)], capture_output=True)
             self.assertEqual(result.returncode, 0)
             out = Path(tmp) / "out"
             result = self.run_builder(out, archive)
@@ -121,33 +123,6 @@ class RegistryCatalogTest(unittest.TestCase):
             result = self.run_builder(Path(tmp) / "out", alias)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("symlink", result.stderr)
-
-    def test_interrupted_catalog_replacement_keeps_old_snapshot(self):
-        import signal
-        import time
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "out"
-            theme = self.theme(tmp)
-            self.assertEqual(self.run_builder(out, theme).returncode, 0)
-            previous = (out / "catalog.json").read_bytes()
-            process = subprocess.Popen([str(PACKTOOL), "registry", str(out), str(ROOT / "packs"), str(ROOT / "extras/packs")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            try:
-                deadline = time.monotonic() + 60
-                while not (out / ".build-lock").exists():
-                    if process.poll() is not None or time.monotonic() > deadline:
-                        self.fail("builder never reached staging before commit")
-                os.kill(process.pid, signal.SIGSTOP)
-                self.assertEqual((out / "catalog.json").read_bytes(), previous)
-                process.kill()
-                process.communicate(timeout=5)
-                self.assertEqual((out / "catalog.json").read_bytes(), previous)
-                self.assertNotEqual(self.run_builder(out, theme).returncode, 0)
-                (out / ".build-lock").unlink()
-                self.assertEqual(self.run_builder(out, theme).returncode, 0)
-                self.assertEqual((out / "catalog.json").read_bytes(), previous)
-            finally:
-                if process.poll() is None:
-                    process.kill(); process.communicate(timeout=5)
 
 
 if __name__ == "__main__":

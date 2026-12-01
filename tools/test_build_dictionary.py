@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from packfiles import PACKS, read_combined  # noqa: E402
+from packfiles import read_combined  # noqa: E402
 
 BUILDER = Path(__file__).with_name("build-dictionary.py")
 
@@ -21,7 +21,11 @@ class AssameseDictionaryTests(unittest.TestCase):
             path.write_bytes(data)
             pack = Path(tmp) / "pack"
             pack.mkdir()
-            (pack / "pack.json").write_bytes((PACKS / f"in.unsigned.dictionary.{tag}/pack.json").read_bytes())
+            # A synthetic manifest for the builder to fill (not a real pack).
+            (pack / "pack.json").write_text(json.dumps({
+                "format_version": 2, "id": f"org.example.dictionary.{tag}", "kind": "dictionary", "version": "1.0.0",
+                "name": "Fixture", "language": tag, "script": "Beng", "license": "MIT", "attribution": "fixture",
+                "engine": {"abi": 1}}))
             subprocess.run([sys.executable, str(BUILDER), tag, str(path), "--pack-dir", str(pack)],
                            capture_output=True, text=True, check=True)
             manifest = json.loads((pack / "pack.json").read_text(encoding="utf-8"))

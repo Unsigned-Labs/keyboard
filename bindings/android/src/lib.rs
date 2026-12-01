@@ -932,6 +932,37 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_clipboardSearch(
 }
 
 #[cfg(test)]
+mod fixture_tests {
+    use super::*;
+    use transliterator::format::container::write_zip;
+    use transliterator::format::{Manifest, MANIFEST};
+
+    /// A committed synthetic fixture pack (fixtures/packs; not language data).
+    fn fixture(id: &str) -> Vec<u8> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/packs").join(id);
+        let manifest_bytes = std::fs::read(dir.join(MANIFEST)).unwrap();
+        let manifest: Manifest = serde_json::from_slice(&manifest_bytes).unwrap();
+        let mut files = vec![(MANIFEST.to_string(), manifest_bytes)];
+        for file in &manifest.files {
+            files.push((file.path.clone(), std::fs::read(dir.join(&file.path)).unwrap()));
+        }
+        write_zip(&files).unwrap()
+    }
+
+    #[test]
+    fn personal_words_complete_from_phonetic_input() {
+        let mut store = PackStore::new();
+        store.load(&fixture("org.example.transliteration.toy")).unwrap();
+        let scheme = "org.example.transliteration.toy".to_string();
+        let personal = PersonalCandidates::new(&store, scheme, vec!["कमन".into(), "नोक".into()]).unwrap();
+        assert_eq!(personal.find(&store, "kam", 8), ["कमन"]);
+        assert_eq!(personal.find(&store, "nok", 8), ["नोक"]);
+        assert!(personal.find(&store, "dit", 8).is_empty());
+    }
+}
+
+/// Personal-word matching pinned to the real Assamese scheme.
+#[cfg(test)]
 mod tests {
     use super::*;
     use transliterator::format::container::write_zip;

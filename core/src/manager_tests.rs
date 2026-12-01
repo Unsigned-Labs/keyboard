@@ -2,16 +2,11 @@ use unsigned_resource_format::container::{build_pack, read_zip, write_zip};
 use unsigned_resource_format::{Manifest, Requirement};
 
 use super::*;
-use crate::testing::{all_ids, pack};
+use crate::testing::{fixture as pack, fixture_ids as all_ids};
 
-const UNREMOVABLE: &[&str] = &[
-    "in.unsigned.layout.qwerty",
-    "in.unsigned.layout.symbols",
-    "in.unsigned.theme.light",
-    "in.unsigned.emoji",
-    "in.unsigned.cldr",
-];
+const UNREMOVABLE: &[&str] = &["org.example.layout.letters", "org.example.theme.light"];
 
+/// The synthetic fixture packs (fixtures/packs), bundled the way the apps bundle theirs.
 fn bundled() -> PackManager {
     let mut manager = PackManager::new();
     for id in all_ids() {
@@ -37,7 +32,7 @@ fn edited(id: &str, edit: impl FnOnce(&mut Manifest)) -> Vec<u8> {
 fn backup_validation_is_isolated_and_refuses_missing_dependencies() {
     let manager = bundled();
     let before = manager.state_json();
-    let incoming = edited("in.unsigned.input.en", |m| {
+    let incoming = edited("org.example.input.latin", |m| {
         m.id = "org.example.input.backup".into();
         m.requires.push(Requirement { id: "org.example.missing".into(), version: "^1.0.0".into(), optional: false });
     });
@@ -49,7 +44,7 @@ fn backup_validation_is_isolated_and_refuses_missing_dependencies() {
 #[test]
 fn backup_restores_disabled_state_without_changing_live_state() {
     let manager = bundled();
-    let incoming = edited("in.unsigned.theme.dark", |m| { m.id = "org.example.theme.backup".into(); });
+    let incoming = edited("org.example.theme.dark", |m| { m.id = "org.example.theme.backup".into(); });
     let mut state = PackState::new();
     state.disabled.insert("org.example.theme.backup".into());
     let infos = manager.validate_restore(vec![incoming], &serde_json::to_string(&state).unwrap()).unwrap();
@@ -61,18 +56,18 @@ fn backup_restores_disabled_state_without_changing_live_state() {
 #[test]
 fn backup_refuses_duplicate_ids_and_protected_defaults() {
     let manager = bundled();
-    let incoming = edited("in.unsigned.theme.dark", |m| { m.id = "org.example.theme.backup".into(); });
+    let incoming = edited("org.example.theme.dark", |m| { m.id = "org.example.theme.backup".into(); });
     assert_eq!(manager.validate_restore(vec![incoming.clone(), incoming], &manager.state_json()).unwrap_err(), "duplicate imported pack id");
     let mut state = PackState::new();
-    state.disabled.insert("in.unsigned.layout.qwerty".into());
-    assert_eq!(manager.validate_restore(vec![], &serde_json::to_string(&state).unwrap()).unwrap_err(), "in.unsigned.layout.qwerty is a protected default");
+    state.disabled.insert("org.example.layout.letters".into());
+    assert_eq!(manager.validate_restore(vec![], &serde_json::to_string(&state).unwrap()).unwrap_err(), "org.example.layout.letters is a protected default");
     assert_eq!(manager.state(), &PackState::new());
 }
 
 #[test]
 fn backup_nested_pack_expansion_is_bounded_across_the_complete_set() {
     let manager = bundled();
-    let mut files = read_zip(&pack("in.unsigned.theme.dark")).unwrap();
+    let mut files = read_zip(&pack("org.example.theme.dark")).unwrap();
     let manifest: Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
     let mut payload: Vec<(String, Vec<u8>)> = files.into_iter().collect();
     payload.push(("padding.txt".into(), vec![0; 27 * 1024 * 1024]));
@@ -96,30 +91,30 @@ fn every_bundled_pack_loads_without_problems() {
     for p in &list {
         assert!(p.active && p.problem.is_none(), "{}: {:?}", p.info.id, p.problem);
     }
-    assert_eq!(store.convert("in.unsigned.input.as.phonetic", "moi nodi"), "মই নদী");
+    assert_eq!(store.convert("org.example.input.toy", "kaman nok"), "कमन नोक");
 }
 
 #[test]
 fn unremovable_packs_cannot_be_switched_off_or_removed() {
     let mut manager = bundled();
-    let error = manager.set_disabled("in.unsigned.layout.qwerty", true).unwrap_err();
-    assert_eq!(error, "in.unsigned.layout.qwerty is part of the keyboard and can't be switched off");
-    let error = manager.remove("in.unsigned.layout.qwerty").unwrap_err();
-    assert_eq!(error, "in.unsigned.layout.qwerty is part of the keyboard and can't be removed");
+    let error = manager.set_disabled("org.example.layout.letters", true).unwrap_err();
+    assert_eq!(error, "org.example.layout.letters is part of the keyboard and can't be switched off");
+    let error = manager.remove("org.example.layout.letters").unwrap_err();
+    assert_eq!(error, "org.example.layout.letters is part of the keyboard and can't be removed");
     let list = manager.list();
-    assert!(!listed(&list, "in.unsigned.layout.qwerty").removable);
-    assert!(listed(&list, "in.unsigned.input.en").removable);
+    assert!(!listed(&list, "org.example.layout.letters").removable);
+    assert!(listed(&list, "org.example.input.latin").removable);
     assert_eq!(manager.state(), &PackState::new());
 }
 
 #[test]
 fn saved_state_cannot_hide_the_unremovable_base_layout() {
     let mut manager = bundled();
-    manager.set_state_json(r#"{"format":"unsigned-keyboard-pack-state","version":1,"removed":["in.unsigned.layout.qwerty"],"disabled":["in.unsigned.layout.qwerty"]}"#).unwrap();
+    manager.set_state_json(r#"{"format":"unsigned-keyboard-pack-state","version":1,"removed":["org.example.layout.letters"],"disabled":["org.example.layout.letters"]}"#).unwrap();
     let store = manager.build_store();
-    assert!(store.get("in.unsigned.layout.qwerty").is_some());
+    assert!(store.get("org.example.layout.letters").is_some());
     let list = manager.list();
-    let base = listed(&list, "in.unsigned.layout.qwerty");
+    let base = listed(&list, "org.example.layout.letters");
     assert!(!base.disabled);
     assert!(!base.removed);
     assert!(base.active);
@@ -129,62 +124,62 @@ fn saved_state_cannot_hide_the_unremovable_base_layout() {
 fn removing_a_required_scheme_is_refused_without_changing_live_packs() {
     let mut manager = bundled();
     let before = manager.state_json();
-    assert!(manager.remove("in.unsigned.transliteration.as").unwrap_err().contains("required"));
+    assert!(manager.remove("org.example.transliteration.toy").unwrap_err().contains("required"));
     assert_eq!(manager.state_json(), before);
-    assert!(manager.build_store().get("in.unsigned.input.as.phonetic").is_some());
-    manager.set_disabled("in.unsigned.input.as.phonetic", true).unwrap();
-    assert_eq!(manager.remove("in.unsigned.transliteration.as").unwrap(), Origin::Bundled);
+    assert!(manager.build_store().get("org.example.input.toy").is_some());
+    manager.set_disabled("org.example.input.toy", true).unwrap();
+    assert_eq!(manager.remove("org.example.transliteration.toy").unwrap(), Origin::Bundled);
 }
 
 #[test]
 fn switching_off_a_scheme_hides_the_methods_that_need_it_until_it_is_back() {
     let mut manager = bundled();
     manager.build_store();
-    let dependents: Vec<String> = manager.dependents("in.unsigned.transliteration.as").into_iter().map(|p| p.id).collect();
-    assert_eq!(dependents, ["in.unsigned.input.as.phonetic"]);
-    manager.set_disabled("in.unsigned.transliteration.as", true).unwrap();
+    let dependents: Vec<String> = manager.dependents("org.example.transliteration.toy").into_iter().map(|p| p.id).collect();
+    assert_eq!(dependents, ["org.example.input.toy"]);
+    manager.set_disabled("org.example.transliteration.toy", true).unwrap();
     let store = manager.build_store();
-    assert!(store.get("in.unsigned.input.as.phonetic").is_none());
-    assert!(store.get("in.unsigned.transliteration.as").is_none());
-    assert!(store.get("in.unsigned.input.as.native").is_some(), "other Assamese styles stay");
+    assert!(store.get("org.example.input.toy").is_none());
+    assert!(store.get("org.example.transliteration.toy").is_none());
+    assert!(store.get("org.example.input.latin").is_some(), "styles without the scheme stay");
     let list = manager.list();
-    assert!(listed(&list, "in.unsigned.transliteration.as").disabled);
+    assert!(listed(&list, "org.example.transliteration.toy").disabled);
     assert_eq!(
-        listed(&list, "in.unsigned.input.as.phonetic").problem.as_deref(),
-        Some("needs in.unsigned.transliteration.as, which is switched off")
+        listed(&list, "org.example.input.toy").problem.as_deref(),
+        Some("needs org.example.transliteration.toy, which is switched off")
     );
-    manager.set_disabled("in.unsigned.transliteration.as", false).unwrap();
+    manager.set_disabled("org.example.transliteration.toy", false).unwrap();
     let store = manager.build_store();
-    assert_eq!(store.convert("in.unsigned.input.as.phonetic", "nodi"), "নদী");
+    assert_eq!(store.convert("org.example.input.toy", "kaman"), "कमन");
 }
 
 #[test]
 fn switching_off_a_word_list_keeps_the_typing_style_without_suggestions() {
     let mut manager = bundled();
-    manager.set_disabled("in.unsigned.dictionary.as", true).unwrap();
+    manager.set_disabled("org.example.dictionary.toy", true).unwrap();
     let store = manager.build_store();
-    let candidates: Vec<String> = store.candidates("in.unsigned.input.as.phonetic", "nodi", 8).into_iter().map(|c| c.text).collect();
-    // Just the exact transliteration (o is the inherent vowel) and the Latin input.
-    assert_eq!(candidates, ["নদি", "nodi"]);
-    assert!(listed(&manager.list(), "in.unsigned.input.as.phonetic").problem.is_none());
+    let candidates: Vec<String> = store.candidates("org.example.input.toy", "kam", 8).into_iter().map(|c| c.text).collect();
+    // Just the exact transliteration and the Latin input; no completion such as कमन.
+    assert_eq!(candidates, ["कम", "kam"]);
+    assert!(listed(&manager.list(), "org.example.input.toy").problem.is_none());
 }
 
 #[test]
 fn removed_bundled_packs_stay_removed_in_the_state_until_restored() {
     let mut manager = bundled();
-    assert_eq!(manager.remove("in.unsigned.input.hi.phonetic").unwrap(), Origin::Bundled);
+    assert_eq!(manager.remove("org.example.input.latin").unwrap(), Origin::Bundled);
     let store = manager.build_store();
-    assert!(store.get("in.unsigned.input.hi.phonetic").is_none());
+    assert!(store.get("org.example.input.latin").is_none());
     let state = manager.state_json();
     let mut updated_app = bundled();
     updated_app.set_state_json(&state).unwrap();
     updated_app.build_store();
     let list = updated_app.list();
-    let removed = listed(&list, "in.unsigned.input.hi.phonetic");
+    let removed = listed(&list, "org.example.input.latin");
     assert!(removed.removed && !removed.active);
-    updated_app.restore("in.unsigned.input.hi.phonetic").unwrap();
-    assert!(updated_app.build_store().get("in.unsigned.input.hi.phonetic").is_some());
-    assert_eq!(updated_app.restore("in.unsigned.input.hi.phonetic").unwrap_err(), "in.unsigned.input.hi.phonetic isn't a removed pack");
+    updated_app.restore("org.example.input.latin").unwrap();
+    assert!(updated_app.build_store().get("org.example.input.latin").is_some());
+    assert_eq!(updated_app.restore("org.example.input.latin").unwrap_err(), "org.example.input.latin isn't a removed pack");
 }
 
 #[test]
@@ -192,26 +187,26 @@ fn a_state_file_of_another_format_is_refused() {
     let mut manager = bundled();
     assert!(manager.set_state_json(r#"{"removed": []}"#).is_err());
     assert!(manager.set_state_json(r#"{"format": "something-else", "version": 1}"#).is_err());
-    manager.set_state_json(r#"{"format": "unsigned-keyboard-pack-state", "version": 1, "disabled": ["in.unsigned.kaomoji"]}"#).unwrap();
+    manager.set_state_json(r#"{"format": "unsigned-keyboard-pack-state", "version": 1, "disabled": ["org.example.kaomoji"]}"#).unwrap();
     assert!(manager.build_store().kaomoji().is_empty());
 }
 
 #[test]
 fn importing_a_new_pack_needs_no_confirmation_and_loads() {
     let mut manager = bundled();
-    let bytes = edited("in.unsigned.input.as.latin", |m| {
-        m.id = "org.example.input.as.typewriter".into();
-        m.name = "অসমীয়া (Typewriter)".into();
+    let bytes = edited("org.example.input.toy", |m| {
+        m.id = "org.example.input.toy.second".into();
+        m.name = "Toy second (fixture)".into();
     });
     let plan = manager.plan_import(&bytes).unwrap();
     assert_eq!(plan.packs[0].status, ImportStatus::New);
     assert!(!plan.needs_confirmation);
-    assert_eq!(manager.import(&bytes, false).unwrap(), ["org.example.input.as.typewriter"]);
-    assert_eq!(manager.imported_bytes("org.example.input.as.typewriter"), Some(bytes.as_slice()));
+    assert_eq!(manager.import(&bytes, false).unwrap(), ["org.example.input.toy.second"]);
+    assert_eq!(manager.imported_bytes("org.example.input.toy.second"), Some(bytes.as_slice()));
     let store = manager.build_store();
-    assert!(store.get("org.example.input.as.typewriter").is_some());
+    assert!(store.get("org.example.input.toy.second").is_some());
     let list = manager.list();
-    let imported = listed(&list, "org.example.input.as.typewriter");
+    let imported = listed(&list, "org.example.input.toy.second");
     assert_eq!(imported.origin, Origin::Imported);
     assert!(imported.active && !imported.replaces_bundled);
 }
@@ -219,7 +214,7 @@ fn importing_a_new_pack_needs_no_confirmation_and_loads() {
 #[test]
 fn reimporting_the_same_pack_changes_nothing() {
     let manager = bundled();
-    let plan = manager.plan_import(&pack("in.unsigned.input.en")).unwrap();
+    let plan = manager.plan_import(&pack("org.example.input.latin")).unwrap();
     assert_eq!(plan.packs[0].status, ImportStatus::Same);
     assert!(!plan.needs_confirmation);
 }
@@ -227,7 +222,7 @@ fn reimporting_the_same_pack_changes_nothing() {
 #[test]
 fn a_newer_version_replaces_the_bundled_copy_after_confirmation_and_removing_it_restores_the_bundled_one() {
     let mut manager = bundled();
-    let bytes = edited("in.unsigned.input.en", |m| {
+    let bytes = edited("org.example.input.latin", |m| {
         m.version = "1.1.0".into();
         m.input_method.as_mut().unwrap().short_label = Some("E".into());
     });
@@ -237,23 +232,23 @@ fn a_newer_version_replaces_the_bundled_copy_after_confirmation_and_removing_it_
     assert_eq!(manager.import(&bytes, false).unwrap_err(), "confirm replacing installed packs");
     manager.import(&bytes, true).unwrap();
     let store = manager.build_store();
-    assert_eq!(store.get("in.unsigned.input.en").unwrap().manifest.version, "1.1.0");
-    assert!(listed(&manager.list(), "in.unsigned.input.en").replaces_bundled);
-    assert_eq!(manager.remove("in.unsigned.input.en").unwrap(), Origin::Imported);
-    assert_eq!(manager.build_store().get("in.unsigned.input.en").unwrap().manifest.version, "1.0.0");
+    assert_eq!(store.get("org.example.input.latin").unwrap().manifest.version, "1.1.0");
+    assert!(listed(&manager.list(), "org.example.input.latin").replaces_bundled);
+    assert_eq!(manager.remove("org.example.input.latin").unwrap(), Origin::Imported);
+    assert_eq!(manager.build_store().get("org.example.input.latin").unwrap().manifest.version, "1.0.0");
 }
 
 #[test]
 fn an_older_version_is_refused() {
     let manager = bundled();
-    let bytes = edited("in.unsigned.input.en", |m| m.version = "0.9.0".into());
-    assert_eq!(manager.plan_import(&bytes).unwrap_err(), "a newer version (1.0.0) of English is already installed");
+    let bytes = edited("org.example.input.latin", |m| m.version = "0.9.0".into());
+    assert_eq!(manager.plan_import(&bytes).unwrap_err(), "a newer version (1.0.0) of Latin (fixture) is already installed");
 }
 
 #[test]
 fn a_pack_whose_file_was_changed_is_refused_with_the_file_named() {
     let manager = bundled();
-    let mut files = read_zip(&pack("in.unsigned.transliteration.as")).unwrap();
+    let mut files = read_zip(&pack("org.example.transliteration.toy")).unwrap();
     let scheme = String::from_utf8(files.remove("scheme.json").unwrap()).unwrap().replacen("\"k\"", "\"q\"", 1);
     let tampered = write_zip(&[("pack.json".into(), files.remove("pack.json").unwrap()), ("scheme.json".into(), scheme.into_bytes())]).unwrap();
     let error = manager.plan_import(&tampered).unwrap_err();
@@ -264,67 +259,67 @@ fn a_pack_whose_file_was_changed_is_refused_with_the_file_named() {
 #[test]
 fn a_pack_whose_required_pack_is_missing_is_refused() {
     let manager = bundled();
-    let bytes = edited("in.unsigned.input.as.phonetic", |m| {
-        m.id = "org.example.input.as.other".into();
-        m.input_method.as_mut().unwrap().transliteration = Some("org.example.transliteration.as".into());
-        m.requires[1] = Requirement { id: "org.example.transliteration.as".into(), version: "^1.0.0".into(), optional: false };
+    let bytes = edited("org.example.input.toy", |m| {
+        m.id = "org.example.input.toy.other".into();
+        m.input_method.as_mut().unwrap().transliteration = Some("org.example.transliteration.other".into());
+        m.requires[1] = Requirement { id: "org.example.transliteration.other".into(), version: "^1.0.0".into(), optional: false };
     });
     assert_eq!(
         manager.plan_import(&bytes).unwrap_err(),
-        "অসমীয়া (ফ'নেটিক) can't be used: needs org.example.transliteration.as, which isn't installed"
+        "Toy phonetic (fixture) can't be used: needs org.example.transliteration.other, which isn't installed"
     );
 }
 
 #[test]
 fn a_required_version_out_of_range_is_refused() {
     let manager = bundled();
-    let bytes = edited("in.unsigned.input.en", |m| {
-        m.id = "org.example.input.en".into();
+    let bytes = edited("org.example.input.latin", |m| {
+        m.id = "org.example.input.latin.other".into();
         m.requires[0].version = "^2.0.0".into();
     });
     assert_eq!(
         manager.plan_import(&bytes).unwrap_err(),
-        "English can't be used: needs in.unsigned.layout.qwerty ^2.0.0, but version 1.0.0 is installed"
+        "Latin (fixture) can't be used: needs org.example.layout.letters ^2.0.0, but version 1.0.0 is installed"
     );
 }
 
 #[test]
 fn an_input_method_whose_parts_do_not_fit_is_refused() {
     let manager = bundled();
-    let bytes = edited("in.unsigned.input.as.phonetic", |m| {
-        m.id = "org.example.input.hi.bad".into();
-        m.language = Some("hi".into());
-        m.script = Some("Deva".into());
+    let bytes = edited("org.example.input.toy", |m| {
+        m.id = "org.example.input.bad".into();
+        m.language = Some("bn".into());
+        m.script = Some("Beng".into());
     });
     assert_eq!(
         manager.plan_import(&bytes).unwrap_err(),
-        "অসমীয়া (ফ'নেটিক) can't be used: the scheme in.unsigned.transliteration.as is for another language or script"
+        "Toy phonetic (fixture) can't be used: the scheme org.example.transliteration.toy is for another language or script"
     );
 }
 
 #[test]
 fn an_id_used_by_another_kind_is_refused() {
     let manager = bundled();
-    let bytes = edited("in.unsigned.kaomoji", |m| m.id = "in.unsigned.dictionary.en".into());
-    assert_eq!(manager.plan_import(&bytes).unwrap_err(), "in.unsigned.dictionary.en is already used by a different kind of pack");
+    let bytes = edited("org.example.kaomoji", |m| m.id = "org.example.dictionary.latin".into());
+    assert_eq!(manager.plan_import(&bytes).unwrap_err(), "org.example.dictionary.latin is already used by a different kind of pack");
 }
 
 #[test]
 fn a_zip_of_packs_imports_them_together() {
     let mut manager = bundled();
-    let scheme = edited("in.unsigned.transliteration.as", |m| m.id = "org.example.transliteration.as".into());
-    let method = edited("in.unsigned.input.as.phonetic", |m| {
-        m.id = "org.example.input.as.other".into();
-        m.input_method.as_mut().unwrap().transliteration = Some("org.example.transliteration.as".into());
-        m.requires[1] = Requirement { id: "org.example.transliteration.as".into(), version: "^1.0.0".into(), optional: false };
+    let scheme = edited("org.example.transliteration.toy", |m| m.id = "org.example.transliteration.other".into());
+    let method = edited("org.example.input.toy", |m| {
+        m.id = "org.example.input.toy.other".into();
+        m.input_method.as_mut().unwrap().transliteration = Some("org.example.transliteration.other".into());
+        m.requires[1] = Requirement { id: "org.example.transliteration.other".into(), version: "^1.0.0".into(), optional: false };
     });
     let bundle = write_zip(&[("method.zip".into(), method), ("scheme.zip".into(), scheme)]).unwrap();
     let plan = manager.plan_import(&bundle).unwrap();
     assert_eq!(plan.packs.len(), 2);
     let mut ids = manager.import(&bundle, false).unwrap();
     ids.sort();
-    assert_eq!(ids, ["org.example.input.as.other", "org.example.transliteration.as"]);
-    assert_eq!(manager.build_store().convert("org.example.input.as.other", "nodi"), "নদী");
+    assert_eq!(ids, ["org.example.input.toy.other", "org.example.transliteration.other"]);
+    assert_eq!(manager.build_store().convert("org.example.input.toy.other", "kaman"), "कमन");
     assert_eq!(manager.imported_ids().len(), 2);
 }
 
@@ -338,7 +333,7 @@ fn a_file_that_is_not_a_pack_is_refused() {
 fn a_damaged_import_on_disk_is_skipped_at_start() {
     let mut manager = bundled();
     assert!(manager.add_imported(b"not a zip".to_vec()).is_err());
-    assert!(manager.build_store().get("in.unsigned.input.en").is_some());
+    assert!(manager.build_store().get("org.example.input.latin").is_some());
 }
 
 #[test]
@@ -389,4 +384,42 @@ fn translation_models_are_not_imported_into_the_typing_store() {
     assert!(manager.import(&bytes, true).is_err());
     assert_eq!(manager.add_imported(bytes).unwrap_err().to_string(), "kind: translation models are not typing packs");
     assert_eq!(manager.state_json(), before);
+}
+
+/// The same loader with the real default packs.
+mod sources {
+    use super::*;
+    use crate::testing::{all_ids, pack, packs_dir};
+
+    fn bundled() -> PackManager {
+        let catalog: serde_json::Value = serde_json::from_slice(&std::fs::read(packs_dir().join("catalog.json")).unwrap()).unwrap();
+        let unremovable: Vec<&str> = catalog["unremovable"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let mut manager = PackManager::new();
+        for id in all_ids() {
+            manager.add_bundled(pack(&id), !unremovable.contains(&id.as_str())).unwrap();
+        }
+        manager
+    }
+
+    #[test]
+    fn every_default_pack_loads_without_problems() {
+        let mut manager = bundled();
+        let store = manager.build_store();
+        let list = manager.list();
+        assert_eq!(list.len(), all_ids().len());
+        for p in &list {
+            assert!(p.active && p.problem.is_none(), "{}: {:?}", p.info.id, p.problem);
+        }
+        assert_eq!(store.convert("in.unsigned.input.as.phonetic", "moi nodi"), "মই নদী");
+    }
+
+    #[test]
+    fn switching_off_the_assamese_word_list_leaves_the_exact_transliteration() {
+        let mut manager = bundled();
+        manager.set_disabled("in.unsigned.dictionary.as", true).unwrap();
+        let store = manager.build_store();
+        let candidates: Vec<String> = store.candidates("in.unsigned.input.as.phonetic", "nodi", 8).into_iter().map(|c| c.text).collect();
+        // Just the exact transliteration (o is the inherent vowel) and the Latin input.
+        assert_eq!(candidates, ["নদি", "nodi"]);
+    }
 }

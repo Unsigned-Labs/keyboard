@@ -1,0 +1,22 @@
+{
+  "format_version": 2,
+  "id": "org.example.theme.light",
+  "kind": "theme",
+  "version": "1.0.0",
+  "name": "Fixture light",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "tokens.json",
+      "sha256": "3669c53900d03ec8e8d0abf96112556518e2283bddc6ada49eab2a226588c409",
+      "size": 4521
+    }
+  ],
+  "theme": {
+    "appearance": "light"
+  }
+}

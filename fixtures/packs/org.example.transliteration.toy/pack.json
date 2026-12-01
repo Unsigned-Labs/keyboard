@@ -1,0 +1,21 @@
+{
+  "format_version": 2,
+  "id": "org.example.transliteration.toy",
+  "kind": "transliteration",
+  "version": "1.0.0",
+  "name": "Toy scheme (fixture)",
+  "language": "hi",
+  "script": "Deva",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "scheme.json",
+      "sha256": "9d0363c0346886789e21c59b308370a1c5cc4ea6724b11be1d18473b16fb5144",
+      "size": 616
+    }
+  ]
+}

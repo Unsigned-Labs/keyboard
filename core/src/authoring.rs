@@ -128,6 +128,44 @@ pub fn open_draft(bytes: &[u8]) -> Result<Draft, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::fixture;
+
+    /// The synthetic fixture style: toy scheme on the fixture letters layout.
+    fn fixture_draft() -> Draft {
+        let bundle = write_zip(&[
+            ("a.zip".into(), fixture("org.example.input.toy")),
+            ("b.zip".into(), fixture("org.example.layout.letters")),
+            ("c.zip".into(), fixture("org.example.transliteration.toy")),
+        ])
+        .unwrap();
+        open_draft(&bundle).unwrap()
+    }
+
+    #[test]
+    fn the_same_draft_always_gives_the_same_bytes() {
+        let draft = fixture_draft();
+        let first = build_draft(&draft).unwrap();
+        for _ in 0..5 {
+            let again = open_draft(&build_draft(&draft).unwrap()).unwrap();
+            assert_eq!(build_draft(&again).unwrap(), first);
+        }
+    }
+
+    #[test]
+    fn a_file_with_two_methods_is_not_a_draft() {
+        let bundle = write_zip(&[
+            ("a.zip".into(), fixture("org.example.input.toy")),
+            ("b.zip".into(), fixture("org.example.input.latin")),
+        ])
+        .unwrap();
+        assert_eq!(open_draft(&bundle).unwrap_err(), "Open a file with exactly one input method.");
+    }
+}
+
+/// Round trips pinned to the real Assamese style.
+#[cfg(test)]
+mod source_tests {
+    use super::*;
     use crate::testing::pack;
     use crate::Engine;
 

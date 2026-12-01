@@ -117,7 +117,7 @@ fn direct_edit_refuses_unbounded_context_and_inactive_layouts() {
 
 fn optional_engine(style: &str) -> crate::Engine {
     let mut engine = crate::Engine::new();
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../extras/packs");
+    let dir = crate::testing::extras_dir();
     for kind in ["layout", "input"] {
         engine.add_imported(crate::testing::zip_dir(&dir.join(format!("in.unsigned.{kind}.bn.{style}")))).unwrap();
     }
