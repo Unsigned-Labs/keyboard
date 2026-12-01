@@ -495,3 +495,42 @@ fn translation_manifests_need_supported_bare_languages_a_direction_and_their_sec
     assert_eq!(check(&|m| { m.language = Some("hi".into()); m.script = Some("Deva".into()); }),
         "language: translation packs list languages in the translation section");
 }
+
+fn scheme_error(edit: impl FnOnce(&mut TransliterationSchema)) -> String {
+    let mut s = TransliterationSchema::new();
+    s.consonants.insert("क".into(), vec!["k".into()]);
+    s.vowel_marks.insert("ि".into(), vec!["i".into()]);
+    s.special_char.insert("ँ".into(), vec!["*".into()]);
+    s.exceptions.special_combinations.insert("ksh".into(), "क्ष".into());
+    edit(&mut s);
+    s.validate("scheme.json").map(|_| String::new()).unwrap_or_else(|e| e.to_string())
+}
+
+#[test]
+fn loose_spellings_name_an_output_of_the_scheme() {
+    assert_eq!(scheme_error(|s| { s.loose.insert("क".into(), vec!["q".into()]); }), "");
+    assert_eq!(scheme_error(|s| { s.loose.insert("क्ष".into(), vec!["kkh".into()]); }), "");
+    assert_eq!(scheme_error(|s| { s.loose.insert("ख".into(), vec!["kh".into()]); }),
+        "scheme.json.loose.ख: is not an output of the scheme");
+    assert_eq!(scheme_error(|s| { s.loose.insert("क".into(), vec![]); }),
+        "scheme.json.loose.क: must contain at least one input sequence");
+    assert_eq!(scheme_error(|s| { s.loose.insert("क".into(), vec!["".into()]); }),
+        "scheme.json.loose.क[0]: input sequences cannot be empty");
+}
+
+#[test]
+fn optional_signs_are_special_characters_listed_once() {
+    assert_eq!(scheme_error(|s| s.optional_signs = vec!["ँ".into()]), "");
+    assert_eq!(scheme_error(|s| s.optional_signs = vec!["क".into()]),
+        "scheme.json.optional_signs[0]: must be a special_char output");
+    assert_eq!(scheme_error(|s| s.optional_signs = vec!["ँ".into(), "ँ".into()]),
+        "scheme.json.optional_signs[1]: lists a sign twice");
+}
+
+#[test]
+fn loose_spellings_count_toward_the_input_alphabet() {
+    let mut s = TransliterationSchema::new();
+    s.consonants.insert("क".into(), vec!["k".into()]);
+    s.loose.insert("क".into(), vec!["q".into()]);
+    assert_eq!(s.input_alphabet(), ['k', 'q']);
+}

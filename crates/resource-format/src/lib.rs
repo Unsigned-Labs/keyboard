@@ -471,6 +471,15 @@ pub struct TransliterationSchema {
     pub special_char: HashMap<String, Vec<String>>,
     pub digits: HashMap<String, Vec<String>>,
     pub exceptions: Exceptions,
+    /// Other spellings people use for an output of the categories above (`v` for व where the
+    /// scheme types it `w`). Only dictionary-ranked candidates read them, at a cost; the exact
+    /// transliteration never does.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub loose: HashMap<String, Vec<String>>,
+    /// `special_char` outputs people usually leave out when typing (the chandrabindu):
+    /// dictionary-ranked candidates may add them where a listed word has them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optional_signs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -495,6 +504,8 @@ impl TransliterationSchema {
                 joined_consonants_after: HashMap::new(),
                 explicit_holonto: String::new(),
             },
+            loose: HashMap::new(),
+            optional_signs: Vec::new(),
         }
     }
 
@@ -531,12 +542,38 @@ impl TransliterationSchema {
             non_empty(input, &format!("{path}.exceptions.special_combinations"))?;
             non_empty(output, &format!("{path}.exceptions.special_combinations.{input}"))?;
         }
+        let categories = [&self.consonants, &self.vowels, &self.vowel_marks, &self.special_char, &self.digits];
+        for (output, inputs) in &self.loose {
+            let path = format!("{path}.loose.{output}");
+            let known = categories.iter().any(|map| map.contains_key(output))
+                || self.exceptions.special_combinations.values().any(|o| o == output);
+            if !known {
+                return Err(ValidationError::new(path, "is not an output of the scheme"));
+            }
+            if inputs.is_empty() {
+                return Err(ValidationError::new(path, "must contain at least one input sequence"));
+            }
+            for (i, input) in inputs.iter().enumerate() {
+                if input.is_empty() {
+                    return Err(ValidationError::new(format!("{path}[{i}]"), "input sequences cannot be empty"));
+                }
+            }
+        }
+        for (i, sign) in self.optional_signs.iter().enumerate() {
+            let path = format!("{path}.optional_signs[{i}]");
+            if sign.is_empty() || !self.special_char.contains_key(sign) {
+                return Err(ValidationError::new(path, "must be a special_char output"));
+            }
+            if self.optional_signs[..i].contains(sign) {
+                return Err(ValidationError::new(path, "lists a sign twice"));
+            }
+        }
         Ok(())
     }
 
     /// Every character used in the scheme's inputs, sorted.
     pub fn input_alphabet(&self) -> Vec<char> {
-        let mut chars: Vec<char> = [&self.consonants, &self.vowels, &self.vowel_marks, &self.special_char, &self.digits]
+        let mut chars: Vec<char> = [&self.consonants, &self.vowels, &self.vowel_marks, &self.special_char, &self.digits, &self.loose]
             .into_iter()
             .flat_map(|map| map.values().flatten())
             .chain(self.exceptions.special_combinations.keys())

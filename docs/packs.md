@@ -169,7 +169,17 @@ People mix languages that share a script: English words in romanized Hindi chat.
 
 Theme manifests declare light/dark appearance. DTCG color tokens use sRGB components/alpha and may alias other tokens. Android maps `md.sys.color.*` and `keyboard.*` roles to the view; see bundled light/dark packs for the full set. Cyclic/unresolved aliases are errors. Emoji groups use Unicode group IDs (for example `smileys_emotion` and `people_body`); group labels are Android UI strings. Annotation packs add language-specific names/search keywords. Emoji-test keycap `#` is content, not a comment.
 
-Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
+Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. Two optional scheme fields describe how people actually type, without changing the exact transliteration:
+
+```json
+"loose": {"व": ["v"], "অ": ["a"], "ক্ষ": ["kkh"]},
+"optional_signs": ["ঁ"]
+```
+
+- `loose`: more spellings for an output the scheme already has (any category, or a `special_combinations` output). Dictionary-ranked candidates read them in the output's own category at the same cost as a case or doubled-letter slip, so the scheme's own spelling wins between equally common words; the exact transliteration (no dictionary, or the typed reading) never uses them.
+- `optional_signs`: `special_char` outputs people leave out (the chandrabindu). A candidate reading may add one after a typed vowel (or the inherent vowel) where a listed word has it, at half the cost of a slip, so `pao` finds পাওঁ when that spelling is clearly more common than পাও. Signs not listed here are only typed with their own spelling.
+
+The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
 
 ### Authored themes
 
