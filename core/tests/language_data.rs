@@ -34,6 +34,18 @@ fn committed(store: &PackStore, method: &str, typed: &str) -> String {
 }
 
 #[test]
+fn native_key_styles_use_the_bundled_next_word_pairs() {
+    let store = bundled_store();
+    for (method, previous, expected) in [
+        ("in.unsigned.input.as.native", "এক", vec!["নতুন", "বিশেষ", "বৃহৎ"]),
+        ("in.unsigned.input.bn.native", "আমি", vec!["আমার", "জানি", "কি"]),
+        ("in.unsigned.input.hi.native", "के", vec!["लिए", "साथ", "बाद"]),
+    ] {
+        assert_eq!(store.next_words(method, previous, &[], 3), expected, "{method}");
+    }
+}
+
+#[test]
 fn hindi_v_types_va_in_vidyalay() {
     assert_eq!(committed(&bundled_store(), "in.unsigned.input.hi.phonetic", "vidyalay"), "विद्यालय");
 }
