@@ -57,10 +57,9 @@ and SHA-256 verification.
      --header-upload "Cache-Control: public, max-age=60, must-revalidate"
    ```
 3. Attach custom domain `registry.keyboard.unsigned.in` to the public R2 bucket in Cloudflare.
-4. *(Optional, for GitHub Actions CI)* Upload the reproducible pack-sources archive created by
-   `tools/archive-pack-sources.sh` into the same bucket (for example
-   `ci/unsigned-pack-sources-1.1.0.tar.gz`) and set `UNSIGNED_PACK_SOURCES_URL` and
-   `UNSIGNED_PACK_SOURCES_SHA256` in GitHub repository variables (`docs/release.md`).
+   GitHub Actions CI (`build-android.yml` and `nextjs.yml`) also fetches default packs directly
+   from this static registry via `tools/fetch-packs-from-registry.py` (using `tools/default-packs.json`),
+   so no separate CI tarball is needed.
 
 For local loopback QA without FastAPI, serve the output directory with any static HTTP server:
 ```sh
