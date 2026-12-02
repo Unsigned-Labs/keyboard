@@ -8,7 +8,7 @@
     "text": "ki kori asa tumi?"
   },
   "in.unsigned.input.as.phonetic": {
-    "out": "মই নদী কথা ভাষা অসমীয়া কৰিছিল তুমি কেনে আছা কি কৰি নহ'লে হ'য় সভা মানুহ ঘৰ পানী খাব যাব ভাল কিতাপ পঢ়িব বিচাৰ সময় দেখ কমল ত আৰু এটা চৰকাৰ ভাসাআ 'নদী'",
+    "out": "মই নদী কথা ভাষা অসমীয়া কৰিছিল তুমি কেনে আশা কি কৰি নহ'লে হ'য় সভা মানুহ ঘৰ পানী খাব যাব ভাল কিতাপ পঢ়িব বিচাৰ সময় দেখ কমল ত আৰু এটা চৰকাৰ ভাসাআ 'নদী'",
     "text": "moi nodi kotha bhaxa oxomiya korisil tumi kene asa ki kori noh'le h'y xobha manuh ghor pani khabo jabo bhal kitap porhibo bisar xomoy dekh kml t aru eta sorkar bhaxaa 'nodi'"
   },
   "in.unsigned.input.bn.latin": {
@@ -20,7 +20,7 @@
     "text": "ki kori asa tumi?"
   },
   "in.unsigned.input.bn.phonetic": {
-    "out": "আমি তুমি কেমন আছ বাংলা ভাল কথা জল নদী ঘর বই পর্ব খাব জাব মানুষ দেশ কাজ শব আজ কাল এখন কিন্তু এবং কমল ত শিক্খা ভাষা",
+    "out": "আমি তুমি কেমন আঁচ বাংলা ভাল কথা জল নদী ঘর বই পর্ব খাব জাব মানুষ দেশ কাজ সব আজ কাল এখন কিন্তু এবং কমল ত শিক্ষা ভাষা",
     "text": "ami tumi kemon acho bangla bhalo kotha jol nodi ghor boi porbo khabo jabo manush desh kaj shob aj kal ekhon kintu ebong kml t shikkha bhasha"
   },
   "in.unsigned.input.hi.latin": {
@@ -32,7 +32,7 @@
     "text": "ki kori asa tumi?"
   },
   "in.unsigned.input.hi.phonetic": {
-    "out": "नमस्ते आप कैसे हैं हिन्दी भारत पानी घर किताब दोस्त प्यार काम समय दुनिया लोग अछ नही क्या है मैन मेरा तुम कमल त शिक्षा भाषा",
+    "out": "नमस्ते आप कैसे हैं हिन्दी भारत पानी घर किताब दोस्त प्यार काम समय दुनिया लोग अछ नही क्या है मैं मेरा तुम कमल त शिक्षा भाषा",
     "text": "namaste aap kaise hain hindi bharat pani ghar kitab dost pyaar kaam samay duniya log achha nahi kya hai main mera tum kml t shiksha bhasha"
   }
 }

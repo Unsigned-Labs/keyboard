@@ -26,11 +26,11 @@
         "transliteration"
       ],
       [
-        "'নতুন",
+        "'নাই",
         "completion"
       ],
       [
-        "'নামৰ",
+        "'নহয়",
         "completion"
       ],
       [
@@ -38,11 +38,11 @@
         "completion"
       ],
       [
-        "'নাম",
+        "'নতুন",
         "completion"
       ],
       [
-        "'নহয়",
+        "'নাম",
         "completion"
       ],
       [
@@ -56,11 +56,11 @@
         "transliteration"
       ],
       [
-        "'নদী",
+        "'নদীৰ",
         "completion"
       ],
       [
-        "'নদীৰ",
+        "'নদী",
         "completion"
       ],
       [
@@ -68,15 +68,15 @@
         "completion"
       ],
       [
-        "'নদীখন",
-        "completion"
-      ],
-      [
         "'নদীখনৰ",
         "completion"
       ],
       [
-        "'নদীয়ে",
+        "'নদীবান্ধ",
+        "completion"
+      ],
+      [
+        "'নদীখন",
         "completion"
       ],
       [
@@ -98,19 +98,19 @@
         "completion"
       ],
       [
-        "'নদিয়া",
-        "completion"
-      ],
-      [
         "'নদীত",
         "completion"
       ],
       [
-        "'নদীখন",
+        "'নদীখনৰ",
         "completion"
       ],
       [
-        "'নদীখনৰ",
+        "'নদীবান্ধ",
+        "completion"
+      ],
+      [
+        "'নদীখন",
         "completion"
       ],
       [
@@ -132,19 +132,19 @@
         "completion"
       ],
       [
-        "'নদিয়া'",
-        "completion"
-      ],
-      [
         "'নদীত'",
         "completion"
       ],
       [
-        "'নদীখন'",
+        "'নদীখনৰ'",
         "completion"
       ],
       [
-        "'নদীখনৰ'",
+        "'নদীবান্ধ'",
+        "completion"
+      ],
+      [
+        "'নদীখন'",
         "completion"
       ],
       [
@@ -154,8 +154,16 @@
     ],
     "a": [
       [
+        "অ",
+        "word"
+      ],
+      [
         "আ",
         "transliteration"
+      ],
+      [
+        "অঁ",
+        "word"
       ],
       [
         "a",
@@ -168,6 +176,14 @@
         "transliteration"
       ],
       [
+        "আঁৰ",
+        "word"
+      ],
+      [
+        "অৰ",
+        "word"
+      ],
+      [
         "আৰু",
         "completion"
       ],
@@ -176,19 +192,11 @@
         "completion"
       ],
       [
-        "আৰম্ভণিতে",
+        "আৰক্ষী",
         "completion"
       ],
       [
-        "আৰোপ",
-        "completion"
-      ],
-      [
-        "আৰম্ভণি",
-        "completion"
-      ],
-      [
-        "আৰ্কাইভ",
+        "আৰক্ষীয়ে",
         "completion"
       ],
       [
@@ -202,6 +210,10 @@
         "transliteration"
       ],
       [
+        "অৰু",
+        "word"
+      ],
+      [
         "আৰো",
         "word"
       ],
@@ -210,11 +222,7 @@
         "completion"
       ],
       [
-        "আৰোহণ",
-        "completion"
-      ],
-      [
-        "আৰুণি",
+        "অৰুণাচল",
         "completion"
       ],
       [
@@ -222,7 +230,7 @@
         "completion"
       ],
       [
-        "আৰুচি",
+        "অৰুণ",
         "completion"
       ],
       [
@@ -232,31 +240,31 @@
     ],
     "as": [
       [
-        "আচ",
-        "transliteration"
-      ],
-      [
         "আছ",
         "word"
       ],
       [
-        "আছিল",
-        "completion"
+        "আচ",
+        "transliteration"
+      ],
+      [
+        "আঁচ",
+        "word"
+      ],
+      [
+        "আস",
+        "word"
+      ],
+      [
+        "আশ",
+        "word"
       ],
       [
         "আছে",
         "completion"
       ],
       [
-        "আচাৰ",
-        "completion"
-      ],
-      [
-        "আচৰণ",
-        "completion"
-      ],
-      [
-        "আচাৰ্য",
+        "আছিল",
         "completion"
       ],
       [
@@ -265,6 +273,10 @@
       ]
     ],
     "asa": [
+      [
+        "আশা",
+        "word"
+      ],
       [
         "আছা",
         "word"
@@ -282,15 +294,11 @@
         "completion"
       ],
       [
-        "আচাৰৰ",
+        "আশাৰ",
         "completion"
       ],
       [
-        "আচাৰ্যৰ",
-        "completion"
-      ],
-      [
-        "আচাও",
+        "আশাবাদী",
         "completion"
       ],
       [
@@ -310,8 +318,20 @@
     ],
     "bh": [
       [
+        "বহ",
+        "word"
+      ],
+      [
         "ভ",
         "transliteration"
+      ],
+      [
+        "ভাল",
+        "completion"
+      ],
+      [
+        "ভিতৰত",
+        "completion"
       ],
       [
         "ভাৰতীয়",
@@ -323,18 +343,6 @@
       ],
       [
         "ভাৰত",
-        "completion"
-      ],
-      [
-        "ভাষা",
-        "completion"
-      ],
-      [
-        "ভিতৰত",
-        "completion"
-      ],
-      [
-        "ভাষাৰ",
         "completion"
       ],
       [
@@ -344,12 +352,20 @@
     ],
     "bha": [
       [
+        "বহা",
+        "word"
+      ],
+      [
         "ভা",
         "transliteration"
       ],
       [
-        "বহা",
+        "বহাঁ",
         "word"
+      ],
+      [
+        "ভাল",
+        "completion"
       ],
       [
         "ভাৰতীয়",
@@ -361,14 +377,6 @@
       ],
       [
         "ভাৰত",
-        "completion"
-      ],
-      [
-        "ভাষা",
-        "completion"
-      ],
-      [
-        "ভাষাৰ",
         "completion"
       ],
       [
@@ -382,19 +390,15 @@
         "transliteration"
       ],
       [
+        "ভালকৈ",
+        "completion"
+      ],
+      [
         "ভালদৰে",
         "completion"
       ],
       [
-        "ভালেমান",
-        "completion"
-      ],
-      [
-        "ভালুক",
-        "completion"
-      ],
-      [
-        "ভালকৈ",
+        "ভালে",
         "completion"
       ],
       [
@@ -402,7 +406,11 @@
         "completion"
       ],
       [
-        "ভালুকৰ",
+        "ভালেই",
+        "completion"
+      ],
+      [
+        "ভালেমান",
         "completion"
       ],
       [
@@ -416,6 +424,10 @@
         "transliteration"
       ],
       [
+        "ভাস্কৰ",
+        "completion"
+      ],
+      [
         "ভাষা",
         "completion"
       ],
@@ -424,11 +436,7 @@
         "completion"
       ],
       [
-        "ভাস্কৰ্য",
-        "completion"
-      ],
-      [
-        "ভাস্কৰ",
+        "ভাষণ",
         "completion"
       ],
       [
@@ -436,7 +444,7 @@
         "completion"
       ],
       [
-        "ভাস্কৰ্য্য",
+        "ভাস্কৰজ্যোতি",
         "completion"
       ],
       [
@@ -462,15 +470,15 @@
         "completion"
       ],
       [
-        "ভাষাসমূহ",
-        "completion"
-      ],
-      [
-        "ভাষালৈ",
+        "ভাষাৰে",
         "completion"
       ],
       [
         "ভাষাক",
+        "completion"
+      ],
+      [
+        "ভাষাটো",
         "completion"
       ],
       [
@@ -498,11 +506,7 @@
         "completion"
       ],
       [
-        "বিজ্ঞান",
-        "completion"
-      ],
-      [
-        "বিশেষ",
+        "বিৰুদ্ধে",
         "completion"
       ],
       [
@@ -510,11 +514,15 @@
         "completion"
       ],
       [
-        "বিশ্ববিদ্যালয়",
+        "বিশেষ",
         "completion"
       ],
       [
-        "বিজয়ী",
+        "বিশ্ব",
+        "completion"
+      ],
+      [
+        "বিভাগৰ",
         "completion"
       ],
       [
@@ -524,16 +532,20 @@
     ],
     "bis": [
       [
-        "বিচ",
-        "transliteration"
+        "বিষ",
+        "word"
+      ],
+      [
+        "বিশ",
+        "word"
       ],
       [
         "বিছ",
         "word"
       ],
       [
-        "বীচ",
-        "word"
+        "বিচ",
+        "transliteration"
       ],
       [
         "বিচাৰি",
@@ -544,11 +556,7 @@
         "completion"
       ],
       [
-        "বিচাৰিছিল",
-        "completion"
-      ],
-      [
-        "বিচ্ছেদ",
+        "বিচৰা",
         "completion"
       ],
       [
@@ -557,10 +565,6 @@
       ]
     ],
     "bisa": [
-      [
-        "বিছা",
-        "word"
-      ],
       [
         "বিচা",
         "transliteration"
@@ -574,7 +578,7 @@
         "completion"
       ],
       [
-        "বিচাৰিছিল",
+        "বিচাৰিছে",
         "completion"
       ],
       [
@@ -582,7 +586,11 @@
         "completion"
       ],
       [
-        "বিচাৰক",
+        "বিচাৰিছিল",
+        "completion"
+      ],
+      [
+        "বিচাৰিলে",
         "completion"
       ],
       [
@@ -604,19 +612,19 @@
         "completion"
       ],
       [
+        "বিচাৰিছে",
+        "completion"
+      ],
+      [
         "বিচাৰিছিল",
         "completion"
       ],
       [
-        "বিচাৰক",
+        "বিচাৰিলে",
         "completion"
       ],
       [
-        "বিচাৰৰ",
-        "completion"
-      ],
-      [
-        "বিচাৰিবলৈ",
+        "বিচাৰোঁ",
         "completion"
       ],
       [
@@ -648,19 +656,19 @@
         "completion"
       ],
       [
-        "দেৱী",
-        "completion"
-      ],
-      [
-        "দেশ",
-        "completion"
-      ],
-      [
         "দেশৰ",
         "completion"
       ],
       [
-        "দেৱতা",
+        "দেশত",
+        "completion"
+      ],
+      [
+        "দেখি",
+        "completion"
+      ],
+      [
+        "দেশ",
         "completion"
       ],
       [
@@ -670,10 +678,6 @@
     ],
     "dek": [
       [
-        "ডেক",
-        "word"
-      ],
-      [
         "দেক",
         "transliteration"
       ],
@@ -682,7 +686,7 @@
         "completion"
       ],
       [
-        "দেকাৰ্ত",
+        "ডেকাই",
         "completion"
       ],
       [
@@ -690,11 +694,15 @@
         "completion"
       ],
       [
-        "ডেকাই",
+        "ডেকাক",
         "completion"
       ],
       [
-        "ডেক্কান",
+        "ডেকাঃ",
+        "completion"
+      ],
+      [
+        "ডেকাকালতে",
         "completion"
       ],
       [
@@ -712,10 +720,6 @@
         "completion"
       ],
       [
-        "দেখুওৱা",
-        "completion"
-      ],
-      [
         "দেখি",
         "completion"
       ],
@@ -724,11 +728,15 @@
         "completion"
       ],
       [
-        "দেখুৱাইছে",
+        "দেখুৱাই",
         "completion"
       ],
       [
-        "দেখুৱাই",
+        "দেখিলে",
+        "completion"
+      ],
+      [
+        "দেখোন",
         "completion"
       ],
       [
@@ -756,6 +764,10 @@
         "word"
       ],
       [
+        "এতিয়া",
+        "completion"
+      ],
+      [
         "এটা",
         "completion"
       ],
@@ -764,15 +776,11 @@
         "completion"
       ],
       [
-        "এতিয়া",
-        "completion"
-      ],
-      [
         "এতিয়ালৈকে",
         "completion"
       ],
       [
-        "এটি",
+        "এতিয়াই",
         "completion"
       ],
       [
@@ -794,7 +802,7 @@
         "completion"
       ],
       [
-        "এটাও",
+        "এটাই",
         "completion"
       ],
       [
@@ -802,11 +810,11 @@
         "completion"
       ],
       [
-        "এটাই",
+        "এটাও",
         "completion"
       ],
       [
-        "এটাক",
+        "এটাকৈ",
         "completion"
       ],
       [
@@ -834,6 +842,14 @@
         "completion"
       ],
       [
+        "ঘটনা",
+        "completion"
+      ],
+      [
+        "ঘৰৰ",
+        "completion"
+      ],
+      [
         "ঘৰ",
         "completion"
       ],
@@ -842,15 +858,7 @@
         "completion"
       ],
       [
-        "ঘূৰি",
-        "completion"
-      ],
-      [
-        "ঘৰৰ",
-        "completion"
-      ],
-      [
-        "ঘটে",
+        "ঘৰলৈ",
         "completion"
       ],
       [
@@ -860,15 +868,19 @@
     ],
     "gho": [
       [
-        "ঘো",
-        "word"
-      ],
-      [
         "ঘ",
         "transliteration"
       ],
       [
         "ঘোষণা",
+        "completion"
+      ],
+      [
+        "ঘটনা",
+        "completion"
+      ],
+      [
+        "ঘৰৰ",
         "completion"
       ],
       [
@@ -880,11 +892,7 @@
         "completion"
       ],
       [
-        "ঘূৰি",
-        "completion"
-      ],
-      [
-        "ঘৰৰ",
+        "ঘৰলৈ",
         "completion"
       ],
       [
@@ -902,19 +910,19 @@
         "word"
       ],
       [
-        "ঘৰত",
-        "completion"
-      ],
-      [
         "ঘৰৰ",
         "completion"
       ],
       [
-        "ঘৰুৱা",
+        "ঘৰত",
         "completion"
       ],
       [
         "ঘৰলৈ",
+        "completion"
+      ],
+      [
+        "ঘৰুৱা",
         "completion"
       ],
       [
@@ -976,23 +984,23 @@
         "word"
       ],
       [
+        "জানিব",
+        "completion"
+      ],
+      [
+        "জানিবলৈ",
+        "completion"
+      ],
+      [
+        "জানো",
+        "completion"
+      ],
+      [
         "জাতীয়",
         "completion"
       ],
       [
-        "জানুৱাৰী",
-        "completion"
-      ],
-      [
-        "যায়",
-        "completion"
-      ],
-      [
-        "জাতি",
-        "completion"
-      ],
-      [
-        "জাৰ্মান",
+        "জাৰি",
         "completion"
       ],
       [
@@ -1018,15 +1026,15 @@
         "completion"
       ],
       [
+        "জাবৰৰ",
+        "completion"
+      ],
+      [
+        "যাবা",
+        "completion"
+      ],
+      [
         "যাবলগীয়া",
-        "completion"
-      ],
-      [
-        "যাবৰ",
-        "completion"
-      ],
-      [
-        "যাবে",
         "completion"
       ],
       [
@@ -1052,15 +1060,15 @@
         "completion"
       ],
       [
+        "জাবৰৰ",
+        "completion"
+      ],
+      [
+        "যাবা",
+        "completion"
+      ],
+      [
         "যাবলগীয়া",
-        "completion"
-      ],
-      [
-        "যাবৰ",
-        "completion"
-      ],
-      [
-        "যাবে",
         "completion"
       ],
       [
@@ -1084,27 +1092,27 @@
         "transliteration"
       ],
       [
-        "কেৱল",
-        "completion"
-      ],
-      [
-        "কেন্দ্ৰ",
-        "completion"
-      ],
-      [
-        "কেইবাটাও",
-        "completion"
-      ],
-      [
         "কেন্দ্ৰীয়",
         "completion"
       ],
       [
-        "কেৰিয়াৰ",
+        "কেৱল",
+        "completion"
+      ],
+      [
+        "কেনেকৈ",
+        "completion"
+      ],
+      [
+        "কেতিয়াও",
         "completion"
       ],
       [
         "কেতিয়াবা",
+        "completion"
+      ],
+      [
+        "কেন্দ্ৰ",
         "completion"
       ],
       [
@@ -1118,10 +1126,6 @@
         "transliteration"
       ],
       [
-        "কেন্দ্ৰ",
-        "completion"
-      ],
-      [
         "কেন্দ্ৰীয়",
         "completion"
       ],
@@ -1130,15 +1134,19 @@
         "completion"
       ],
       [
+        "কেন্দ্ৰ",
+        "completion"
+      ],
+      [
         "কেন্দ্ৰৰ",
         "completion"
       ],
       [
-        "কেন্দ্ৰত",
+        "কেনেদৰে",
         "completion"
       ],
       [
-        "কেন্সাৰ",
+        "কেনে",
         "completion"
       ],
       [
@@ -1160,19 +1168,19 @@
         "completion"
       ],
       [
-        "কেনেথ",
-        "completion"
-      ],
-      [
         "কেনেকুৱা",
         "completion"
       ],
       [
-        "কেনেডি",
+        "কেনেবাকৈ",
         "completion"
       ],
       [
-        "কেনেবাকৈ",
+        "কেনেধৰণৰ",
+        "completion"
+      ],
+      [
+        "কেনেকে",
         "completion"
       ],
       [
@@ -1186,27 +1194,27 @@
         "transliteration"
       ],
       [
+        "খবৰ",
+        "completion"
+      ],
+      [
+        "খন",
+        "completion"
+      ],
+      [
         "খাদ্য",
         "completion"
       ],
       [
-        "খান",
+        "খাই",
         "completion"
       ],
       [
-        "খণ্ড",
+        "খোৱা",
         "completion"
       ],
       [
-        "খেল",
-        "completion"
-      ],
-      [
-        "খেলুৱৈ",
-        "completion"
-      ],
-      [
-        "খ্ৰীষ্টপূৰ্ব",
+        "খুব",
         "completion"
       ],
       [
@@ -1220,15 +1228,11 @@
         "transliteration"
       ],
       [
+        "খাঁ",
+        "word"
+      ],
+      [
         "খাদ্য",
-        "completion"
-      ],
-      [
-        "খান",
-        "completion"
-      ],
-      [
-        "খাদ্যৰ",
         "completion"
       ],
       [
@@ -1236,11 +1240,15 @@
         "completion"
       ],
       [
-        "খায়",
+        "খালী",
         "completion"
       ],
       [
-        "খানৰ",
+        "খাব",
+        "completion"
+      ],
+      [
+        "খাবলৈ",
         "completion"
       ],
       [
@@ -1262,7 +1270,19 @@
         "completion"
       ],
       [
-        "খাবাৰ",
+        "খাবা",
+        "completion"
+      ],
+      [
+        "খাবলগীয়া",
+        "completion"
+      ],
+      [
+        "খাবি",
+        "completion"
+      ],
+      [
+        "খাবলৈও",
         "completion"
       ],
       [
@@ -1284,7 +1304,19 @@
         "completion"
       ],
       [
-        "খাবাৰ",
+        "খাবা",
+        "completion"
+      ],
+      [
+        "খাবলগীয়া",
+        "completion"
+      ],
+      [
+        "খাবি",
+        "completion"
+      ],
+      [
+        "খাবলৈও",
         "completion"
       ],
       [
@@ -1306,7 +1338,7 @@
         "completion"
       ],
       [
-        "কিছুমান",
+        "কিয়",
         "completion"
       ],
       [
@@ -1314,11 +1346,11 @@
         "completion"
       ],
       [
-        "কিলোমিটাৰ",
+        "কিবা",
         "completion"
       ],
       [
-        "কিতাপ",
+        "কিছুমান",
         "completion"
       ],
       [
@@ -1344,11 +1376,11 @@
         "completion"
       ],
       [
-        "কিতাপৰ",
+        "কিতাপখন",
         "completion"
       ],
       [
-        "কিতাপখন",
+        "কিতাপৰ",
         "completion"
       ],
       [
@@ -1370,11 +1402,11 @@
         "completion"
       ],
       [
-        "কিতাপৰ",
+        "কিতাপখন",
         "completion"
       ],
       [
-        "কিতাপখন",
+        "কিতাপৰ",
         "completion"
       ],
       [
@@ -1400,11 +1432,11 @@
         "transliteration"
       ],
       [
-        "কিতাপৰ",
+        "কিতাপখন",
         "completion"
       ],
       [
-        "কিতাপখন",
+        "কিতাপৰ",
         "completion"
       ],
       [
@@ -1420,7 +1452,7 @@
         "completion"
       ],
       [
-        "কিতাপখনে",
+        "কিতাপেই",
         "completion"
       ],
       [
@@ -1438,23 +1470,23 @@
         "transliteration"
       ],
       [
-        "কম্পিউটাৰ",
+        "কংগ্ৰেছ",
         "completion"
       ],
       [
-        "কমিউনিষ্ট",
+        "কংগ্ৰেছৰ",
         "completion"
       ],
       [
-        "কমেডী",
+        "কংগ্ৰেছে",
         "completion"
       ],
       [
-        "কমল",
+        "কমেও",
         "completion"
       ],
       [
-        "কমলা",
+        "কমি",
         "completion"
       ],
       [
@@ -1476,11 +1508,11 @@
         "completion"
       ],
       [
-        "কমলেশ্বৰ",
+        "কমলাবাৰী",
         "completion"
       ],
       [
-        "কমলাবাৰী",
+        "কমলপুৰ",
         "completion"
       ],
       [
@@ -1488,7 +1520,7 @@
         "completion"
       ],
       [
-        "কমলপুৰ",
+        "কমলাৰ",
         "completion"
       ],
       [
@@ -1510,19 +1542,19 @@
         "completion"
       ],
       [
-        "কৰে",
-        "completion"
-      ],
-      [
-        "কৰিছিল",
-        "completion"
-      ],
-      [
         "কৰি",
         "completion"
       ],
       [
-        "কৰাৰ",
+        "কৰে",
+        "completion"
+      ],
+      [
+        "কৰিব",
+        "completion"
+      ],
+      [
+        "কৰিছে",
         "completion"
       ],
       [
@@ -1544,19 +1576,19 @@
         "completion"
       ],
       [
-        "কৰে",
-        "completion"
-      ],
-      [
-        "কৰিছিল",
-        "completion"
-      ],
-      [
         "কৰি",
         "completion"
       ],
       [
-        "কৰাৰ",
+        "কৰে",
+        "completion"
+      ],
+      [
+        "কৰিব",
+        "completion"
+      ],
+      [
+        "কৰিছে",
         "completion"
       ],
       [
@@ -1574,11 +1606,7 @@
         "word"
       ],
       [
-        "কৰিছিল",
-        "completion"
-      ],
-      [
-        "কৰিবলৈ",
+        "কৰিব",
         "completion"
       ],
       [
@@ -1586,7 +1614,11 @@
         "completion"
       ],
       [
-        "কৰিব",
+        "কৰিবলৈ",
+        "completion"
+      ],
+      [
+        "কৰিছিল",
         "completion"
       ],
       [
@@ -1600,15 +1632,19 @@
     ],
     "koris": [
       [
+        "কৰিছ",
+        "word"
+      ],
+      [
         "কৰিচ",
         "transliteration"
       ],
       [
-        "কৰিছিল",
+        "কৰিছে",
         "completion"
       ],
       [
-        "কৰিছে",
+        "কৰিছিল",
         "completion"
       ],
       [
@@ -1616,15 +1652,11 @@
         "completion"
       ],
       [
-        "কৰিছিলোঁ",
-        "completion"
-      ],
-      [
         "কৰিছো",
         "completion"
       ],
       [
-        "কৰিছিলো",
+        "কৰিছিলোঁ",
         "completion"
       ],
       [
@@ -1650,7 +1682,15 @@
         "completion"
       ],
       [
+        "কৰিছিলা",
+        "completion"
+      ],
+      [
         "কৰিছিলে",
+        "completion"
+      ],
+      [
+        "কৰিছিলি",
         "completion"
       ],
       [
@@ -1676,7 +1716,15 @@
         "completion"
       ],
       [
+        "কৰিছিলা",
+        "completion"
+      ],
+      [
         "কৰিছিলে",
+        "completion"
+      ],
+      [
+        "কৰিছিলি",
         "completion"
       ],
       [
@@ -1694,7 +1742,7 @@
         "word"
       ],
       [
-        "কটন",
+        "কোটি",
         "completion"
       ],
       [
@@ -1702,15 +1750,15 @@
         "completion"
       ],
       [
-        "কটায়",
-        "completion"
-      ],
-      [
-        "কোটি",
+        "কতৃপক্ষই",
         "completion"
       ],
       [
         "কতো",
+        "completion"
+      ],
+      [
+        "কটন",
         "completion"
       ],
       [
@@ -1720,14 +1768,6 @@
     ],
     "koth": [
       [
-        "কঠ",
-        "word"
-      ],
-      [
-        "কোঠ",
-        "word"
-      ],
-      [
         "কথ",
         "transliteration"
       ],
@@ -1736,7 +1776,15 @@
         "completion"
       ],
       [
-        "কথিত",
+        "কথাটো",
+        "completion"
+      ],
+      [
+        "কথাবোৰ",
+        "completion"
+      ],
+      [
+        "কথাই",
         "completion"
       ],
       [
@@ -1744,7 +1792,7 @@
         "completion"
       ],
       [
-        "কথক",
+        "কথাও",
         "completion"
       ],
       [
@@ -1766,19 +1814,19 @@
         "word"
       ],
       [
-        "কথাত",
-        "completion"
-      ],
-      [
-        "কথাৰ",
-        "completion"
-      ],
-      [
         "কথাটো",
         "completion"
       ],
       [
-        "কথাও",
+        "কথাবোৰ",
+        "completion"
+      ],
+      [
+        "কথাই",
+        "completion"
+      ],
+      [
+        "কথাত",
         "completion"
       ],
       [
@@ -1806,23 +1854,23 @@
         "completion"
       ],
       [
-        "মাহত",
-        "completion"
-      ],
-      [
-        "মাৰ্চ",
-        "completion"
-      ],
-      [
-        "মাতৃ",
-        "completion"
-      ],
-      [
         "মানুহৰ",
         "completion"
       ],
       [
-        "মানৱ",
+        "মানুহ",
+        "completion"
+      ],
+      [
+        "মানুহে",
+        "completion"
+      ],
+      [
+        "মাত্ৰ",
+        "completion"
+      ],
+      [
+        "মাজতে",
         "completion"
       ],
       [
@@ -1836,15 +1884,7 @@
         "transliteration"
       ],
       [
-        "মাং",
-        "word"
-      ],
-      [
         "মানুহৰ",
-        "completion"
-      ],
-      [
-        "মানৱ",
         "completion"
       ],
       [
@@ -1856,7 +1896,15 @@
         "completion"
       ],
       [
-        "মানসিক",
+        "মানে",
+        "completion"
+      ],
+      [
+        "মানি",
+        "completion"
+      ],
+      [
+        "মানৱ",
         "completion"
       ],
       [
@@ -1865,6 +1913,10 @@
       ]
     ],
     "manu": [
+      [
+        "মানো",
+        "word"
+      ],
       [
         "মানু",
         "transliteration"
@@ -1886,11 +1938,7 @@
         "completion"
       ],
       [
-        "মানুহজন",
-        "completion"
-      ],
-      [
-        "মানুষ",
+        "মানুহজনে",
         "completion"
       ],
       [
@@ -1916,15 +1964,15 @@
         "completion"
       ],
       [
+        "মানুহজনে",
+        "completion"
+      ],
+      [
+        "মানুহজনৰ",
+        "completion"
+      ],
+      [
         "মানুহজন",
-        "completion"
-      ],
-      [
-        "মানুহেই",
-        "completion"
-      ],
-      [
-        "মানুহবোৰ",
         "completion"
       ],
       [
@@ -1934,15 +1982,15 @@
     ],
     "mo": [
       [
-        "মো",
-        "word"
-      ],
-      [
         "ম",
         "transliteration"
       ],
       [
-        "মহিলা",
+        "মই",
+        "completion"
+      ],
+      [
+        "মোৰ",
         "completion"
       ],
       [
@@ -1950,15 +1998,15 @@
         "completion"
       ],
       [
-        "মৃত্যু",
+        "মতে",
         "completion"
       ],
       [
-        "মাহত",
+        "মন্ত্ৰী",
         "completion"
       ],
       [
-        "মূল",
+        "মোক",
         "completion"
       ],
       [
@@ -1976,11 +2024,15 @@
         "transliteration"
       ],
       [
-        "মৈথিলী",
+        "মইনা",
         "completion"
       ],
       [
-        "মইনা",
+        "মইও",
+        "completion"
+      ],
+      [
+        "মইতো",
         "completion"
       ],
       [
@@ -1988,11 +2040,7 @@
         "completion"
       ],
       [
-        "মৈত্ৰেয়ী",
-        "completion"
-      ],
-      [
-        "মৈত্ৰ",
+        "মইহে",
         "completion"
       ],
       [
@@ -2020,11 +2068,11 @@
         "transliteration"
       ],
       [
-        "নতুন",
+        "নাই",
         "completion"
       ],
       [
-        "নামৰ",
+        "নহয়",
         "completion"
       ],
       [
@@ -2032,11 +2080,11 @@
         "completion"
       ],
       [
-        "নাম",
+        "নতুন",
         "completion"
       ],
       [
-        "নহয়",
+        "নাম",
         "completion"
       ],
       [
@@ -2050,11 +2098,11 @@
         "transliteration"
       ],
       [
-        "নদী",
+        "নদীৰ",
         "completion"
       ],
       [
-        "নদীৰ",
+        "নদী",
         "completion"
       ],
       [
@@ -2062,15 +2110,15 @@
         "completion"
       ],
       [
-        "নদীখন",
-        "completion"
-      ],
-      [
         "নদীখনৰ",
         "completion"
       ],
       [
-        "নদীয়ে",
+        "নদীবান্ধ",
+        "completion"
+      ],
+      [
+        "নদীখন",
         "completion"
       ],
       [
@@ -2092,19 +2140,19 @@
         "completion"
       ],
       [
-        "নদিয়া",
-        "completion"
-      ],
-      [
         "নদীত",
         "completion"
       ],
       [
-        "নদীখন",
+        "নদীখনৰ",
         "completion"
       ],
       [
-        "নদীখনৰ",
+        "নদীবান্ধ",
+        "completion"
+      ],
+      [
+        "নদীখন",
         "completion"
       ],
       [
@@ -2122,15 +2170,11 @@
         "completion"
       ],
       [
-        "নহ'ল",
-        "completion"
-      ],
-      [
         "নহ'ব",
         "completion"
       ],
       [
-        "নহওক",
+        "নহ'ল",
         "completion"
       ],
       [
@@ -2138,7 +2182,11 @@
         "completion"
       ],
       [
-        "নহৰু",
+        "নহওক",
+        "completion"
+      ],
+      [
+        "নহয়নে",
         "completion"
       ],
       [
@@ -2156,15 +2204,11 @@
         "completion"
       ],
       [
-        "নহ'ল'",
-        "completion"
-      ],
-      [
         "নহ'ব'",
         "completion"
       ],
       [
-        "নহওক'",
+        "নহ'ল'",
         "completion"
       ],
       [
@@ -2172,7 +2216,11 @@
         "completion"
       ],
       [
-        "নহৰু'",
+        "নহওক'",
+        "completion"
+      ],
+      [
+        "নহয়নে'",
         "completion"
       ],
       [
@@ -2198,6 +2246,18 @@
         "completion"
       ],
       [
+        "নহ'লেনো",
+        "completion"
+      ],
+      [
+        "নহ'লেই",
+        "completion"
+      ],
+      [
+        "নহ'লহেতেন",
+        "completion"
+      ],
+      [
         "noh'l",
         "latin"
       ]
@@ -2209,6 +2269,14 @@
       ],
       [
         "নহ'লেও",
+        "completion"
+      ],
+      [
+        "নহ'লেনো",
+        "completion"
+      ],
+      [
+        "নহ'লেই",
         "completion"
       ],
       [
@@ -2226,6 +2294,14 @@
         "word"
       ],
       [
+        "অঁ",
+        "word"
+      ],
+      [
+        "ওঁ",
+        "word"
+      ],
+      [
         "o",
         "latin"
       ]
@@ -2236,15 +2312,15 @@
         "transliteration"
       ],
       [
-        "অসমীয়া",
-        "completion"
-      ],
-      [
         "অসম",
         "completion"
       ],
       [
         "অসমৰ",
+        "completion"
+      ],
+      [
+        "অসমীয়া",
         "completion"
       ],
       [
@@ -2256,7 +2332,7 @@
         "completion"
       ],
       [
-        "অস্বীকাৰ",
+        "অসমীয়াৰ",
         "completion"
       ],
       [
@@ -2270,15 +2346,15 @@
         "transliteration"
       ],
       [
-        "অসমীয়া",
-        "completion"
-      ],
-      [
         "অসম",
         "completion"
       ],
       [
         "অসমৰ",
+        "completion"
+      ],
+      [
+        "অসমীয়া",
         "completion"
       ],
       [
@@ -2290,7 +2366,7 @@
         "completion"
       ],
       [
-        "অস্বীকাৰ",
+        "অসমীয়াৰ",
         "completion"
       ],
       [
@@ -2304,11 +2380,11 @@
         "transliteration"
       ],
       [
-        "অসমীয়া",
+        "অসমৰ",
         "completion"
       ],
       [
-        "অসমৰ",
+        "অসমীয়া",
         "completion"
       ],
       [
@@ -2316,15 +2392,15 @@
         "completion"
       ],
       [
+        "অসমীয়াৰ",
+        "completion"
+      ],
+      [
         "অসমলৈ",
         "completion"
       ],
       [
-        "অসমীয়াত",
-        "completion"
-      ],
-      [
-        "অসমীয়াৰ",
+        "অসমে",
         "completion"
       ],
       [
@@ -2346,19 +2422,19 @@
         "completion"
       ],
       [
-        "অসমীয়াত",
-        "completion"
-      ],
-      [
         "অসমীয়াৰ",
         "completion"
       ],
       [
-        "অসমীয়ালৈ",
+        "অসমীয়াই",
         "completion"
       ],
       [
-        "অসমিয়া",
+        "অসমীয়াত",
+        "completion"
+      ],
+      [
+        "অসমীয়াক",
         "completion"
       ],
       [
@@ -2376,23 +2452,23 @@
         "completion"
       ],
       [
-        "অসমীয়াত",
-        "completion"
-      ],
-      [
         "অসমীয়াৰ",
         "completion"
       ],
       [
+        "অসমীয়াই",
+        "completion"
+      ],
+      [
+        "অসমীয়াত",
+        "completion"
+      ],
+      [
+        "অসমীয়াক",
+        "completion"
+      ],
+      [
         "অসমীয়ালৈ",
-        "completion"
-      ],
-      [
-        "অসমিয়া",
-        "completion"
-      ],
-      [
-        "অসমীয়াসকলৰ",
         "completion"
       ],
       [
@@ -2410,23 +2486,23 @@
         "transliteration"
       ],
       [
-        "অসমীয়াত",
-        "completion"
-      ],
-      [
         "অসমীয়াৰ",
         "completion"
       ],
       [
-        "অসমীয়ালৈ",
-        "completion"
-      ],
-      [
-        "অসমীয়াসকলৰ",
-        "completion"
-      ],
-      [
         "অসমীয়াই",
+        "completion"
+      ],
+      [
+        "অসমীয়াত",
+        "completion"
+      ],
+      [
+        "অসমীয়াক",
+        "completion"
+      ],
+      [
+        "অসমীয়ালৈ",
         "completion"
       ],
       [
@@ -2462,15 +2538,15 @@
         "completion"
       ],
       [
-        "পালন",
+        "পানী",
+        "completion"
+      ],
+      [
+        "পাইছে",
         "completion"
       ],
       [
         "পায়",
-        "completion"
-      ],
-      [
-        "পানী",
         "completion"
       ],
       [
@@ -2504,7 +2580,7 @@
         "completion"
       ],
       [
-        "পানীয়",
+        "পানীৰে",
         "completion"
       ],
       [
@@ -2522,10 +2598,6 @@
         "transliteration"
       ],
       [
-        "পাণি",
-        "word"
-      ],
-      [
         "পানীৰ",
         "completion"
       ],
@@ -2534,11 +2606,15 @@
         "completion"
       ],
       [
-        "পানীয়",
+        "পানীৰে",
         "completion"
       ],
       [
-        "পানীৰে",
+        "পানীয়ে",
+        "completion"
+      ],
+      [
+        "পানীয়",
         "completion"
       ],
       [
@@ -2560,11 +2636,11 @@
         "completion"
       ],
       [
-        "পিছত",
+        "পাৰে",
         "completion"
       ],
       [
-        "প্ৰথম",
+        "পিছত",
         "completion"
       ],
       [
@@ -2590,23 +2666,23 @@
         "completion"
       ],
       [
+        "পৰিছে",
+        "completion"
+      ],
+      [
         "পৰে",
         "completion"
       ],
       [
-        "পৰিচালক",
+        "পৰীক্ষা",
         "completion"
       ],
       [
-        "পৰৱৰ্তী",
+        "পৰিয়ালৰ",
         "completion"
       ],
       [
-        "পৰম্পৰাগত",
-        "completion"
-      ],
-      [
-        "পৰিচিত",
+        "পৰাই",
         "completion"
       ],
       [
@@ -2620,15 +2696,11 @@
         "transliteration"
       ],
       [
-        "পঢ়া",
-        "completion"
-      ],
-      [
         "পঢ়ি",
         "completion"
       ],
       [
-        "পঢ়ক",
+        "পঢ়া",
         "completion"
       ],
       [
@@ -2636,11 +2708,15 @@
         "completion"
       ],
       [
-        "পঢ়িছিল",
+        "পঢ়িব",
         "completion"
       ],
       [
         "পঢ়াৰ",
+        "completion"
+      ],
+      [
+        "পঢ়ক",
         "completion"
       ],
       [
@@ -2654,11 +2730,11 @@
         "transliteration"
       ],
       [
-        "পঢ়িবলৈ",
-        "completion"
+        "পৰহি",
+        "word"
       ],
       [
-        "পঢ়িছিল",
+        "পঢ়িবলৈ",
         "completion"
       ],
       [
@@ -2666,11 +2742,15 @@
         "completion"
       ],
       [
+        "পঢ়িছিল",
+        "completion"
+      ],
+      [
         "পঢ়িলে",
         "completion"
       ],
       [
-        "পঢ়িবৰ",
+        "পঢ়িছিলোঁ",
         "completion"
       ],
       [
@@ -2688,7 +2768,19 @@
         "completion"
       ],
       [
+        "পঢ়িবই",
+        "completion"
+      ],
+      [
         "পঢ়িবৰ",
+        "completion"
+      ],
+      [
+        "পঢ়িবা",
+        "completion"
+      ],
+      [
+        "পঢ়িবলগীয়া",
         "completion"
       ],
       [
@@ -2706,7 +2798,19 @@
         "completion"
       ],
       [
+        "পঢ়িবই",
+        "completion"
+      ],
+      [
         "পঢ়িবৰ",
+        "completion"
+      ],
+      [
+        "পঢ়িবা",
+        "completion"
+      ],
+      [
+        "পঢ়িবলগীয়া",
         "completion"
       ],
       [
@@ -2726,11 +2830,15 @@
     ],
     "so": [
       [
-        "চো",
+        "সোঁ",
         "word"
       ],
       [
-        "ছো",
+        "শো",
+        "word"
+      ],
+      [
+        "সো",
         "word"
       ],
       [
@@ -2738,19 +2846,15 @@
         "transliteration"
       ],
       [
+        "চৰকাৰে",
+        "completion"
+      ],
+      [
+        "চৰকাৰৰ",
+        "completion"
+      ],
+      [
         "চনত",
-        "completion"
-      ],
-      [
-        "চনৰ",
-        "completion"
-      ],
-      [
-        "চলচ্চিত্ৰ",
-        "completion"
-      ],
-      [
-        "চিত্ৰ",
         "completion"
       ],
       [
@@ -2768,12 +2872,8 @@
         "word"
       ],
       [
-        "চৰিত্ৰত",
-        "completion"
-      ],
-      [
-        "চৰকাৰী",
-        "completion"
+        "শৰ",
+        "word"
       ],
       [
         "চৰকাৰে",
@@ -2784,7 +2884,11 @@
         "completion"
       ],
       [
-        "চৰিত্ৰ",
+        "চৰকাৰী",
+        "completion"
+      ],
+      [
+        "চৰকাৰ",
         "completion"
       ],
       [
@@ -2798,12 +2902,16 @@
         "word"
       ],
       [
-        "চৰ্ক",
-        "transliteration"
+        "চোৰক",
+        "word"
       ],
       [
-        "চৰকাৰী",
-        "completion"
+        "চড়ক",
+        "word"
+      ],
+      [
+        "চৰ্ক",
+        "transliteration"
       ],
       [
         "চৰকাৰে",
@@ -2814,11 +2922,7 @@
         "completion"
       ],
       [
-        "চৰকাৰ",
-        "completion"
-      ],
-      [
-        "চৰকাৰক",
+        "চৰকাৰী",
         "completion"
       ],
       [
@@ -2828,12 +2932,12 @@
     ],
     "sorka": [
       [
-        "চৰ্কা",
-        "transliteration"
+        "সৰকা",
+        "word"
       ],
       [
-        "চৰকাৰী",
-        "completion"
+        "চৰ্কা",
+        "transliteration"
       ],
       [
         "চৰকাৰে",
@@ -2844,15 +2948,15 @@
         "completion"
       ],
       [
+        "চৰকাৰী",
+        "completion"
+      ],
+      [
         "চৰকাৰ",
         "completion"
       ],
       [
         "চৰকাৰক",
-        "completion"
-      ],
-      [
-        "চৰকাৰত",
         "completion"
       ],
       [
@@ -2866,12 +2970,12 @@
         "word"
       ],
       [
-        "চৰ্কাৰ",
-        "transliteration"
+        "সৰকাৰ",
+        "word"
       ],
       [
-        "চৰকাৰী",
-        "completion"
+        "চৰ্কাৰ",
+        "transliteration"
       ],
       [
         "চৰকাৰে",
@@ -2882,11 +2986,11 @@
         "completion"
       ],
       [
-        "চৰকাৰক",
+        "চৰকাৰী",
         "completion"
       ],
       [
-        "চৰকাৰত",
+        "চৰকাৰক",
         "completion"
       ],
       [
@@ -2906,12 +3010,12 @@
     ],
     "tu": [
       [
-        "তু",
-        "transliteration"
-      ],
-      [
         "টু",
         "word"
+      ],
+      [
+        "তু",
+        "transliteration"
       ],
       [
         "তো",
@@ -2922,15 +3026,15 @@
         "word"
       ],
       [
-        "তুলনাত",
-        "completion"
-      ],
-      [
-        "তুলিছিল",
+        "তুমি",
         "completion"
       ],
       [
         "তুলি",
+        "completion"
+      ],
+      [
+        "তুলিছে",
         "completion"
       ],
       [
@@ -2952,11 +3056,11 @@
         "completion"
       ],
       [
-        "তুমুল",
+        "তোমাক",
         "completion"
       ],
       [
-        "তোমাক",
+        "তোমালোকে",
         "completion"
       ],
       [
@@ -2964,7 +3068,7 @@
         "completion"
       ],
       [
-        "তোমালোকে",
+        "তোমালোক",
         "completion"
       ],
       [
@@ -2976,6 +3080,26 @@
       [
         "তুমি",
         "transliteration"
+      ],
+      [
+        "তুমিও",
+        "completion"
+      ],
+      [
+        "তুমিয়েই",
+        "completion"
+      ],
+      [
+        "তুমিতো",
+        "completion"
+      ],
+      [
+        "তুমিয়ে",
+        "completion"
+      ],
+      [
+        "তুমিহে",
+        "completion"
       ],
       [
         "tumi",
@@ -2994,7 +3118,15 @@
     ],
     "xo": [
       [
+        "সোঁ",
+        "word"
+      ],
+      [
         "সো",
+        "word"
+      ],
+      [
+        "শো",
         "word"
       ],
       [
@@ -3002,23 +3134,15 @@
         "transliteration"
       ],
       [
-        "সৈতে",
-        "completion"
-      ],
-      [
-        "সাঁচ",
-        "completion"
-      ],
-      [
-        "সময়ত",
-        "completion"
-      ],
-      [
         "সেই",
         "completion"
       ],
       [
-        "সদস্য",
+        "সৈতে",
+        "completion"
+      ],
+      [
+        "সময়ত",
         "completion"
       ],
       [
@@ -3032,7 +3156,11 @@
         "transliteration"
       ],
       [
-        "শব্দ",
+        "সবিশেষ",
+        "completion"
+      ],
+      [
+        "সবল",
         "completion"
       ],
       [
@@ -3040,19 +3168,15 @@
         "completion"
       ],
       [
+        "শব্দ",
+        "completion"
+      ],
+      [
         "শব্দৰ",
         "completion"
       ],
       [
-        "শব্দটো",
-        "completion"
-      ],
-      [
-        "সবিশেষ",
-        "completion"
-      ],
-      [
-        "সবলীকৰণ",
+        "সবে",
         "completion"
       ],
       [
@@ -3070,7 +3194,7 @@
         "completion"
       ],
       [
-        "সভা",
+        "সভাত",
         "completion"
       ],
       [
@@ -3078,15 +3202,15 @@
         "completion"
       ],
       [
+        "সভা",
+        "completion"
+      ],
+      [
+        "সভাখনত",
+        "completion"
+      ],
+      [
         "সভানেত্ৰী",
-        "completion"
-      ],
-      [
-        "সভাত",
-        "completion"
-      ],
-      [
-        "সভ্যতাৰ",
         "completion"
       ],
       [
@@ -3108,19 +3232,19 @@
         "completion"
       ],
       [
-        "সভাৰ",
-        "completion"
-      ],
-      [
-        "সভানেত্ৰী",
-        "completion"
-      ],
-      [
         "সভাত",
         "completion"
       ],
       [
-        "সভাই",
+        "সভাৰ",
+        "completion"
+      ],
+      [
+        "সভাখনত",
+        "completion"
+      ],
+      [
+        "সভানেত্ৰী",
         "completion"
       ],
       [
@@ -3138,11 +3262,11 @@
         "word"
       ],
       [
-        "সময়ত",
-        "completion"
+        "সং",
+        "word"
       ],
       [
-        "সম্পূৰ্ণ",
+        "সময়ত",
         "completion"
       ],
       [
@@ -3150,11 +3274,11 @@
         "completion"
       ],
       [
-        "সমষ্টি",
+        "সমগ্ৰ",
         "completion"
       ],
       [
-        "সমগ্ৰ",
+        "সম্পূৰ্ণ",
         "completion"
       ],
       [
@@ -3176,19 +3300,19 @@
         "completion"
       ],
       [
-        "সম্পূৰ্ণ",
-        "completion"
-      ],
-      [
         "সময়",
         "completion"
       ],
       [
-        "সমষ্টি",
+        "সমগ্ৰ",
         "completion"
       ],
       [
-        "সমগ্ৰ",
+        "সম্পূৰ্ণ",
+        "completion"
+      ],
+      [
+        "সম্পাদক",
         "completion"
       ],
       [
@@ -3206,6 +3330,10 @@
         "completion"
       ],
       [
+        "সময়তে",
+        "completion"
+      ],
+      [
         "সময়ৰ",
         "completion"
       ],
@@ -3214,15 +3342,11 @@
         "completion"
       ],
       [
-        "সময়তে",
-        "completion"
-      ],
-      [
         "সময়ে",
         "completion"
       ],
       [
-        "সময়লৈকে",
+        "সময়তো",
         "completion"
       ],
       [
@@ -3238,11 +3362,19 @@
         "transliteration"
       ],
       [
+        "অ",
+        "word"
+      ],
+      [
         "a",
         "latin"
       ]
     ],
     "ac": [
+      [
+        "আঁচ",
+        "word"
+      ],
       [
         "আছ",
         "word"
@@ -3252,23 +3384,19 @@
         "transliteration"
       ],
       [
-        "আচরণ",
-        "completion"
-      ],
-      [
         "আছে",
         "completion"
       ],
       [
-        "আচার",
+        "আচরণ",
         "completion"
       ],
       [
-        "আচার্য",
+        "আচ্ছা",
         "completion"
       ],
       [
-        "আচরণের",
+        "আছেন",
         "completion"
       ],
       [
@@ -3278,6 +3406,10 @@
     ],
     "ach": [
       [
+        "আঁচ",
+        "word"
+      ],
+      [
         "আছ",
         "word"
       ],
@@ -3286,23 +3418,19 @@
         "transliteration"
       ],
       [
-        "আচরণ",
-        "completion"
-      ],
-      [
         "আছে",
         "completion"
       ],
       [
-        "আচার",
+        "আচরণ",
         "completion"
       ],
       [
-        "আচার্য",
+        "আচ্ছা",
         "completion"
       ],
       [
-        "আচরণের",
+        "আছেন",
         "completion"
       ],
       [
@@ -3311,6 +3439,10 @@
       ]
     ],
     "acho": [
+      [
+        "আঁচ",
+        "word"
+      ],
       [
         "আছ",
         "word"
@@ -3324,19 +3456,15 @@
         "transliteration"
       ],
       [
-        "আচরণ",
-        "completion"
-      ],
-      [
         "আছে",
         "completion"
       ],
       [
-        "আচার",
+        "আচরণ",
         "completion"
       ],
       [
-        "আচার্য",
+        "আচ্ছা",
         "completion"
       ],
       [
@@ -3350,11 +3478,19 @@
         "transliteration"
       ],
       [
+        "অজ",
+        "word"
+      ],
+      [
         "আজকের",
         "completion"
       ],
       [
-        "আজিজ",
+        "আজকে",
+        "completion"
+      ],
+      [
+        "আজও",
         "completion"
       ],
       [
@@ -3362,15 +3498,7 @@
         "completion"
       ],
       [
-        "আজম",
-        "completion"
-      ],
-      [
-        "আজীবন",
-        "completion"
-      ],
-      [
-        "আজারবাইজান",
+        "আজকাল",
         "completion"
       ],
       [
@@ -3384,12 +3512,8 @@
         "transliteration"
       ],
       [
-        "আমদানি",
-        "completion"
-      ],
-      [
-        "আমেরিকান",
-        "completion"
+        "অং",
+        "word"
       ],
       [
         "আমি",
@@ -3404,7 +3528,11 @@
         "completion"
       ],
       [
-        "আমেরিকা",
+        "আমরা",
+        "completion"
+      ],
+      [
+        "আমাকে",
         "completion"
       ],
       [
@@ -3418,7 +3546,15 @@
         "transliteration"
       ],
       [
-        "আমিরাত",
+        "অমি",
+        "word"
+      ],
+      [
+        "আমিন",
+        "completion"
+      ],
+      [
+        "আমিও",
         "completion"
       ],
       [
@@ -3426,19 +3562,11 @@
         "completion"
       ],
       [
-        "আমিন",
-        "completion"
-      ],
-      [
-        "আমিরাতের",
-        "completion"
-      ],
-      [
         "আমিনুল",
         "completion"
       ],
       [
-        "আমিরাতে",
+        "আমিই",
         "completion"
       ],
       [
@@ -3462,6 +3590,10 @@
         "transliteration"
       ],
       [
+        "বাঁ",
+        "word"
+      ],
+      [
         "বাংলাদেশ",
         "completion"
       ],
@@ -3470,19 +3602,15 @@
         "completion"
       ],
       [
+        "বাড়ি",
+        "completion"
+      ],
+      [
+        "বাবা",
+        "completion"
+      ],
+      [
         "বাংলা",
-        "completion"
-      ],
-      [
-        "বাংলাদেশী",
-        "completion"
-      ],
-      [
-        "বাহিনী",
-        "completion"
-      ],
-      [
-        "বাঙালি",
         "completion"
       ],
       [
@@ -3496,7 +3624,7 @@
         "transliteration"
       ],
       [
-        "বাং",
+        "বাঁ",
         "word"
       ],
       [
@@ -3516,7 +3644,7 @@
         "completion"
       ],
       [
-        "বানান",
+        "বানিয়ে",
         "completion"
       ],
       [
@@ -3525,10 +3653,6 @@
       ]
     ],
     "bang": [
-      [
-        "বাং",
-        "word"
-      ],
       [
         "বাঙ",
         "transliteration"
@@ -3546,7 +3670,11 @@
         "completion"
       ],
       [
-        "বাংলাদেশী",
+        "বাংলাদেশে",
+        "completion"
+      ],
+      [
+        "বাংলার",
         "completion"
       ],
       [
@@ -3576,15 +3704,15 @@
         "completion"
       ],
       [
-        "বাংলাদেশী",
-        "completion"
-      ],
-      [
         "বাংলাদেশে",
         "completion"
       ],
       [
         "বাংলার",
+        "completion"
+      ],
+      [
+        "বাংলাদেশি",
         "completion"
       ],
       [
@@ -3614,11 +3742,11 @@
         "completion"
       ],
       [
-        "বাংলাদেশী",
+        "বাংলাদেশে",
         "completion"
       ],
       [
-        "বাংলাদেশে",
+        "বাংলার",
         "completion"
       ],
       [
@@ -3632,15 +3760,7 @@
         "transliteration"
       ],
       [
-        "ভাষা",
-        "completion"
-      ],
-      [
-        "ভারতীয়",
-        "completion"
-      ],
-      [
-        "ভারত",
+        "ভালো",
         "completion"
       ],
       [
@@ -3648,11 +3768,19 @@
         "completion"
       ],
       [
-        "ভাষার",
+        "ভারত",
         "completion"
       ],
       [
-        "ভিত্তি",
+        "ভারতীয়",
+        "completion"
+      ],
+      [
+        "ভাল",
+        "completion"
+      ],
+      [
+        "ভাবে",
         "completion"
       ],
       [
@@ -3666,15 +3794,7 @@
         "transliteration"
       ],
       [
-        "ভাষা",
-        "completion"
-      ],
-      [
-        "ভারতীয়",
-        "completion"
-      ],
-      [
-        "ভারত",
+        "ভালো",
         "completion"
       ],
       [
@@ -3682,11 +3802,19 @@
         "completion"
       ],
       [
-        "ভাষার",
+        "ভারত",
         "completion"
       ],
       [
-        "ভারতে",
+        "ভারতীয়",
+        "completion"
+      ],
+      [
+        "ভাল",
+        "completion"
+      ],
+      [
+        "ভাবে",
         "completion"
       ],
       [
@@ -3712,15 +3840,15 @@
         "completion"
       ],
       [
-        "ভালোভাবে",
-        "completion"
-      ],
-      [
         "ভালোবাসার",
         "completion"
       ],
       [
-        "ভালভাবে",
+        "ভালোভাবে",
+        "completion"
+      ],
+      [
+        "ভালোবাসি",
         "completion"
       ],
       [
@@ -3746,15 +3874,15 @@
         "completion"
       ],
       [
-        "ভালোভাবে",
-        "completion"
-      ],
-      [
         "ভালোবাসার",
         "completion"
       ],
       [
-        "ভালভাবে",
+        "ভালোভাবে",
+        "completion"
+      ],
+      [
+        "ভালোবাসি",
         "completion"
       ],
       [
@@ -3768,11 +3896,15 @@
         "transliteration"
       ],
       [
-        "ভাস্কর্য",
+        "ভাষা",
         "completion"
       ],
       [
-        "ভাস্কর",
+        "ভাষায়",
+        "completion"
+      ],
+      [
+        "ভাস্কর্য",
         "completion"
       ],
       [
@@ -3780,15 +3912,11 @@
         "completion"
       ],
       [
-        "ভাসানী",
+        "ভাসিয়ে",
         "completion"
       ],
       [
-        "ভাস্কো",
-        "completion"
-      ],
-      [
-        "ভাস্কর্যের",
+        "ভাসতে",
         "completion"
       ],
       [
@@ -3806,23 +3934,23 @@
         "completion"
       ],
       [
-        "ভাষার",
-        "completion"
-      ],
-      [
         "ভাষায়",
         "completion"
       ],
       [
-        "ভাষ্য",
-        "completion"
-      ],
-      [
-        "ভাষাসমূহ",
+        "ভাষার",
         "completion"
       ],
       [
         "ভাষণ",
+        "completion"
+      ],
+      [
+        "ভাষণে",
+        "completion"
+      ],
+      [
+        "ভাস্কর্য",
         "completion"
       ],
       [
@@ -3836,27 +3964,27 @@
         "word"
       ],
       [
-        "ভাশা",
-        "transliteration"
+        "ভাসা",
+        "word"
       ],
       [
-        "ভাষার",
-        "completion"
+        "ভাশা",
+        "transliteration"
       ],
       [
         "ভাষায়",
         "completion"
       ],
       [
-        "ভাষাসমূহ",
+        "ভাষার",
         "completion"
       ],
       [
-        "ভাষাবিজ্ঞান",
+        "ভাষাকে",
         "completion"
       ],
       [
-        "ভাষাগত",
+        "ভাসানী",
         "completion"
       ],
       [
@@ -3874,7 +4002,11 @@
         "transliteration"
       ],
       [
-        "বিষয়শ্রেণী",
+        "বলেন",
+        "completion"
+      ],
+      [
+        "বলে",
         "completion"
       ],
       [
@@ -3882,15 +4014,11 @@
         "completion"
       ],
       [
-        "বছর",
+        "বিভিন্ন",
         "completion"
       ],
       [
-        "বট",
-        "completion"
-      ],
-      [
-        "বাংলাদেশ",
+        "বেশি",
         "completion"
       ],
       [
@@ -3908,15 +4036,11 @@
         "transliteration"
       ],
       [
-        "বৈশিষ্ট্য",
+        "বৈঠকে",
         "completion"
       ],
       [
-        "বৈজ্ঞানিক",
-        "completion"
-      ],
-      [
-        "বৈশ্বিক",
+        "বৈঠক",
         "completion"
       ],
       [
@@ -3924,7 +4048,11 @@
         "completion"
       ],
       [
-        "বৈদ্যুতিক",
+        "বৈশিষ্ট্য",
+        "completion"
+      ],
+      [
+        "বৈশ্বিক",
         "completion"
       ],
       [
@@ -3952,15 +4080,7 @@
         "word"
       ],
       [
-        "দেশ",
-        "completion"
-      ],
-      [
-        "দেখুন",
-        "completion"
-      ],
-      [
-        "দেয়",
+        "দেখা",
         "completion"
       ],
       [
@@ -3968,7 +4088,15 @@
         "completion"
       ],
       [
-        "দেখা",
+        "দেশের",
+        "completion"
+      ],
+      [
+        "দেন",
+        "completion"
+      ],
+      [
+        "দেয়",
         "completion"
       ],
       [
@@ -3978,31 +4106,31 @@
     ],
     "des": [
       [
+        "দেশ",
+        "word"
+      ],
+      [
         "দেস",
         "transliteration"
       ],
       [
-        "ডেস",
-        "word"
-      ],
-      [
-        "দেসাই",
+        "দেশের",
         "completion"
       ],
       [
-        "দেস্পোর্তিভো",
+        "দেশে",
+        "completion"
+      ],
+      [
+        "ডেস্কঃ",
+        "completion"
+      ],
+      [
+        "দেশটির",
         "completion"
       ],
       [
         "ডেস্ক",
-        "completion"
-      ],
-      [
-        "ডেস্কটপ",
-        "completion"
-      ],
-      [
-        "ডেস্ট্রয়ার",
         "completion"
       ],
       [
@@ -4024,19 +4152,19 @@
         "completion"
       ],
       [
-        "দেশীয়",
-        "completion"
-      ],
-      [
         "দেশটির",
         "completion"
       ],
       [
-        "দেশগুলির",
+        "দেশটিতে",
         "completion"
       ],
       [
-        "দেশগুলোর",
+        "দেশকে",
+        "completion"
+      ],
+      [
+        "দেশীয়",
         "completion"
       ],
       [
@@ -4068,19 +4196,19 @@
         "completion"
       ],
       [
-        "এবিসি",
+        "এবারের",
         "completion"
       ],
       [
-        "এবি",
+        "এবারও",
         "completion"
       ],
       [
-        "এবিপি",
+        "এবারে",
         "completion"
       ],
       [
-        "এবিএম",
+        "এবছর",
         "completion"
       ],
       [
@@ -4102,19 +4230,19 @@
         "completion"
       ],
       [
-        "এবিসি",
+        "এবারের",
         "completion"
       ],
       [
-        "এবি",
+        "এবারও",
         "completion"
       ],
       [
-        "এবিপি",
+        "এবারে",
         "completion"
       ],
       [
-        "এবিএম",
+        "এবছর",
         "completion"
       ],
       [
@@ -4160,6 +4288,10 @@
         "completion"
       ],
       [
+        "একটা",
+        "completion"
+      ],
+      [
         "একজন",
         "completion"
       ],
@@ -4168,15 +4300,11 @@
         "completion"
       ],
       [
-        "একাডেমি",
+        "একটু",
         "completion"
       ],
       [
-        "একক",
-        "completion"
-      ],
-      [
-        "একে",
+        "একাধিক",
         "completion"
       ],
       [
@@ -4190,11 +4318,11 @@
         "transliteration"
       ],
       [
-        "এখানে",
+        "এখন",
         "completion"
       ],
       [
-        "এখন",
+        "এখানে",
         "completion"
       ],
       [
@@ -4206,11 +4334,11 @@
         "completion"
       ],
       [
-        "এখানকার",
+        "এখনই",
         "completion"
       ],
       [
-        "এখান",
+        "এখানেই",
         "completion"
       ],
       [
@@ -4224,11 +4352,11 @@
         "transliteration"
       ],
       [
-        "এখানে",
+        "এখন",
         "completion"
       ],
       [
-        "এখন",
+        "এখানে",
         "completion"
       ],
       [
@@ -4240,11 +4368,11 @@
         "completion"
       ],
       [
-        "এখানকার",
+        "এখনই",
         "completion"
       ],
       [
-        "এখান",
+        "এখানেই",
         "completion"
       ],
       [
@@ -4266,11 +4394,19 @@
         "completion"
       ],
       [
+        "এখনই",
+        "completion"
+      ],
+      [
         "এখনকার",
         "completion"
       ],
       [
-        "এখনই",
+        "এখনি",
+        "completion"
+      ],
+      [
+        "এখনতো",
         "completion"
       ],
       [
@@ -4294,7 +4430,15 @@
         "transliteration"
       ],
       [
+        "ঘটনা",
+        "completion"
+      ],
+      [
         "ঘোষণা",
+        "completion"
+      ],
+      [
+        "ঘটনায়",
         "completion"
       ],
       [
@@ -4302,19 +4446,11 @@
         "completion"
       ],
       [
-        "ঘটনা",
-        "completion"
-      ],
-      [
-        "ঘোষ",
-        "completion"
-      ],
-      [
         "ঘটনার",
         "completion"
       ],
       [
-        "ঘরোয়া",
+        "ঘরে",
         "completion"
       ],
       [
@@ -4324,15 +4460,19 @@
     ],
     "gho": [
       [
-        "ঘো",
-        "word"
-      ],
-      [
         "ঘ",
         "transliteration"
       ],
       [
+        "ঘটনা",
+        "completion"
+      ],
+      [
         "ঘোষণা",
+        "completion"
+      ],
+      [
+        "ঘটনায়",
         "completion"
       ],
       [
@@ -4340,15 +4480,11 @@
         "completion"
       ],
       [
-        "ঘটনা",
-        "completion"
-      ],
-      [
-        "ঘোষ",
-        "completion"
-      ],
-      [
         "ঘটনার",
+        "completion"
+      ],
+      [
+        "ঘরে",
         "completion"
       ],
       [
@@ -4366,12 +4502,8 @@
         "word"
       ],
       [
-        "গহর",
+        "ঘড়",
         "word"
-      ],
-      [
-        "ঘরোয়া",
-        "completion"
       ],
       [
         "ঘরে",
@@ -4382,7 +4514,11 @@
         "completion"
       ],
       [
-        "ঘরানার",
+        "ঘরোয়া",
+        "completion"
+      ],
+      [
+        "ঘরবাড়ি",
         "completion"
       ],
       [
@@ -4406,27 +4542,27 @@
         "transliteration"
       ],
       [
+        "জাঁ",
+        "word"
+      ],
+      [
+        "জানান",
+        "completion"
+      ],
+      [
+        "জানা",
+        "completion"
+      ],
+      [
         "জাতীয়",
         "completion"
       ],
       [
-        "জানুয়ারি",
+        "জানিয়েছেন",
         "completion"
       ],
       [
-        "জার্মান",
-        "completion"
-      ],
-      [
-        "জাতীয়তা",
-        "completion"
-      ],
-      [
-        "জার্মানি",
-        "completion"
-      ],
-      [
-        "জাপান",
+        "জানিয়েছে",
         "completion"
       ],
       [
@@ -4440,7 +4576,7 @@
         "transliteration"
       ],
       [
-        "জাবাল",
+        "জাবেদ",
         "completion"
       ],
       [
@@ -4448,19 +4584,15 @@
         "completion"
       ],
       [
-        "জাবির",
-        "completion"
-      ],
-      [
         "জাবি",
         "completion"
       ],
       [
-        "জাবেদ",
+        "জাবির",
         "completion"
       ],
       [
-        "জাব্বার",
+        "জাবালে",
         "completion"
       ],
       [
@@ -4474,7 +4606,7 @@
         "transliteration"
       ],
       [
-        "জাবাল",
+        "জাবেদ",
         "completion"
       ],
       [
@@ -4482,19 +4614,15 @@
         "completion"
       ],
       [
-        "জাবির",
-        "completion"
-      ],
-      [
         "জাবি",
         "completion"
       ],
       [
-        "জাবেদ",
+        "জাবির",
         "completion"
       ],
       [
-        "জাব্বার",
+        "জাবালে",
         "completion"
       ],
       [
@@ -4516,19 +4644,19 @@
         "completion"
       ],
       [
-        "জাতীয়",
-        "completion"
-      ],
-      [
-        "জেলা",
-        "completion"
-      ],
-      [
-        "জন্ম",
+        "জানান",
         "completion"
       ],
       [
         "জন",
+        "completion"
+      ],
+      [
+        "জানা",
+        "completion"
+      ],
+      [
+        "জেলা",
         "completion"
       ],
       [
@@ -4542,14 +4670,6 @@
         "transliteration"
       ],
       [
-        "জোল",
-        "word"
-      ],
-      [
-        "জলবায়ু",
-        "completion"
-      ],
-      [
         "জলের",
         "completion"
       ],
@@ -4558,11 +4678,19 @@
         "completion"
       ],
       [
-        "জলপাইগুড়ি",
+        "জলবায়ু",
         "completion"
       ],
       [
-        "জলপ্রপাত",
+        "জল্পনা",
+        "completion"
+      ],
+      [
+        "জলিল",
+        "completion"
+      ],
+      [
+        "জলপাইগুড়ি",
         "completion"
       ],
       [
@@ -4590,6 +4718,10 @@
         "completion"
       ],
       [
+        "কাছে",
+        "completion"
+      ],
+      [
         "কারণে",
         "completion"
       ],
@@ -4598,15 +4730,11 @@
         "completion"
       ],
       [
-        "কাছে",
+        "কাজে",
         "completion"
       ],
       [
-        "কার্যকর",
-        "completion"
-      ],
-      [
-        "কাপ",
+        "কাছ",
         "completion"
       ],
       [
@@ -4620,11 +4748,11 @@
         "transliteration"
       ],
       [
-        "কাজের",
+        "কাজে",
         "completion"
       ],
       [
-        "কাজে",
+        "কাজের",
         "completion"
       ],
       [
@@ -4632,15 +4760,15 @@
         "completion"
       ],
       [
+        "কাজেই",
+        "completion"
+      ],
+      [
         "কাজটি",
         "completion"
       ],
       [
-        "কাজাখস্তান",
-        "completion"
-      ],
-      [
-        "কাজল",
+        "কাজটা",
         "completion"
       ],
       [
@@ -4658,7 +4786,7 @@
         "completion"
       ],
       [
-        "কাল্পনিক",
+        "কালাম",
         "completion"
       ],
       [
@@ -4666,7 +4794,7 @@
         "completion"
       ],
       [
-        "কালাম",
+        "কালে",
         "completion"
       ],
       [
@@ -4674,7 +4802,7 @@
         "completion"
       ],
       [
-        "কালে",
+        "কালি",
         "completion"
       ],
       [
@@ -4688,7 +4816,11 @@
         "transliteration"
       ],
       [
-        "কেন্দ্র",
+        "কেউ",
+        "completion"
+      ],
+      [
+        "কেন",
         "completion"
       ],
       [
@@ -4696,19 +4828,15 @@
         "completion"
       ],
       [
+        "কেন্দ্র",
+        "completion"
+      ],
+      [
         "কেবল",
         "completion"
       ],
       [
-        "কেউ",
-        "completion"
-      ],
-      [
-        "কেন্দ্রের",
-        "completion"
-      ],
-      [
-        "কেন্দ্রশাসিত",
+        "কেমন",
         "completion"
       ],
       [
@@ -4722,15 +4850,7 @@
         "transliteration"
       ],
       [
-        "কেমব্রিজ",
-        "completion"
-      ],
-      [
         "কেমন",
-        "completion"
-      ],
-      [
-        "কেমব্রিজের",
         "completion"
       ],
       [
@@ -4738,11 +4858,19 @@
         "completion"
       ],
       [
+        "কেমনে",
+        "completion"
+      ],
+      [
+        "কেমব্রিজ",
+        "completion"
+      ],
+      [
         "কেমিস্ট্রি",
         "completion"
       ],
       [
-        "কেমব্রিজে",
+        "কেমোথেরাপি",
         "completion"
       ],
       [
@@ -4752,19 +4880,15 @@
     ],
     "kemo": [
       [
+        "কেমো",
+        "word"
+      ],
+      [
         "কেম",
         "transliteration"
       ],
       [
-        "কেমব্রিজ",
-        "completion"
-      ],
-      [
         "কেমন",
-        "completion"
-      ],
-      [
-        "কেমব্রিজের",
         "completion"
       ],
       [
@@ -4772,11 +4896,15 @@
         "completion"
       ],
       [
-        "কেমিস্ট্রি",
+        "কেমনে",
         "completion"
       ],
       [
-        "কেমব্রিজে",
+        "কেমব্রিজ",
+        "completion"
+      ],
+      [
+        "কেমিস্ট্রি",
         "completion"
       ],
       [
@@ -4790,6 +4918,10 @@
         "transliteration"
       ],
       [
+        "কেমনে",
+        "completion"
+      ],
+      [
         "kemon",
         "latin"
       ]
@@ -4800,7 +4932,11 @@
         "transliteration"
       ],
       [
-        "খেলোয়াড়",
+        "খুব",
+        "completion"
+      ],
+      [
+        "খবর",
         "completion"
       ],
       [
@@ -4808,19 +4944,15 @@
         "completion"
       ],
       [
-        "খণ্ড",
+        "খাবার",
         "completion"
       ],
       [
-        "খুব",
+        "খুবই",
         "completion"
       ],
       [
-        "খেলা",
-        "completion"
-      ],
-      [
-        "খেলার",
+        "খারাপ",
         "completion"
       ],
       [
@@ -4830,6 +4962,10 @@
     ],
     "kha": [
       [
+        "খাঁ",
+        "word"
+      ],
+      [
         "খা",
         "transliteration"
       ],
@@ -4838,23 +4974,19 @@
         "completion"
       ],
       [
-        "খাদ্য",
-        "completion"
-      ],
-      [
         "খাবার",
         "completion"
       ],
       [
-        "খানের",
+        "খারাপ",
         "completion"
       ],
       [
-        "খাঁ",
+        "খাদ্য",
         "completion"
       ],
       [
-        "খাল",
+        "খালেদা",
         "completion"
       ],
       [
@@ -4876,19 +5008,19 @@
         "completion"
       ],
       [
-        "খাবারে",
-        "completion"
-      ],
-      [
-        "খাবারটি",
-        "completion"
-      ],
-      [
-        "খাবারকে",
+        "খাবেন",
         "completion"
       ],
       [
         "খাবে",
+        "completion"
+      ],
+      [
+        "খাবারে",
+        "completion"
+      ],
+      [
+        "খাবো",
         "completion"
       ],
       [
@@ -4902,6 +5034,10 @@
         "transliteration"
       ],
       [
+        "খাবো",
+        "word"
+      ],
+      [
         "খাবার",
         "completion"
       ],
@@ -4910,19 +5046,15 @@
         "completion"
       ],
       [
-        "খাবারে",
-        "completion"
-      ],
-      [
-        "খাবারটি",
-        "completion"
-      ],
-      [
-        "খাবারকে",
+        "খাবেন",
         "completion"
       ],
       [
         "খাবে",
+        "completion"
+      ],
+      [
+        "খাবারে",
         "completion"
       ],
       [
@@ -4940,23 +5072,23 @@
         "word"
       ],
       [
-        "কিছু",
-        "completion"
-      ],
-      [
         "কিন্তু",
         "completion"
       ],
       [
-        "কিলোমিটার",
+        "কিছু",
         "completion"
       ],
       [
-        "কিমি",
+        "কিংবা",
         "completion"
       ],
       [
-        "কিং",
+        "কিছুটা",
+        "completion"
+      ],
+      [
+        "কিছুই",
         "completion"
       ],
       [
@@ -4982,15 +5114,15 @@
         "completion"
       ],
       [
+        "কিনতে",
+        "completion"
+      ],
+      [
         "কিনে",
         "completion"
       ],
       [
         "কিংবা",
-        "completion"
-      ],
-      [
-        "কিন্ডারগার্টেন",
         "completion"
       ],
       [
@@ -5012,6 +5144,14 @@
         "completion"
       ],
       [
+        "কিন্তুু",
+        "completion"
+      ],
+      [
+        "কিনতেন",
+        "completion"
+      ],
+      [
         "kint",
         "latin"
       ]
@@ -5020,6 +5160,10 @@
       [
         "কিন্তু",
         "transliteration"
+      ],
+      [
+        "কিন্তুু",
+        "completion"
       ],
       [
         "kintu",
@@ -5032,15 +5176,15 @@
         "word"
       ],
       [
+        "কং",
+        "word"
+      ],
+      [
         "ক্ম",
         "transliteration"
       ],
       [
-        "কমন্স",
-        "completion"
-      ],
-      [
-        "কমিশন",
+        "কমিটির",
         "completion"
       ],
       [
@@ -5048,11 +5192,11 @@
         "completion"
       ],
       [
-        "কমিউনিস্ট",
+        "কমে",
         "completion"
       ],
       [
-        "কম্পিউটার",
+        "কংগ্রেস",
         "completion"
       ],
       [
@@ -5078,7 +5222,7 @@
         "completion"
       ],
       [
-        "কমলেশ",
+        "কমলেও",
         "completion"
       ],
       [
@@ -5086,7 +5230,7 @@
         "completion"
       ],
       [
-        "কমলার",
+        "কমলে",
         "completion"
       ],
       [
@@ -5104,11 +5248,15 @@
         "transliteration"
       ],
       [
+        "করে",
+        "completion"
+      ],
+      [
         "করা",
         "completion"
       ],
       [
-        "করে",
+        "করতে",
         "completion"
       ],
       [
@@ -5116,11 +5264,7 @@
         "completion"
       ],
       [
-        "করার",
-        "completion"
-      ],
-      [
-        "কর্ম",
+        "কিন্তু",
         "completion"
       ],
       [
@@ -5132,10 +5276,6 @@
       [
         "কত",
         "transliteration"
-      ],
-      [
-        "কোত",
-        "word"
       ],
       [
         "কট",
@@ -5150,11 +5290,15 @@
         "completion"
       ],
       [
-        "কতিপয়",
+        "কতটুকু",
         "completion"
       ],
       [
-        "কত্থক",
+        "কতদিন",
+        "completion"
+      ],
+      [
+        "কতিপয়",
         "completion"
       ],
       [
@@ -5172,23 +5316,23 @@
         "completion"
       ],
       [
-        "কথিত",
-        "completion"
-      ],
-      [
         "কথায়",
         "completion"
       ],
       [
-        "কঠিন",
+        "কথাও",
         "completion"
       ],
       [
-        "কথোপকথন",
+        "কথাই",
         "completion"
       ],
       [
-        "কথ্য",
+        "কথাটা",
+        "completion"
+      ],
+      [
+        "কথার",
         "completion"
       ],
       [
@@ -5218,11 +5362,11 @@
         "completion"
       ],
       [
-        "কথার",
+        "কথাই",
         "completion"
       ],
       [
-        "কথাসাহিত্য",
+        "কথাটা",
         "completion"
       ],
       [
@@ -5246,7 +5390,7 @@
         "transliteration"
       ],
       [
-        "মার্কিন",
+        "মানুষ",
         "completion"
       ],
       [
@@ -5254,19 +5398,19 @@
         "completion"
       ],
       [
-        "মার্চ",
-        "completion"
-      ],
-      [
-        "মাসে",
-        "completion"
-      ],
-      [
-        "মানুষ",
-        "completion"
-      ],
-      [
         "মানুষের",
+        "completion"
+      ],
+      [
+        "মামলা",
+        "completion"
+      ],
+      [
+        "মাঝে",
+        "completion"
+      ],
+      [
+        "মাত্র",
         "completion"
       ],
       [
@@ -5280,10 +5424,6 @@
         "transliteration"
       ],
       [
-        "মাং",
-        "word"
-      ],
-      [
         "মানুষ",
         "completion"
       ],
@@ -5292,15 +5432,19 @@
         "completion"
       ],
       [
-        "মানচিত্র",
+        "মানুষকে",
         "completion"
       ],
       [
-        "মানব",
+        "মানে",
         "completion"
       ],
       [
         "মানসিক",
+        "completion"
+      ],
+      [
+        "মানব",
         "completion"
       ],
       [
@@ -5330,11 +5474,11 @@
         "completion"
       ],
       [
-        "মানুয়েল",
+        "মানুষই",
         "completion"
       ],
       [
-        "মানুষেরা",
+        "মানুষজন",
         "completion"
       ],
       [
@@ -5344,8 +5488,32 @@
     ],
     "manus": [
       [
+        "মানুষ",
+        "word"
+      ],
+      [
         "মানুস",
         "transliteration"
+      ],
+      [
+        "মানুষের",
+        "completion"
+      ],
+      [
+        "মানুষকে",
+        "completion"
+      ],
+      [
+        "মানুষদের",
+        "completion"
+      ],
+      [
+        "মানুষই",
+        "completion"
+      ],
+      [
+        "মানুষজন",
+        "completion"
       ],
       [
         "manus",
@@ -5374,11 +5542,11 @@
         "completion"
       ],
       [
-        "মানুষেরা",
+        "মানুষই",
         "completion"
       ],
       [
-        "মানুষই",
+        "মানুষজন",
         "completion"
       ],
       [
@@ -5410,19 +5578,19 @@
         "completion"
       ],
       [
-        "নাম",
-        "completion"
-      ],
-      [
-        "নতুন",
-        "completion"
-      ],
-      [
         "নিয়ে",
         "completion"
       ],
       [
-        "নিবন্ধ",
+        "নয়",
+        "completion"
+      ],
+      [
+        "নেই",
+        "completion"
+      ],
+      [
+        "নতুন",
         "completion"
       ],
       [
@@ -5440,11 +5608,11 @@
         "word"
       ],
       [
-        "নদী",
+        "নদীর",
         "completion"
       ],
       [
-        "নদীর",
+        "নদী",
         "completion"
       ],
       [
@@ -5452,11 +5620,11 @@
         "completion"
       ],
       [
-        "নদীটি",
+        "নদের",
         "completion"
       ],
       [
-        "নদিয়া",
+        "নদিয়ার",
         "completion"
       ],
       [
@@ -5478,19 +5646,19 @@
         "completion"
       ],
       [
-        "নদিয়া",
-        "completion"
-      ],
-      [
         "নদীতে",
         "completion"
       ],
       [
-        "নদীটি",
+        "নদিয়ার",
         "completion"
       ],
       [
-        "নদীটির",
+        "নদিয়া",
+        "completion"
+      ],
+      [
+        "নদিয়ায়",
         "completion"
       ],
       [
@@ -5518,23 +5686,23 @@
         "transliteration"
       ],
       [
-        "পুনর্নির্দেশ",
+        "পর",
         "completion"
       ],
       [
-        "প্রকাশক",
+        "পারে",
         "completion"
       ],
       [
-        "প্রথমাংশ",
+        "পুলিশ",
+        "completion"
+      ],
+      [
+        "পর্যন্ত",
         "completion"
       ],
       [
         "প্রথম",
-        "completion"
-      ],
-      [
-        "পুরস্কার",
         "completion"
       ],
       [
@@ -5548,11 +5716,11 @@
         "transliteration"
       ],
       [
-        "পোর",
+        "পড়",
         "word"
       ],
       [
-        "পড়",
+        "পোড়",
         "word"
       ],
       [
@@ -5564,11 +5732,11 @@
         "completion"
       ],
       [
-        "পরিচিত",
+        "পরিবারের",
         "completion"
       ],
       [
-        "পরিবর্তন",
+        "পরীক্ষা",
         "completion"
       ],
       [
@@ -5586,11 +5754,11 @@
         "word"
       ],
       [
-        "পর্বে",
-        "completion"
+        "পড়ব",
+        "word"
       ],
       [
-        "পর্বত",
+        "পর্বে",
         "completion"
       ],
       [
@@ -5598,11 +5766,11 @@
         "completion"
       ],
       [
-        "পর্বতমালা",
+        "পরবর্তী",
         "completion"
       ],
       [
-        "পরবর্তী",
+        "পরবর্তীতে",
         "completion"
       ],
       [
@@ -5620,19 +5788,19 @@
         "word"
       ],
       [
+        "পড়ব",
+        "word"
+      ],
+      [
+        "পড়বো",
+        "word"
+      ],
+      [
         "পর্বে",
         "completion"
       ],
       [
-        "পর্বত",
-        "completion"
-      ],
-      [
         "পর্বের",
-        "completion"
-      ],
-      [
-        "পর্বতমালা",
         "completion"
       ],
       [
@@ -5668,19 +5836,19 @@
         "transliteration"
       ],
       [
-        "শিরোনাম",
-        "completion"
-      ],
-      [
-        "শেষাংশ",
-        "completion"
-      ],
-      [
         "শুরু",
         "completion"
       ],
       [
-        "শতাব্দীর",
+        "শেষ",
+        "completion"
+      ],
+      [
+        "শুধু",
+        "completion"
+      ],
+      [
+        "শেখ",
         "completion"
       ],
       [
@@ -5694,27 +5862,27 @@
         "transliteration"
       ],
       [
-        "শী",
+        "সি",
         "word"
       ],
       [
-        "শিরোনাম",
-        "completion"
+        "সহি",
+        "word"
+      ],
+      [
+        "সী",
+        "word"
       ],
       [
         "শিক্ষা",
         "completion"
       ],
       [
-        "শিরোনামে",
+        "শিক্ষক",
         "completion"
       ],
       [
-        "শিক্ষার্থী",
-        "completion"
-      ],
-      [
-        "শিল্প",
+        "শিশু",
         "completion"
       ],
       [
@@ -5732,10 +5900,6 @@
         "completion"
       ],
       [
-        "শিক্ষার্থী",
-        "completion"
-      ],
-      [
         "শিক্ষক",
         "completion"
       ],
@@ -5744,11 +5908,15 @@
         "completion"
       ],
       [
-        "শিক্ষার",
+        "শিক্ষার্থীদের",
         "completion"
       ],
       [
-        "শিক্ষাপ্রতিষ্ঠান",
+        "শিক্ষার্থী",
+        "completion"
+      ],
+      [
+        "শিক্ষার্থীরা",
         "completion"
       ],
       [
@@ -5772,14 +5940,62 @@
         "transliteration"
       ],
       [
+        "শিক্ষা",
+        "completion"
+      ],
+      [
+        "শিক্ষক",
+        "completion"
+      ],
+      [
+        "শিক্ষার্থীদের",
+        "completion"
+      ],
+      [
+        "শিক্ষার্থী",
+        "completion"
+      ],
+      [
+        "শিক্ষার্থীরা",
+        "completion"
+      ],
+      [
+        "শিক্ষার",
+        "completion"
+      ],
+      [
         "shikkh",
         "latin"
       ]
     ],
     "shikkha": [
       [
+        "শিক্ষা",
+        "word"
+      ],
+      [
         "শিক্খা",
         "transliteration"
+      ],
+      [
+        "শিক্ষার্থীদের",
+        "completion"
+      ],
+      [
+        "শিক্ষার্থী",
+        "completion"
+      ],
+      [
+        "শিক্ষার্থীরা",
+        "completion"
+      ],
+      [
+        "শিক্ষার",
+        "completion"
+      ],
+      [
+        "শিক্ষামন্ত্রী",
+        "completion"
       ],
       [
         "shikkha",
@@ -5796,23 +6012,23 @@
         "word"
       ],
       [
+        "সো",
+        "word"
+      ],
+      [
+        "শোঁ",
+        "word"
+      ],
+      [
         "শ",
         "transliteration"
-      ],
-      [
-        "শিরোনাম",
-        "completion"
-      ],
-      [
-        "শেষাংশ",
-        "completion"
       ],
       [
         "শুরু",
         "completion"
       ],
       [
-        "শতাব্দীর",
+        "শেষ",
         "completion"
       ],
       [
@@ -5822,6 +6038,10 @@
     ],
     "shob": [
       [
+        "সব",
+        "word"
+      ],
+      [
         "শব",
         "transliteration"
       ],
@@ -5830,7 +6050,11 @@
         "completion"
       ],
       [
-        "শব্দটি",
+        "সবচেয়ে",
+        "completion"
+      ],
+      [
+        "সবাই",
         "completion"
       ],
       [
@@ -5838,15 +6062,7 @@
         "completion"
       ],
       [
-        "শব্দটির",
-        "completion"
-      ],
-      [
-        "শব্দে",
-        "completion"
-      ],
-      [
-        "শবনম",
+        "সবার",
         "completion"
       ],
       [
@@ -5874,23 +6090,23 @@
         "transliteration"
       ],
       [
-        "তুলনায়",
-        "completion"
-      ],
-      [
         "তুলে",
         "completion"
       ],
       [
-        "তুর্কি",
-        "completion"
-      ],
-      [
-        "তুরস্ক",
-        "completion"
-      ],
-      [
         "তুমি",
+        "completion"
+      ],
+      [
+        "তুলনায়",
+        "completion"
+      ],
+      [
+        "তুলতে",
+        "completion"
+      ],
+      [
+        "তুই",
         "completion"
       ],
       [
@@ -5912,19 +6128,19 @@
         "completion"
       ],
       [
-        "তুমকুর",
-        "completion"
-      ],
-      [
         "তুমিই",
         "completion"
       ],
       [
-        "তুমহারি",
+        "তুমিও",
         "completion"
       ],
       [
-        "তুমান",
+        "তুমব্রু",
+        "completion"
+      ],
+      [
+        "তুমার",
         "completion"
       ],
       [
@@ -5942,6 +6158,10 @@
         "completion"
       ],
       [
+        "তুমিও",
+        "completion"
+      ],
+      [
         "tumi",
         "latin"
       ]
@@ -5950,12 +6170,12 @@
   "in.unsigned.input.hi.phonetic": {
     "a": [
       [
-        "अ",
-        "transliteration"
-      ],
-      [
         "आ",
         "word"
+      ],
+      [
+        "अ",
+        "transliteration"
       ],
       [
         "a",
@@ -5968,27 +6188,27 @@
         "transliteration"
       ],
       [
-        "आधार",
-        "completion"
-      ],
-      [
-        "आधिकारिक",
-        "completion"
-      ],
-      [
         "आप",
         "completion"
       ],
       [
-        "आदि",
-        "completion"
-      ],
-      [
-        "आंध्र",
-        "completion"
-      ],
-      [
         "आज",
+        "completion"
+      ],
+      [
+        "आपको",
+        "completion"
+      ],
+      [
+        "आने",
+        "completion"
+      ],
+      [
+        "आगे",
+        "completion"
+      ],
+      [
+        "आपके",
         "completion"
       ],
       [
@@ -6010,11 +6230,7 @@
         "completion"
       ],
       [
-        "आपने",
-        "completion"
-      ],
-      [
-        "आपूर्ति",
+        "आपकी",
         "completion"
       ],
       [
@@ -6022,7 +6238,11 @@
         "completion"
       ],
       [
-        "आपकी",
+        "आपने",
+        "completion"
+      ],
+      [
+        "आपूर्ति",
         "completion"
       ],
       [
@@ -6032,15 +6252,19 @@
     ],
     "ac": [
       [
+        "आँच",
+        "word"
+      ],
+      [
         "अच",
         "transliteration"
       ],
       [
-        "अच्छी",
+        "अच्छा",
         "completion"
       ],
       [
-        "अच्छा",
+        "अच्छी",
         "completion"
       ],
       [
@@ -6049,10 +6273,6 @@
       ],
       [
         "अचानक",
-        "completion"
-      ],
-      [
-        "आचार्य",
         "completion"
       ],
       [
@@ -6066,15 +6286,19 @@
     ],
     "ach": [
       [
+        "आँच",
+        "word"
+      ],
+      [
         "अच",
         "transliteration"
       ],
       [
-        "अच्छी",
+        "अच्छा",
         "completion"
       ],
       [
-        "अच्छा",
+        "अच्छी",
         "completion"
       ],
       [
@@ -6083,10 +6307,6 @@
       ],
       [
         "अचानक",
-        "completion"
-      ],
-      [
-        "आचार्य",
         "completion"
       ],
       [
@@ -6104,7 +6324,7 @@
         "transliteration"
       ],
       [
-        "अछाम",
+        "अछूता",
         "completion"
       ],
       [
@@ -6112,15 +6332,19 @@
         "completion"
       ],
       [
-        "अछूता",
+        "अछूते",
+        "completion"
+      ],
+      [
+        "अछूती",
+        "completion"
+      ],
+      [
+        "अछल्दा",
         "completion"
       ],
       [
         "अछूतों",
-        "completion"
-      ],
-      [
-        "अछूते",
         "completion"
       ],
       [
@@ -6134,7 +6358,7 @@
         "transliteration"
       ],
       [
-        "अछाम",
+        "अछूता",
         "completion"
       ],
       [
@@ -6142,15 +6366,19 @@
         "completion"
       ],
       [
-        "अछूता",
+        "अछूते",
+        "completion"
+      ],
+      [
+        "अछूती",
+        "completion"
+      ],
+      [
+        "अछल्दा",
         "completion"
       ],
       [
         "अछूतों",
-        "completion"
-      ],
-      [
-        "अछूते",
         "completion"
       ],
       [
@@ -6186,11 +6414,11 @@
         "completion"
       ],
       [
-        "भाषा",
+        "भारतीय",
         "completion"
       ],
       [
-        "भारतीय",
+        "भाजपा",
         "completion"
       ],
       [
@@ -6204,11 +6432,11 @@
     ],
     "bha": [
       [
-        "भा",
+        "बह",
         "word"
       ],
       [
-        "बह",
+        "भा",
         "word"
       ],
       [
@@ -6228,7 +6456,7 @@
         "completion"
       ],
       [
-        "भाषा",
+        "भारतीय",
         "completion"
       ],
       [
@@ -6246,10 +6474,6 @@
         "word"
       ],
       [
-        "बहर",
-        "word"
-      ],
-      [
         "बहार",
         "word"
       ],
@@ -6258,11 +6482,15 @@
         "word"
       ],
       [
-        "भारत",
+        "बहर",
+        "word"
+      ],
+      [
+        "भर्ती",
         "completion"
       ],
       [
-        "भारतीय",
+        "भारत",
         "completion"
       ],
       [
@@ -6276,15 +6504,11 @@
         "transliteration"
       ],
       [
-        "भार",
-        "word"
-      ],
-      [
         "भरा",
         "word"
       ],
       [
-        "बहर",
+        "भार",
         "word"
       ],
       [
@@ -6296,7 +6520,11 @@
         "word"
       ],
       [
-        "भाड़ा",
+        "बहर",
+        "word"
+      ],
+      [
+        "बहरा",
         "word"
       ],
       [
@@ -6322,15 +6550,15 @@
         "completion"
       ],
       [
+        "भरते",
+        "completion"
+      ],
+      [
         "भारती",
         "completion"
       ],
       [
-        "भरतनाट्यम",
-        "completion"
-      ],
-      [
-        "भरता",
+        "भरती",
         "completion"
       ],
       [
@@ -6344,15 +6572,19 @@
         "word"
       ],
       [
-        "भास",
-        "word"
-      ],
-      [
         "भस",
         "transliteration"
       ],
       [
+        "भसीन",
+        "completion"
+      ],
+      [
         "भस्म",
+        "completion"
+      ],
+      [
+        "भाषा",
         "completion"
       ],
       [
@@ -6360,11 +6592,7 @@
         "completion"
       ],
       [
-        "भसीन",
-        "completion"
-      ],
-      [
-        "भस्मासुर",
+        "भाषण",
         "completion"
       ],
       [
@@ -6382,7 +6610,7 @@
         "completion"
       ],
       [
-        "भाषाएँ",
+        "भाषण",
         "completion"
       ],
       [
@@ -6390,15 +6618,15 @@
         "completion"
       ],
       [
-        "भाषण",
+        "भाषाएँ",
         "completion"
       ],
       [
-        "भाषी",
+        "भाषाएं",
         "completion"
       ],
       [
-        "भाषाई",
+        "भाषणों",
         "completion"
       ],
       [
@@ -6412,11 +6640,15 @@
         "word"
       ],
       [
+        "भाशा",
+        "word"
+      ],
+      [
         "भश",
         "transliteration"
       ],
       [
-        "भाषाएँ",
+        "भाषण",
         "completion"
       ],
       [
@@ -6424,15 +6656,11 @@
         "completion"
       ],
       [
-        "भाषण",
+        "भाषाएँ",
         "completion"
       ],
       [
-        "भाषी",
-        "completion"
-      ],
-      [
-        "भाषाई",
+        "भाषाएं",
         "completion"
       ],
       [
@@ -6464,19 +6692,19 @@
         "completion"
       ],
       [
-        "दोहरे",
-        "completion"
-      ],
-      [
         "दोस्त",
         "completion"
       ],
       [
-        "दोष",
+        "दोपहर",
         "completion"
       ],
       [
-        "दोषी",
+        "दोस्तों",
+        "completion"
+      ],
+      [
+        "दोबारा",
         "completion"
       ],
       [
@@ -6485,6 +6713,10 @@
       ]
     ],
     "dos": [
+      [
+        "दोष",
+        "word"
+      ],
       [
         "दोस",
         "transliteration"
@@ -6502,15 +6734,11 @@
         "completion"
       ],
       [
+        "दोषी",
+        "completion"
+      ],
+      [
         "दोस्ताना",
-        "completion"
-      ],
-      [
-        "दोसांझ",
-        "completion"
-      ],
-      [
-        "दोसा",
         "completion"
       ],
       [
@@ -6536,7 +6764,7 @@
         "completion"
       ],
       [
-        "दोस्तोयेव्स्की",
+        "दोस्तो",
         "completion"
       ],
       [
@@ -6546,10 +6774,6 @@
     ],
     "du": [
       [
-        "दु",
-        "transliteration"
-      ],
-      [
         "डु",
         "word"
       ],
@@ -6558,19 +6782,23 @@
         "word"
       ],
       [
+        "दूँ",
+        "word"
+      ],
+      [
         "डू",
         "word"
+      ],
+      [
+        "दु",
+        "transliteration"
       ],
       [
         "दुनिया",
         "completion"
       ],
       [
-        "दुर्ग",
-        "completion"
-      ],
-      [
-        "दुबई",
+        "दुकान",
         "completion"
       ],
       [
@@ -6588,6 +6816,10 @@
         "word"
       ],
       [
+        "दूँ",
+        "word"
+      ],
+      [
         "दुन",
         "transliteration"
       ],
@@ -6597,10 +6829,6 @@
       ],
       [
         "दुनियाभर",
-        "completion"
-      ],
-      [
-        "दुनियाँ",
         "completion"
       ],
       [
@@ -6630,11 +6858,15 @@
         "completion"
       ],
       [
+        "दुनियां",
+        "completion"
+      ],
+      [
         "दुनियाँ",
         "completion"
       ],
       [
-        "दुनियां",
+        "दुनियादारी",
         "completion"
       ],
       [
@@ -6656,11 +6888,19 @@
         "completion"
       ],
       [
+        "दुनियां",
+        "completion"
+      ],
+      [
         "दुनियाँ",
         "completion"
       ],
       [
-        "दुनियां",
+        "दुनियादारी",
+        "completion"
+      ],
+      [
+        "दुनियावी",
         "completion"
       ],
       [
@@ -6674,6 +6914,14 @@
         "word"
       ],
       [
+        "दुनियाँ",
+        "word"
+      ],
+      [
+        "दूनिया",
+        "word"
+      ],
+      [
         "दुनिय",
         "transliteration"
       ],
@@ -6682,11 +6930,11 @@
         "completion"
       ],
       [
-        "दुनियाँ",
+        "दुनियां",
         "completion"
       ],
       [
-        "दुनियां",
+        "दुनियादारी",
         "completion"
       ],
       [
@@ -6714,23 +6962,23 @@
         "completion"
       ],
       [
-        "घोषणा",
-        "completion"
-      ],
-      [
-        "घरेलू",
-        "completion"
-      ],
-      [
         "घटना",
         "completion"
       ],
       [
-        "घोषित",
+        "घंटे",
         "completion"
       ],
       [
-        "घटनाएँ",
+        "घोषणा",
+        "completion"
+      ],
+      [
+        "घायल",
+        "completion"
+      ],
+      [
+        "घोषित",
         "completion"
       ],
       [
@@ -6748,23 +6996,23 @@
         "completion"
       ],
       [
-        "घोषणा",
-        "completion"
-      ],
-      [
-        "घरेलू",
-        "completion"
-      ],
-      [
         "घटना",
         "completion"
       ],
       [
-        "घोषित",
+        "घंटे",
         "completion"
       ],
       [
-        "घटनाएँ",
+        "घोषणा",
+        "completion"
+      ],
+      [
+        "घायल",
+        "completion"
+      ],
+      [
+        "घोषित",
         "completion"
       ],
       [
@@ -6786,19 +7034,19 @@
         "completion"
       ],
       [
-        "घराने",
+        "घरवालों",
         "completion"
       ],
       [
-        "घराना",
+        "घड़ी",
         "completion"
       ],
       [
-        "घरघोडा",
+        "गहरी",
         "completion"
       ],
       [
-        "घर्षण",
+        "घरवाले",
         "completion"
       ],
       [
@@ -6818,6 +7066,10 @@
     ],
     "ha": [
       [
+        "हाँ",
+        "word"
+      ],
+      [
         "हा",
         "word"
       ],
@@ -6834,15 +7086,11 @@
         "completion"
       ],
       [
-        "हो",
-        "completion"
-      ],
-      [
         "ही",
         "completion"
       ],
       [
-        "हिन्दी",
+        "हो",
         "completion"
       ],
       [
@@ -6860,6 +7108,10 @@
         "word"
       ],
       [
+        "हैँ",
+        "word"
+      ],
+      [
         "हाइ",
         "word"
       ],
@@ -6872,11 +7124,7 @@
         "completion"
       ],
       [
-        "हैदराबाद",
-        "completion"
-      ],
-      [
-        "हैरी",
+        "हैः",
         "completion"
       ],
       [
@@ -6894,23 +7142,23 @@
         "transliteration"
       ],
       [
+        "हैँ",
+        "word"
+      ],
+      [
+        "हैंः",
+        "completion"
+      ],
+      [
+        "हैंडल",
+        "completion"
+      ],
+      [
+        "हैंड",
+        "completion"
+      ],
+      [
         "हैना",
-        "completion"
-      ],
-      [
-        "हैनसेन",
-        "completion"
-      ],
-      [
-        "हैनिबल",
-        "completion"
-      ],
-      [
-        "हैन्स",
-        "completion"
-      ],
-      [
-        "हैनोवर",
         "completion"
       ],
       [
@@ -6928,7 +7176,7 @@
         "transliteration"
       ],
       [
-        "हिन्दी",
+        "हिस्सा",
         "completion"
       ],
       [
@@ -6936,15 +7184,15 @@
         "completion"
       ],
       [
-        "हिन्दू",
+        "हिंदू",
         "completion"
       ],
       [
-        "हिस्सा",
+        "हिमाचल",
         "completion"
       ],
       [
-        "हिंदुस्थान",
+        "हिंसा",
         "completion"
       ],
       [
@@ -6958,12 +7206,12 @@
         "word"
       ],
       [
-        "हिन",
-        "transliteration"
-      ],
-      [
         "हीं",
         "word"
+      ],
+      [
+        "हिन",
+        "transliteration"
       ],
       [
         "हिन्दी",
@@ -6974,7 +7222,7 @@
         "completion"
       ],
       [
-        "हिन्द",
+        "हिना",
         "completion"
       ],
       [
@@ -7008,11 +7256,11 @@
         "completion"
       ],
       [
-        "हिन्दुस्तान",
+        "हिंदू",
         "completion"
       ],
       [
-        "हिन्दुस्तानी",
+        "हिन्दुस्तान",
         "completion"
       ],
       [
@@ -7032,18 +7280,6 @@
       [
         "हिन्दि",
         "transliteration"
-      ],
-      [
-        "हिन्दीसेवी",
-        "completion"
-      ],
-      [
-        "हिन्दीकरण",
-        "completion"
-      ],
-      [
-        "हिन्दीभाषी",
-        "completion"
       ],
       [
         "hindi",
@@ -7082,11 +7318,11 @@
         "completion"
       ],
       [
-        "किया",
+        "कि",
         "completion"
       ],
       [
-        "कि",
+        "कर",
         "completion"
       ],
       [
@@ -7100,15 +7336,15 @@
         "transliteration"
       ],
       [
-        "कारण",
-        "completion"
-      ],
-      [
         "काम",
         "completion"
       ],
       [
-        "कार्य",
+        "कारण",
+        "completion"
+      ],
+      [
+        "काफी",
         "completion"
       ],
       [
@@ -7116,7 +7352,7 @@
         "completion"
       ],
       [
-        "काल",
+        "कार्य",
         "completion"
       ],
       [
@@ -7134,7 +7370,15 @@
         "transliteration"
       ],
       [
+        "कांग्रेस",
+        "completion"
+      ],
+      [
         "कामयाब",
+        "completion"
+      ],
+      [
+        "कामकाज",
         "completion"
       ],
       [
@@ -7142,19 +7386,11 @@
         "completion"
       ],
       [
-        "कामुक",
-        "completion"
-      ],
-      [
         "कामना",
         "completion"
       ],
       [
-        "कामुकता",
-        "completion"
-      ],
-      [
-        "कामरूप",
+        "कामयाबी",
         "completion"
       ],
       [
@@ -7188,7 +7424,7 @@
         "completion"
       ],
       [
-        "कैरियर",
+        "कैमरा",
         "completion"
       ],
       [
@@ -7197,6 +7433,10 @@
       ]
     ],
     "kais": [
+      [
+        "कैश",
+        "word"
+      ],
       [
         "कैस",
         "transliteration"
@@ -7210,19 +7450,15 @@
         "completion"
       ],
       [
-        "कैसल",
-        "completion"
-      ],
-      [
-        "कैसेट",
-        "completion"
-      ],
-      [
-        "कैस्पियन",
-        "completion"
-      ],
-      [
         "कैसी",
+        "completion"
+      ],
+      [
+        "कैसीनो",
+        "completion"
+      ],
+      [
+        "कैसर",
         "completion"
       ],
       [
@@ -7240,7 +7476,11 @@
         "completion"
       ],
       [
-        "काइसेन",
+        "कैसेट्स",
+        "completion"
+      ],
+      [
+        "काइसेरी",
         "completion"
       ],
       [
@@ -7270,11 +7510,11 @@
         "completion"
       ],
       [
-        "किये",
+        "किसानों",
         "completion"
       ],
       [
-        "किमी",
+        "किसान",
         "completion"
       ],
       [
@@ -7296,11 +7536,11 @@
         "transliteration"
       ],
       [
-        "किताब",
+        "कितने",
         "completion"
       ],
       [
-        "कितने",
+        "किताब",
         "completion"
       ],
       [
@@ -7334,11 +7574,11 @@
         "transliteration"
       ],
       [
-        "किताब",
+        "कितने",
         "completion"
       ],
       [
-        "कितने",
+        "किताब",
         "completion"
       ],
       [
@@ -7368,7 +7608,7 @@
         "completion"
       ],
       [
-        "किताबघर",
+        "किताबी",
         "completion"
       ],
       [
@@ -7386,27 +7626,27 @@
         "word"
       ],
       [
+        "कं",
+        "word"
+      ],
+      [
         "क्म",
         "transliteration"
+      ],
+      [
+        "कंपनी",
+        "completion"
       ],
       [
         "कमी",
         "completion"
       ],
       [
-        "कम्पनी",
+        "कमरे",
         "completion"
       ],
       [
-        "कम्युनिस्ट",
-        "completion"
-      ],
-      [
-        "कमल",
-        "completion"
-      ],
-      [
-        "कमाई",
+        "कंपनियों",
         "completion"
       ],
       [
@@ -7424,7 +7664,7 @@
         "transliteration"
       ],
       [
-        "कमला",
+        "कमलनाथ",
         "completion"
       ],
       [
@@ -7432,7 +7672,7 @@
         "completion"
       ],
       [
-        "कमलेश्वर",
+        "कमला",
         "completion"
       ],
       [
@@ -7440,7 +7680,7 @@
         "completion"
       ],
       [
-        "कमलाकर",
+        "कमलिनी",
         "completion"
       ],
       [
@@ -7454,11 +7694,11 @@
         "transliteration"
       ],
       [
-        "क्योंकि",
+        "क्या",
         "completion"
       ],
       [
-        "क्या",
+        "क्योंकि",
         "completion"
       ],
       [
@@ -7466,15 +7706,15 @@
         "completion"
       ],
       [
+        "क्यूँ",
+        "completion"
+      ],
+      [
+        "क्यूट",
+        "completion"
+      ],
+      [
         "क्यूबा",
-        "completion"
-      ],
-      [
-        "क्यू",
-        "completion"
-      ],
-      [
-        "क्योटो",
         "completion"
       ],
       [
@@ -7504,11 +7744,11 @@
         "completion"
       ],
       [
-        "क्यूबा",
+        "क्यूँ",
         "completion"
       ],
       [
-        "क्यू",
+        "क्यूट",
         "completion"
       ],
       [
@@ -7532,11 +7772,15 @@
         "transliteration"
       ],
       [
+        "लोगों",
+        "completion"
+      ],
+      [
         "लोग",
         "completion"
       ],
       [
-        "लोगों",
+        "लोकसभा",
         "completion"
       ],
       [
@@ -7548,11 +7792,7 @@
         "completion"
       ],
       [
-        "लोकसभा",
-        "completion"
-      ],
-      [
-        "लोगो",
+        "लोन",
         "completion"
       ],
       [
@@ -7574,7 +7814,11 @@
         "completion"
       ],
       [
-        "लोगान",
+        "लोगे",
+        "completion"
+      ],
+      [
+        "लोगी",
         "completion"
       ],
       [
@@ -7582,7 +7826,7 @@
         "completion"
       ],
       [
-        "लोगोन",
+        "लोगाें",
         "completion"
       ],
       [
@@ -7602,6 +7846,10 @@
     ],
     "ma": [
       [
+        "माँ",
+        "word"
+      ],
+      [
         "मा",
         "word"
       ],
@@ -7614,19 +7862,15 @@
         "completion"
       ],
       [
-        "मार्च",
+        "मैं",
         "completion"
       ],
       [
-        "मई",
+        "मुझे",
         "completion"
       ],
       [
-        "मुख्य",
-        "completion"
-      ],
-      [
-        "मण्डल",
+        "मामले",
         "completion"
       ],
       [
@@ -7652,15 +7896,15 @@
         "word"
       ],
       [
-        "मैच",
-        "completion"
-      ],
-      [
         "मैं",
         "completion"
       ],
       [
-        "मैथिली",
+        "मैच",
+        "completion"
+      ],
+      [
+        "मैंने",
         "completion"
       ],
       [
@@ -7670,23 +7914,19 @@
     ],
     "main": [
       [
-        "मैन",
-        "transliteration"
-      ],
-      [
         "मैं",
         "word"
+      ],
+      [
+        "मैन",
+        "transliteration"
       ],
       [
         "माइन",
         "word"
       ],
       [
-        "मैनचेस्टर",
-        "completion"
-      ],
-      [
-        "मैनेजमेंट",
+        "मैंने",
         "completion"
       ],
       [
@@ -7694,7 +7934,11 @@
         "completion"
       ],
       [
-        "मैने",
+        "मैनेजमेंट",
+        "completion"
+      ],
+      [
+        "मैनुअल",
         "completion"
       ],
       [
@@ -7708,15 +7952,11 @@
         "transliteration"
       ],
       [
+        "मेँ",
+        "word"
+      ],
+      [
         "में",
-        "completion"
-      ],
-      [
-        "मेट्रो",
-        "completion"
-      ],
-      [
-        "मेल",
         "completion"
       ],
       [
@@ -7732,6 +7972,10 @@
         "completion"
       ],
       [
+        "मेडिकल",
+        "completion"
+      ],
+      [
         "me",
         "latin"
       ]
@@ -7740,6 +7984,10 @@
       [
         "मेर",
         "transliteration"
+      ],
+      [
+        "मेड़",
+        "word"
       ],
       [
         "मेरे",
@@ -7755,10 +8003,6 @@
       ],
       [
         "मेरठ",
-        "completion"
-      ],
-      [
-        "मेरिल",
         "completion"
       ],
       [
@@ -7780,6 +8024,10 @@
         "transliteration"
       ],
       [
+        "मेड़",
+        "word"
+      ],
+      [
         "मेरे",
         "completion"
       ],
@@ -7789,10 +8037,6 @@
       ],
       [
         "मेरठ",
-        "completion"
-      ],
-      [
-        "मेरिल",
         "completion"
       ],
       [
@@ -7836,11 +8080,11 @@
         "completion"
       ],
       [
-        "नगर",
+        "नई",
         "completion"
       ],
       [
-        "नवंबर",
+        "नजर",
         "completion"
       ],
       [
@@ -7849,10 +8093,6 @@
       ]
     ],
     "nah": [
-      [
-        "नः",
-        "word"
-      ],
       [
         "नह",
         "transliteration"
@@ -7870,11 +8110,15 @@
         "completion"
       ],
       [
-        "नहरें",
+        "नहाने",
         "completion"
       ],
       [
-        "नहरों",
+        "नहा",
+        "completion"
+      ],
+      [
+        "नहाता",
         "completion"
       ],
       [
@@ -7892,6 +8136,10 @@
         "transliteration"
       ],
       [
+        "नहीँ",
+        "word"
+      ],
+      [
         "नाही",
         "word"
       ],
@@ -7904,11 +8152,7 @@
         "completion"
       ],
       [
-        "नाहिदा",
-        "completion"
-      ],
-      [
-        "नहींं",
+        "नहींः",
         "completion"
       ],
       [
@@ -7926,23 +8170,23 @@
         "transliteration"
       ],
       [
-        "नामांकन",
-        "completion"
-      ],
-      [
-        "नामक",
-        "completion"
+        "नं",
+        "word"
       ],
       [
         "नमक",
         "completion"
       ],
       [
-        "नमाज़",
+        "नंबर",
         "completion"
       ],
       [
-        "नमूने",
+        "नम्बर",
+        "completion"
+      ],
+      [
+        "नमी",
         "completion"
       ],
       [
@@ -7964,19 +8208,19 @@
         "word"
       ],
       [
-        "नामांकन",
-        "completion"
-      ],
-      [
-        "नामक",
-        "completion"
-      ],
-      [
         "नमक",
         "completion"
       ],
       [
-        "नमाज़",
+        "नम्बर",
+        "completion"
+      ],
+      [
+        "नमी",
+        "completion"
+      ],
+      [
+        "नमाज",
         "completion"
       ],
       [
@@ -7990,15 +8234,11 @@
         "transliteration"
       ],
       [
-        "नमस्कार",
-        "completion"
-      ],
-      [
         "नमस्ते",
         "completion"
       ],
       [
-        "नामस्थान",
+        "नमस्कार",
         "completion"
       ],
       [
@@ -8006,11 +8246,7 @@
         "completion"
       ],
       [
-        "नामसाई",
-        "completion"
-      ],
-      [
-        "नामसे",
+        "नमाशी",
         "completion"
       ],
       [
@@ -8070,19 +8306,19 @@
         "completion"
       ],
       [
-        "प्रदेश",
-        "completion"
-      ],
-      [
-        "पृष्ठ",
-        "completion"
-      ],
-      [
         "पहले",
         "completion"
       ],
       [
-        "प्रकार",
+        "पुलिस",
+        "completion"
+      ],
+      [
+        "पास",
+        "completion"
+      ],
+      [
+        "प्रदेश",
         "completion"
       ],
       [
@@ -8096,27 +8332,27 @@
         "word"
       ],
       [
-        "पं",
-        "word"
-      ],
-      [
         "पन",
         "transliteration"
       ],
       [
-        "पण",
+        "पं",
         "word"
-      ],
-      [
-        "पंजाब",
-        "completion"
       ],
       [
         "पानी",
         "completion"
       ],
       [
-        "पन्ने",
+        "पंजाब",
+        "completion"
+      ],
+      [
+        "पंचायत",
+        "completion"
+      ],
+      [
+        "पनीर",
         "completion"
       ],
       [
@@ -8130,27 +8366,27 @@
         "word"
       ],
       [
-        "पनि",
-        "transliteration"
-      ],
-      [
         "पाणी",
         "word"
+      ],
+      [
+        "पनि",
+        "transliteration"
       ],
       [
         "पनीर",
         "completion"
       ],
       [
-        "पनिशर",
-        "completion"
-      ],
-      [
-        "पणिक्कर",
-        "completion"
-      ],
-      [
         "पानीपत",
+        "completion"
+      ],
+      [
+        "पानिनी",
+        "completion"
+      ],
+      [
+        "पनीरसेल्वम",
         "completion"
       ],
       [
@@ -8168,7 +8404,11 @@
         "completion"
       ],
       [
-        "प्यारेलाल",
+        "प्याज",
+        "completion"
+      ],
+      [
+        "प्यारी",
         "completion"
       ],
       [
@@ -8176,15 +8416,11 @@
         "completion"
       ],
       [
-        "प्याज",
+        "प्यास",
         "completion"
       ],
       [
         "प्यारा",
-        "completion"
-      ],
-      [
-        "प्यारी",
         "completion"
       ],
       [
@@ -8202,7 +8438,11 @@
         "completion"
       ],
       [
-        "प्यारेलाल",
+        "प्याज",
+        "completion"
+      ],
+      [
+        "प्यारी",
         "completion"
       ],
       [
@@ -8210,15 +8450,11 @@
         "completion"
       ],
       [
-        "प्याज",
+        "प्यास",
         "completion"
       ],
       [
         "प्यारा",
-        "completion"
-      ],
-      [
-        "प्यारी",
         "completion"
       ],
       [
@@ -8236,7 +8472,11 @@
         "completion"
       ],
       [
-        "प्यारेलाल",
+        "प्याज",
+        "completion"
+      ],
+      [
+        "प्यारी",
         "completion"
       ],
       [
@@ -8244,15 +8484,11 @@
         "completion"
       ],
       [
-        "प्याज",
+        "प्यास",
         "completion"
       ],
       [
         "प्यारा",
-        "completion"
-      ],
-      [
-        "प्यारी",
         "completion"
       ],
       [
@@ -8266,7 +8502,7 @@
         "transliteration"
       ],
       [
-        "प्यारेलाल",
+        "प्यारी",
         "completion"
       ],
       [
@@ -8278,7 +8514,7 @@
         "completion"
       ],
       [
-        "प्यारी",
+        "प्यारेलाल",
         "completion"
       ],
       [
@@ -8302,6 +8538,10 @@
         "word"
       ],
       [
+        "शा",
+        "word"
+      ],
+      [
         "स",
         "transliteration"
       ],
@@ -8314,11 +8554,7 @@
         "completion"
       ],
       [
-        "साँचा",
-        "completion"
-      ],
-      [
-        "सन्दर्भ",
+        "सरकार",
         "completion"
       ],
       [
@@ -8332,11 +8568,23 @@
     ],
     "sam": [
       [
+        "शाम",
+        "word"
+      ],
+      [
         "सम",
         "transliteration"
       ],
       [
+        "सं",
+        "word"
+      ],
+      [
         "साम",
+        "word"
+      ],
+      [
+        "शं",
         "word"
       ],
       [
@@ -8344,19 +8592,7 @@
         "completion"
       ],
       [
-        "समूह",
-        "completion"
-      ],
-      [
-        "समाज",
-        "completion"
-      ],
-      [
-        "समाचार",
-        "completion"
-      ],
-      [
-        "समर्थन",
+        "समस्या",
         "completion"
       ],
       [
@@ -8365,6 +8601,10 @@
       ]
     ],
     "sama": [
+      [
+        "शाम",
+        "word"
+      ],
       [
         "सम",
         "transliteration"
@@ -8378,7 +8618,7 @@
         "word"
       ],
       [
-        "सामा",
+        "शमा",
         "word"
       ],
       [
@@ -8386,11 +8626,7 @@
         "completion"
       ],
       [
-        "समूह",
-        "completion"
-      ],
-      [
-        "समाज",
+        "समस्या",
         "completion"
       ],
       [
@@ -8404,7 +8640,15 @@
         "transliteration"
       ],
       [
-        "समयरेखा",
+        "समयानुसार",
+        "completion"
+      ],
+      [
+        "समयसीमा",
+        "completion"
+      ],
+      [
+        "समयबद्ध",
         "completion"
       ],
       [
@@ -8412,19 +8656,11 @@
         "completion"
       ],
       [
-        "समयानुसार",
-        "completion"
-      ],
-      [
-        "समयों",
-        "completion"
-      ],
-      [
         "समायोजित",
         "completion"
       ],
       [
-        "समयकाल",
+        "समायोजन",
         "completion"
       ],
       [
@@ -8442,11 +8678,15 @@
         "word"
       ],
       [
+        "शह",
+        "word"
+      ],
+      [
         "श",
         "transliteration"
       ],
       [
-        "श्रेणी",
+        "शुरू",
         "completion"
       ],
       [
@@ -8454,11 +8694,7 @@
         "completion"
       ],
       [
-        "शहर",
-        "completion"
-      ],
-      [
-        "शिक्षा",
+        "शादी",
         "completion"
       ],
       [
@@ -8472,27 +8708,27 @@
         "word"
       ],
       [
-        "शि",
-        "transliteration"
-      ],
-      [
         "शी",
         "word"
+      ],
+      [
+        "शि",
+        "transliteration"
       ],
       [
         "शिक्षा",
         "completion"
       ],
       [
-        "शिव",
+        "शिकायत",
+        "completion"
+      ],
+      [
+        "शिक्षक",
         "completion"
       ],
       [
         "शिकार",
-        "completion"
-      ],
-      [
-        "शिखर",
         "completion"
       ],
       [
@@ -8510,11 +8746,7 @@
         "completion"
       ],
       [
-        "शिकार",
-        "completion"
-      ],
-      [
-        "शिक्षण",
+        "शिकायत",
         "completion"
       ],
       [
@@ -8522,11 +8754,15 @@
         "completion"
       ],
       [
-        "शिकागो",
+        "शिकार",
         "completion"
       ],
       [
-        "शिकायत",
+        "शिक्षकों",
+        "completion"
+      ],
+      [
+        "शिक्षण",
         "completion"
       ],
       [
@@ -8538,6 +8774,26 @@
       [
         "शिक्स",
         "transliteration"
+      ],
+      [
+        "शिक्षा",
+        "completion"
+      ],
+      [
+        "शिक्षक",
+        "completion"
+      ],
+      [
+        "शिक्षकों",
+        "completion"
+      ],
+      [
+        "शिक्षण",
+        "completion"
+      ],
+      [
+        "शिक्षित",
+        "completion"
       ],
       [
         "शिकस्त",
@@ -8558,15 +8814,7 @@
         "completion"
       ],
       [
-        "शिक्षण",
-        "completion"
-      ],
-      [
         "शिक्षक",
-        "completion"
-      ],
-      [
-        "शिक्षित",
         "completion"
       ],
       [
@@ -8574,7 +8822,15 @@
         "completion"
       ],
       [
-        "शिक्षाओं",
+        "शिक्षण",
+        "completion"
+      ],
+      [
+        "शिक्षित",
+        "completion"
+      ],
+      [
+        "शिक्षिका",
         "completion"
       ],
       [
@@ -8588,19 +8844,15 @@
         "word"
       ],
       [
+        "षिक्षा",
+        "word"
+      ],
+      [
         "शिक्ष",
         "transliteration"
       ],
       [
-        "शिक्षण",
-        "completion"
-      ],
-      [
         "शिक्षक",
-        "completion"
-      ],
-      [
-        "शिक्षित",
         "completion"
       ],
       [
@@ -8608,7 +8860,11 @@
         "completion"
       ],
       [
-        "शिक्षाओं",
+        "शिक्षण",
+        "completion"
+      ],
+      [
+        "शिक्षित",
         "completion"
       ],
       [
@@ -8628,11 +8884,15 @@
     ],
     "tu": [
       [
+        "तू",
+        "word"
+      ],
+      [
         "तु",
         "transliteration"
       ],
       [
-        "तू",
+        "टू",
         "word"
       ],
       [
@@ -8640,19 +8900,15 @@
         "word"
       ],
       [
-        "टू",
-        "word"
-      ],
-      [
-        "तुलना",
-        "completion"
-      ],
-      [
-        "तुर्की",
-        "completion"
-      ],
-      [
         "तुम",
+        "completion"
+      ],
+      [
+        "तुम्हें",
+        "completion"
+      ],
+      [
+        "तुम्हारे",
         "completion"
       ],
       [
@@ -8666,15 +8922,19 @@
         "transliteration"
       ],
       [
-        "तुम्हारे",
-        "completion"
-      ],
-      [
         "तुम्हें",
         "completion"
       ],
       [
+        "तुम्हारे",
+        "completion"
+      ],
+      [
         "तुम्हारी",
+        "completion"
+      ],
+      [
+        "तुमने",
         "completion"
       ],
       [
@@ -8683,10 +8943,6 @@
       ],
       [
         "तुमसे",
-        "completion"
-      ],
-      [
-        "तुमने",
         "completion"
       ],
       [
