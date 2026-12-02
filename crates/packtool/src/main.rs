@@ -11,9 +11,12 @@
 //!     Rewrite the files list of each pack.json (size, SHA-256) after editing payload files.
 //! packtool zip <pack-dir> <out.zip>
 //!     Zip one pack directory (for pack authors).
+//! packtool registry <out-dir> <source-dir-or-zip>...
+//!     Validate and prepare an atomic local-only registry catalog and immutable standard ZIPs.
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
+mod registry;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -173,8 +176,9 @@ fn zip(dir: &Path, out: &Path) -> Result<(), String> {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let usage = "usage: packtool build <packs-dir> <out-dir> --platform <name> | check <packs-dir> | hash <pack-dir>... | zip <pack-dir> <out.zip>";
+    let usage = "usage: packtool build <packs-dir> <out-dir> --platform <name> | check <packs-dir> | hash <pack-dir>... | zip <pack-dir> <out.zip> | registry <out-dir> <source-dir-or-zip>...";
     match args.first().map(String::as_str) {
+        Some("registry") if args.len() >= 3 => registry::build(Path::new(&args[1]), &args[2..]),
         Some("build") if args.len() == 5 && args[3] == "--platform" => build(Path::new(&args[1]), Path::new(&args[2]), &args[4]),
         Some("check") if args.len() == 2 => check(Path::new(&args[1])),
         Some("hash") if args.len() >= 2 => args[1..].iter().try_for_each(|d| hash(Path::new(d))),

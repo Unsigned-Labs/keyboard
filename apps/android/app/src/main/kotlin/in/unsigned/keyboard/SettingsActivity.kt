@@ -161,6 +161,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
+    internal fun showRegistry() = openSettingsPage(`in`.unsigned.keyboard.settings.RegistryFragment(), "registry")
 
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
 
@@ -181,6 +182,7 @@ class SettingsActivity : AppCompatActivity() {
             is `in`.unsigned.keyboard.settings.ThemeEditorFragment -> R.string.theme_create
             is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search
             is LanguageResourcesFragment -> R.string.settings_resources
+            is `in`.unsigned.keyboard.settings.RegistryFragment -> R.string.settings_registry
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
             is ToolbarActionsFragment -> R.string.settings_toolbar_actions
             else -> R.string.settings_configure

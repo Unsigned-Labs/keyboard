@@ -1,0 +1,165 @@
+# Local read-only pack registry
+
+No deployment or publication is performed by these tools. The eventual production origin is
+`https://registry.keyboard.unsigned.in`; it is not assumed deployed. Signing, publisher identity
+and distribution security policy are deferred. SHA-256/size checks detect corruption, **not
+authentic authorship**. Models, GIF/sticker proxies, provider credentials, accounts, uploads,
+telemetry and a CMS are not implemented. Future model artifacts need a defined compatible
+format first, not an invented pack kind.
+
+## Architecture
+
+```
+standard pack directories / ZIPs
+       │ Rust packtool registry: full shared parser + dependency resolver
+       ▼
+local catalog.json ─────────── immutable objects/<sha256>.zip
+       │ atomic index rename               │
+       └────────── FastAPI read-only HTTP ─┘
+                           │ explicit user request only
+                  Android Settings transport
+                           │ bounded / size+hash checked group
+                  existing Rust import planner
+                           │ durable undo journal
+                    existing private pack store
+```
+
+The reproducible publishing-*preparation* command takes a pack directory, ZIP or parent
+directory of packs as each source. It accepts 1–512 versions / 256 MiB of source ZIPs; duplicate `(id, version)` pairs
+are errors. SemVer ordering is numeric. It validates every payload with the existing standard
+pack loader, resolves compatible required/available optional dependencies with the shared
+SemVer matcher, checks each selected closure through the core resolver, and refuses cycles,
+conflicting version selections, missing requirements, unsafe names/symlinks, unknown kinds,
+bad hashes and malformed contents. It does not re-hash invalid input to make it valid.
+
+The index contains id, version, name, kind, languages, original dependency ranges, a pinned
+`install` closure, ZIP size/SHA-256, SPDX licence and original attribution. Source licences
+are not replaced by the app's MIT licence. `packs/` supplies bundled inventory; `extras/packs/`
+supplies non-default optional themes/native layouts (including their redistribution notices).
+Adding them to this catalog does **not** add them to any default platform assets.
+
+Objects are written/fsynced first, under immutable content-hash names. Only after validation
+and all writes succeed is `catalog.json` atomically renamed/fsynced in the same filesystem.
+Readers see the old or new index, never a half index; old objects are deliberately retained so
+an in-flight older version remains downloadable. There is no automatic garbage collection.
+A `.build-lock` serializes builders. If a builder is killed, inspect running processes before
+manually removing its stale lock; old index remains usable. Temporary files/orphan objects
+may remain after hard interruption; do not delete referenced objects. Keep source and catalog
+roots operator-controlled; the server is a reader, not an untrusted-file submission service.
+
+## Run locally (repository root)
+
+```sh
+python3 -m venv .venv-registry
+.venv-registry/bin/python -m pip install -r registry/requirements.txt
+cargo build --locked --manifest-path crates/packtool/Cargo.toml
+crates/packtool/target/debug/packtool registry /tmp/keyboard-registry packs extras/packs
+.venv-registry/bin/python registry/server.py --catalog /tmp/keyboard-registry --port 8765
+```
+
+Use a durable local output directory for retained artifacts. No credentials or provider key
+is needed. By default the server binds loopback. Catalog replacement is visible on the next
+request, without server restart. A missing/corrupt index or object fails cleanly with 503.
+The server never writes to catalog storage, including during POST update checks. Run it as a
+read-only/unprivileged user in a final deployment; production TLS/hosting is not configured here.
+Access logging is off; no request history/analytics store or outbound network calls are added.
+Normal HTTP connection information is inherently visible to a host, not cryptographic privacy.
+
+```sh
+curl http://127.0.0.1:8765/v1/packs
+curl 'http://127.0.0.1:8765/v1/packs?q=plum&kind=theme'
+curl http://127.0.0.1:8765/v1/packs/in.unsigned.theme.plum
+curl 'http://127.0.0.1:8765/v1/updates/in.unsigned.theme.plum?version=1.0.0'
+curl -H 'Content-Type: application/json' -d '{"resources":[{"id":"in.unsigned.theme.plum","version":"1.0.0"},{"id":"org.example.unknown","version":"1.0.0"}]}' http://127.0.0.1:8765/v1/updates
+```
+
+## HTTP contract
+
+Interactive OpenAPI is at `/docs`, machine-readable schema at `/openapi.json` (generated from
+FastAPI/Pydantic models; no separate hand-maintained schema). API version prefix is `/v1`;
+standard pack format remains version 2. Only JSON metadata and standard ZIPs are served.
+
+| Method/path | Contract |
+|---|---|
+| GET `/v1/packs` | Latest stable version per ID, sorted by ID. Optional `q` (name/ID/language substring), `kind`, `language`, `offset`, `limit`. Response `{packs,total,offset,limit}`. `limit` 1–128 (default 100), max 512 entries. |
+| GET `/v1/packs/{id}` | Full metadata; latest stable unless exact `?version=1.2.3` requested. Explicit versions may be prereleases. |
+| GET `/v1/packs/{id}/{version}/download` | Exact ZIP bytes, application/zip, content length, quoted SHA-256 ETag and safe attachment filename. Hash/size verified before response. |
+| GET `/v1/updates/{id}?version=1.2.3` | One update result; omit installed version for availability. |
+| POST `/v1/updates` | Read-only batch: `{"resources":[{"id":"…","version":"1.2.3"}]}`; 1–128 items, 64 KiB body max. No other client data accepted. Preserves request order, including repeated IDs. |
+
+Update result: `{id,installed_version,status,pack}`. Status is `available` (no installed version),
+`update_available`, `current` (same SemVer precedence), `newer_installed`, or `not_found` (pack
+null). Unknown IDs are per-item results, so mixed batches do not fail wholesale. "Current"
+is a version check, not a claim of matching bytes or authenticated origin. Build metadata
+follows SemVer precedence. Latest stable excludes prereleases; exact detail/download can
+serve them. Clients use the pinned `install` references for compatible dependency versions,
+then still validate the proposed set through Rust against actual installed state. Conflict
+resolution is deliberately conservative: unsatisfiable/conflicting closures are refused,
+not silently downgraded or enabled. Absent optional dependencies may remain absent.
+
+200: successful call (including an unknown-ID update result); 404: unknown detail/version;
+405: unsupported method; 413: oversized batch body; 422: malformed/out-of-bounds query/body;
+503: unavailable/malformed catalog or missing/corrupt ZIP. Standard FastAPI validation errors
+use `detail`; clients must handle non-200 responses without trying to import them. Downloads
+are at most 32 MiB, index at most 4 MiB. No POST mutates server state; PUT/DELETE have no route.
+
+## Android opt-in and QA origin
+
+Settings → Language resources → Pack registry. Access is **off** on a new install and is not
+restored from a backup. Entering settings, starting the IME, or opting in does not fetch data.
+Tap Browse or Check updates explicitly. Catalog search is local after Browse; typed words,
+learned data, clipboard, device IDs and search text are never uploaded. Updates send only
+resource IDs and versions. Details show licences/attribution/dependency ranges. A second
+confirmation lists the exact downloaded closure, versions, sizes and licences and warns about
+replacement. Enable/disable and protected-base policies remain in the existing pack UI/core.
+Removal uses the same core dependency rules. Removed bundled packs are restored in Language
+resources; downloading unchanged bytes is not a restore operation.
+
+HTTP is **developer-only** and loopback-only. A Gradle property embeds the test origin only
+in the debug build. Release ignores it and uses the HTTPS default. No Intent, runtime
+preference or production cleartext bypass exists. The debug network-security exception
+allows only `localhost`/`127.0.0.1`.
+
+For the approved Android VM, use its ordinary Android socket startup and ADB port 5041,
+then forward device loopback to the local server (no DNS, VPS, public bind or deployment):
+
+```sh
+adb -P 5041 -s 192.168.240.112:5555 reverse tcp:8765 tcp:8765
+cd apps/android
+./gradlew -PregistryTestUrl=http://127.0.0.1:8765 :app:assembleDebug
+```
+
+The UI shows the actual origin. Use a disposable QA user, verify installed APK SHA-256 and
+selected IME, and restore prior APK/settings/user0 and remove the reverse mapping after QA.
+Do not contact the eventual public host to pretend local QA is a deployed service.
+
+The settings transport has connect/read timeouts, disallows redirects/credentials, checks
+consent before each request and stream read, bounds metadata/ZIP/group sizes, and verifies
+size and SHA-256 before calling the existing loader. Progress/cancel/retry are foreground
+settings actions. Cancel, opt-out or leaving the page stops the active connection; nothing
+is scheduled in the background. All files are downloaded before a single group plan is
+validated. Failed downloads/validation never write live packs. Group disk writes use the
+existing durable undo journal; startup recovers an interrupted install before services load.
+If rollback fails the app fails closed and requires recovery rather than consuming partial
+state. No physical power-loss guarantee has been device-tested. Large local install commits
+are synchronous and can briefly block settings, like existing backup restores.
+
+Web/Linux share pack validation, catalog preparation and contract/build compatibility only;
+download-management UI remains deferred to chunk12. No HTTP client is injected into the
+shared engine or IME service.
+
+## Tests
+
+```sh
+cargo test --manifest-path crates/packtool/Cargo.toml
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tools.test_registry_catalog -v
+PYTHONDONTWRITEBYTECODE=1 .venv-registry/bin/python -m unittest discover -s registry -v
+cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+```
+
+The catalog integration suite runs the actual Rust binary, standard source packs, malformed
+payloads, missing dependencies, duplicates, SemVer ordering, symlink refusal and SIGSTOP/kill
+before atomic catalog replacement. Server tests exercise HTTP routing/OpenAPI and read-only
+mixed updates. Android transport tests use real loopback sockets, not mocked client methods.
+Device evidence and remaining limitations are recorded separately under
+`builds/keyboard/chunk5-registry-qa/`; unit/build tests alone are not real-touch verification.

@@ -1,0 +1,45 @@
+package `in`.unsigned.keyboard.registry
+
+import org.json.JSONObject
+
+/** Display metadata only; Rust remains the authority for ZIPs and installed dependencies. */
+internal data class RegistryPack(
+    val id: String, val version: String, val kind: String, val name: String,
+    val languages: List<String>, val dependencies: List<String>, val size: Int,
+    val hash: String, val license: String, val attribution: String,
+    val install: List<Pair<String, String>>
+) {
+    companion object {
+        fun parse(json: JSONObject): RegistryPack {
+            val id = json.getString("id")
+            val version = json.getString("version")
+            require(RegistryClient.validId(id) && RegistryClient.validVersion(version)) { "Invalid resource id/version" }
+            val size = json.getLong("size")
+            require(size in 1..RegistryClient.MAX_BYTES.toLong()) { "Invalid resource size" }
+            val hash = json.getString("sha256")
+            require(hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256" }
+            val kind = json.getString("kind")
+            require(kind in setOf("theme", "keyboard_layout", "input_method", "dictionary", "transliteration", "emoji", "emoji_annotations", "cldr_data", "kaomoji"))
+            val name = json.getString("name"); require(name.length in 1..256)
+            val license = json.getString("license"); require(license.length in 1..1024)
+            val attribution = json.getString("attribution"); require(attribution.length <= 65536)
+            val languages = json.getJSONArray("languages"); require(languages.length() <= 16)
+            val dependencies = json.getJSONArray("dependencies"); require(dependencies.length() <= 64)
+            val descriptions = (0 until dependencies.length()).map {
+                val item = dependencies.getJSONObject(it)
+                val dep = item.getString("id"); val range = item.getString("version")
+                require(RegistryClient.validId(dep) && range.length in 1..128)
+                "$dep $range" + if (item.optBoolean("optional")) " (optional)" else ""
+            }
+            val refs = json.getJSONArray("install"); require(refs.length() in 1..64)
+            val plan = (0 until refs.length()).map {
+                val item = refs.getJSONObject(it)
+                val dep = item.getString("id"); val v = item.getString("version")
+                require(RegistryClient.validId(dep) && RegistryClient.validVersion(v))
+                dep to v
+            }
+            require(plan.map { it.first }.distinct().size == plan.size && (id to version) in plan)
+            return RegistryPack(id, version, kind, name, (0 until languages.length()).map { languages.getString(it) }, descriptions, size.toInt(), hash, license, attribution, plan)
+        }
+    }
+}

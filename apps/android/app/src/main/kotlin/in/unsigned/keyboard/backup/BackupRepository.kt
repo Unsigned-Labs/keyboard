@@ -18,6 +18,7 @@ class KeyboardApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         synchronized(UserDataGate.lock) { BackupRepository.recover(this) }
+        PackRepository.recoverInstalls(this)
     }
 }
 
