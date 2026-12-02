@@ -311,6 +311,7 @@ def consonant_letters(scheme, spelling_key):
 ATTESTED_SHARE = 0.7
 PLAUSIBLE = 1e-3
 LABEL_PLAUSIBLE = 0.1
+ENGLISH_KEEP = 0.1
 
 
 def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None, avoid=frozenset(), mined=(),
@@ -328,14 +329,19 @@ def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None, 
     them, still reads those at a few thousandths of its best guess, so a label counts only at
     LABEL_PLAUSIBLE x the best guess or more. Model spellings in `avoid` (English words: a guessed
     `theyre` or `bengla` reads as English, not as the native word) are left out; attested ones
-    are kept."""
+    are kept. Guesses below ENGLISH_KEEP x the best guess don't stand in for left-out English
+    ones; when nothing else is left, the best guess is kept even if it is English."""
     ranked = model.romanize(native, n=n, allowed=allowed)
     top = ranked[0][1] if ranked else 0.0
     attested = list(dict.fromkeys(
         list(attested)
         + [s for s in mined if top and model.score(native, s) >= PLAUSIBLE * top]
         + [s for s in labels if top and model.score(native, s) >= LABEL_PLAUSIBLE * top]))
-    guesses = [(s, p) for s, p in ranked if s not in attested and s not in avoid]
+    guesses = [(s, p) for s, p in ranked if s not in attested and s not in avoid and p >= ENGLISH_KEEP * top]
+    if not guesses and not attested:
+        # Every likely spelling is an English word (मैं: main, man, men): keep the best one rather
+        # than one the model barely believes in ("mn").
+        guesses = [(s, p) for s, p in ranked[:1] if s not in attested]
     best = guesses[0][1] if guesses else 0
     guesses = [(s, p) for s, p in guesses if p >= keep * best][:max(0, max(limit, len(attested)) - len(attested))]
     if not guesses and not attested:

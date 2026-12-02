@@ -89,6 +89,15 @@ class WordListTests(unittest.TestCase):
         shares = romanized.spellings(model, "कम", labels=["km"], keep=0.5, limit=2)
         self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"km": 0.7, "kma": 0.3})
 
+    def test_leaving_out_english_guesses_never_reaches_for_unlikely_ones(self):
+        # मैं: the model's likely spellings main/man/men are English words; the next guess "mn"
+        # is one the model barely believes in, so the best guess stays despite being English.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 85, "mi": 12, "m": 3}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", avoid={"kma", "kmi"}), {"kma": 1.0})
+        # A less likely but still plausible spelling that is not English replaces the English one,
+        # and the unlikely one stays out.
+        self.assertEqual(romanized.spellings(model, "कम", avoid={"kma"}), {"kmi": 1.0})
+
     def test_model_scores_a_spelling_over_all_its_splits(self):
         model = romanized.Model([{("क",): {"k": 1, "ka": 1}, ("म",): {"a": 1, "ma": 1}}, {}, {}, {}])
         # "kama" only splits as ka+ma (0.5 x 0.5); "ka" only as k+a (no empty chunk for म).
