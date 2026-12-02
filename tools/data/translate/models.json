@@ -1,0 +1,134 @@
+{
+  "description": "Translation model packs prepared for the registry by tools/build-translate-packs.py. Weights are never committed or bundled; the operator supplies the upstream files, whose size and SHA-256 must match exactly, and the CTranslate2 conversion must reproduce the recorded output hashes.",
+  "weights_license": "MIT",
+  "weights_license_source": "https://github.com/AI4Bharat/IndicTrans2/blob/main/README.md#license (\"Model checkpoints: MIT\"); Hugging Face model cards license: mit",
+  "attribution": "IndicTrans2 distilled model checkpoints, Copyright (c) AI4Bharat (MIT). Gala et al., IndicTrans2, TMLR 2023. Converted to CTranslate2 by Unsigned Labs.",
+  "models": {
+    "en-indic": {
+      "repository": "https://huggingface.co/ai4bharat/indictrans2-en-indic-dist-200M",
+      "revision": "2cfd0a20057756d756bf3e53528f492afc52f91a",
+      "files": {
+        "LICENSE": {
+          "size": 1128,
+          "sha256": "383258420065a19d9fef0daf00d10792d3f8a5ccf783d94a91f5d6755386615b"
+        },
+        "dict.SRC.json": {
+          "size": 645314,
+          "sha256": "c6f65113581422c8777991d3770123c63447fe63dc5f3e8f4187eeff7553a689"
+        },
+        "dict.TGT.json": {
+          "size": 3390440,
+          "sha256": "f7817850c9e4b99c59fad57d0611c7720f1921f215e6f247cf25d52eff7f1146"
+        },
+        "model.SRC": {
+          "size": 759425,
+          "sha256": "3cedc5cbcc740369b76201942a0f096fec7287fee039b55bdb956f301235b914"
+        },
+        "model.TGT": {
+          "size": 3256903,
+          "sha256": "ac9257c8e76b8b607705b959cc3d075656ea33032f7a974e467b8941df6e98d4"
+        },
+        "model.safetensors": {
+          "size": 1098427592,
+          "sha256": "0039e4304e9889acc5c8350a193311d07aa5399b6d9fb0445e8fde19e3533bb5"
+        }
+      },
+      "architecture": {
+        "encoder_layers": 18,
+        "decoder_layers": 18,
+        "heads": 8,
+        "d_model": 512,
+        "max_positions": 256
+      },
+      "converter": {
+        "ctranslate2": "4.9.1",
+        "quantization": "int8"
+      },
+      "converted": {
+        "model.bin": "76668b11e963c24dfbb76dc82f3f4b0adadfe1108845a655286b97ad33952e88",
+        "config.json": "3e732fbc16f7155d1354f96e746092f95f290d6b0a0cac56e9e4a1dd7ddb13d2",
+        "source_vocabulary.json": "e91000fb59e7eb1373865edfac997d2abc2adb7fa6dca4b20f8109f6b402a624",
+        "target_vocabulary.json": "0615a0c614f6d4d7ee79edf9ed4f75bfbf828f287063a6bd204e99faa6af2f9e"
+      },
+      "packs": [
+        {
+          "id": "in.unsigned.translate.indictrans2.en-indic",
+          "version": "1.0.0",
+          "name": "English to Hindi, Bangla, Assamese (IndicTrans2, 215 MB)",
+          "source_languages": [
+            "en"
+          ],
+          "target_languages": [
+            "hi",
+            "bn",
+            "as"
+          ],
+          "evaluation": "EVAL_EN_INDIC"
+        }
+      ]
+    },
+    "indic-en": {
+      "repository": "https://huggingface.co/ai4bharat/indictrans2-indic-en-dist-200M",
+      "revision": "d66a2122ad6d28184f3dc3797b652bd80ae3f65f",
+      "files": {
+        "LICENSE": {
+          "size": 1128,
+          "sha256": "383258420065a19d9fef0daf00d10792d3f8a5ccf783d94a91f5d6755386615b"
+        },
+        "dict.SRC.json": {
+          "size": 3391208,
+          "sha256": "3d3b180702520742dec423a5a7f7b4e3dad399d69e40ca7df294a1567884bed5"
+        },
+        "dict.TGT.json": {
+          "size": 644755,
+          "sha256": "13c3a162fe655dbe99c790a413675c5d0634cd771fadcefe8d407676a7d1a311"
+        },
+        "model.SRC": {
+          "size": 3256903,
+          "sha256": "ac9257c8e76b8b607705b959cc3d075656ea33032f7a974e467b8941df6e98d4"
+        },
+        "model.TGT": {
+          "size": 759425,
+          "sha256": "3cedc5cbcc740369b76201942a0f096fec7287fee039b55bdb956f301235b914"
+        },
+        "pytorch_model.bin": {
+          "size": 913515337,
+          "sha256": "3a1ffde8f165ef552456958dcb162905f6b380c7873e5c05226106a5c26145f1"
+        }
+      },
+      "architecture": {
+        "encoder_layers": 18,
+        "decoder_layers": 18,
+        "heads": 8,
+        "d_model": 512,
+        "max_positions": 256
+      },
+      "converter": {
+        "ctranslate2": "4.9.1",
+        "quantization": "int8"
+      },
+      "converted": {
+        "model.bin": "183eaa1c2f786206956affcb5693fa6273039cd8ffcced23ac0ed71c2341acd2",
+        "config.json": "3e732fbc16f7155d1354f96e746092f95f290d6b0a0cac56e9e4a1dd7ddb13d2",
+        "source_vocabulary.json": "2c66ca9f850dac615ca1edd4e934de0a60f3068ff5416e0937b79c18465bbf8f",
+        "target_vocabulary.json": "6fee416f3c32efce945f1135c90b9180b696e693822f9ab2b8753a3368b78436"
+      },
+      "packs": [
+        {
+          "id": "in.unsigned.translate.indictrans2.indic-en",
+          "version": "1.0.0",
+          "name": "Hindi, Bangla, Assamese to English (IndicTrans2, 215 MB)",
+          "source_languages": [
+            "hi",
+            "bn",
+            "as"
+          ],
+          "target_languages": [
+            "en"
+          ],
+          "evaluation": "EVAL_INDIC_EN"
+        }
+      ]
+    }
+  }
+}

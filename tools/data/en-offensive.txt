@@ -1,0 +1,7 @@
+# English words flagged possibly_offensive=true in addition to the LDNOOBW list (tools/build-english-dictionary.py).
+bullshit
+fuck
+fucker
+fucking
+motherfucker
+shit

@@ -7,9 +7,31 @@ description = "Rust transliteration engine for Indian languages"
 license = "MIT"
 
 [dependencies]
+icu_properties = "2.4.0"
+regex = "1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+unicode-normalization = "0.1.26"
+unicode-segmentation = "=1.13.3"
 unsigned-resource-format = { path = "../crates/resource-format" }
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[features]
+# Tests that pin real typing output read the out-of-git default packs from $UNSIGNED_PACK_SOURCES
+# (`cargo test --features pack-sources`). Without the feature only the committed synthetic
+# fixtures (fixtures/packs) are used.
+pack-sources = []
+
+[[test]]
+name = "parity"
+required-features = ["pack-sources"]
+
+[[test]]
+name = "gesture"
+required-features = ["pack-sources"]
+
+[[test]]
+name = "language_data"
+required-features = ["pack-sources"]

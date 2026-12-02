@@ -1,0 +1,51 @@
+{
+  "consonants": {
+    "क": [
+      "k"
+    ],
+    "द": [
+      "d"
+    ],
+    "त": [
+      "t"
+    ],
+    "न": [
+      "n"
+    ],
+    "म": [
+      "m"
+    ]
+  },
+  "vowels": {
+    "अ": [
+      "a"
+    ],
+    "इ": [
+      "i"
+    ],
+    "ओ": [
+      "o"
+    ]
+  },
+  "vowel_marks": {
+    "": [
+      "a"
+    ],
+    "ि": [
+      "i"
+    ],
+    "ो": [
+      "o"
+    ]
+  },
+  "special_char": {},
+  "digits": {},
+  "exceptions": {
+    "special_combinations": {
+      "tk": "त्क"
+    },
+    "joined_consonants_before": {},
+    "joined_consonants_after": {},
+    "explicit_holonto": "्"
+  }
+}

@@ -1,0 +1,8 @@
+dictionary=main:hi,locale=hi,description=Synthetic test fixture,version=1
+ word=कमन,f=200
+  bigram=मदि,f=128
+ word=कम,f=150
+ word=मदि,f=120
+ word=नोक,f=100
+ word=दिन,f=90,possibly_offensive=true
+ word=तिक,f=80,not_a_word=true

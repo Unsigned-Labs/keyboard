@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="SearchPreference">
+        <attr name="android:key" />
+        <attr name="android:title" />
+        <attr name="android:summary" />
+        <attr name="android:entries" />
+    </declare-styleable>
+</resources>

@@ -87,7 +87,7 @@
     <string name="settings_resource_restore_imported">Your imported file will be kept. The newer version will be used if both are available.</string>
     <string name="settings_personal_dictionary">Personal dictionary</string>
     <string name="settings_personal_summary">Add or remove words for English and phonetic suggestions</string>
-    <string name="settings_personal_intro">Words stay on this device and are kept separately for each language and script. The keyboard doesn’t learn words automatically.</string>
+    <string name="settings_personal_intro">Words stay on this device and are kept separately for each language and script. Words you type are also learned here unless On-device learning is off; tap a learned word to remove it.</string>
     <string name="settings_personal_scope">%1$s · %2$s</string>
     <string name="settings_personal_add">Add word</string>
     <string name="settings_personal_word">Word</string>

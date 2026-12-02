@@ -9,12 +9,9 @@ from gi import require_version
 require_version('IBus', '1.0')
 from gi.repository import IBus, GLib
 
-# IBus engine name -> input method pack id.
-INPUT_METHODS = {
-    "unsigned-assamese": "in.unsigned.input.as.phonetic",
-    "unsigned-bangla": "in.unsigned.input.bn.phonetic",
-    "unsigned-hindi": "in.unsigned.input.hi.phonetic",
-}
+# IBus engines are named "unsigned:<input method pack id>"; the Rust engine lists them from the
+# installed packs (see `ibus-engine-unsigned --ibus-xml`).
+ENGINE_PREFIX = "unsigned:"
 
 SELECT_KEYS = {getattr(IBus, f"KEY_{n}"): n - 1 for n in range(1, 10)}
 
@@ -68,6 +65,15 @@ class Backend:
 BACKEND = Backend()
 
 
+def input_methods():
+    """Installed typing methods, from the engine."""
+    reply = BACKEND.ask("LIST")
+    try:
+        return json.loads(reply.split(" ", 1)[1])
+    except (IndexError, ValueError):
+        return []
+
+
 class UnsignedEngine(IBus.Engine):
     """Transliterating input method with dictionary suggestions."""
 
@@ -83,7 +89,7 @@ class UnsignedEngine(IBus.Engine):
             name = self.get_name()
         except Exception:
             name = ""
-        return INPUT_METHODS.get(name, INPUT_METHODS["unsigned-assamese"])
+        return name[len(ENGINE_PREFIX):] if name.startswith(ENGINE_PREFIX) else ""
 
     def _refresh(self):
         if not self.buffer:
@@ -214,13 +220,8 @@ class IMApp:
         self.bus.connect("disconnected", self._bus_disconnected_cb)
         self.factory = IBus.Factory.new(self.bus.get_connection())
 
-        # Register engines
-        self.factory.add_engine("unsigned-assamese",
-                               UnsignedEngine.__gtype__)
-        self.factory.add_engine("unsigned-bangla",
-                               UnsignedEngine.__gtype__)
-        self.factory.add_engine("unsigned-hindi",
-                               UnsignedEngine.__gtype__)
+        for im in input_methods():
+            self.factory.add_engine(ENGINE_PREFIX + im["id"], UnsignedEngine.__gtype__)
 
         if exec_by_ibus:
             self.bus.request_name("in.unsigned.IBus.Unsigned", 0)
@@ -228,9 +229,7 @@ class IMApp:
             self.bus.register_component(self._get_component())
 
     def _get_component(self):
-        """Create IBus component description"""
-        engine_dir = os.path.dirname(__file__)
-
+        """Component for running outside ibus-daemon (development)."""
         component = IBus.Component.new(
             "in.unsigned.IBus.Unsigned",
             "Unsigned Keyboard",
@@ -241,46 +240,10 @@ class IMApp:
             sys.argv[0],
             "unsigned-keyboard"
         )
-
-        # Assamese engine
-        assamese = IBus.EngineDesc.new(
-            "unsigned-assamese",
-            "Assamese (Unsigned)",
-            "Assamese transliteration input method",
-            "as",
-            "MIT",
-            "Unsigned Labs",
-            "",
-            "as"
-        )
-        component.add_engine(assamese)
-
-        # Bangla engine
-        bangla = IBus.EngineDesc.new(
-            "unsigned-bangla",
-            "Bangla (Unsigned)",
-            "Bangla transliteration input method",
-            "bn",
-            "MIT",
-            "Unsigned Labs",
-            "",
-            "bn"
-        )
-        component.add_engine(bangla)
-
-        # Hindi engine
-        hindi = IBus.EngineDesc.new(
-            "unsigned-hindi",
-            "Hindi (Unsigned)",
-            "Hindi transliteration input method",
-            "hi",
-            "MIT",
-            "Unsigned Labs",
-            "",
-            "hi"
-        )
-        component.add_engine(hindi)
-
+        for im in input_methods():
+            component.add_engine(IBus.EngineDesc.new(
+                ENGINE_PREFIX + im["id"], f"{im['name']} (Unsigned)", im["id"],
+                im.get("language") or "", "MIT", "Unsigned Labs", "input-keyboard", "us"))
         return component
 
     def _bus_disconnected_cb(self, bus):

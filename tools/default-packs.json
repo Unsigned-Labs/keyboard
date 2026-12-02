@@ -1,0 +1,93 @@
+{
+  "packs": [
+    "in.unsigned.cldr",
+    "in.unsigned.dictionary.as",
+    "in.unsigned.dictionary.as.latin",
+    "in.unsigned.dictionary.bn",
+    "in.unsigned.dictionary.bn.latin",
+    "in.unsigned.dictionary.en",
+    "in.unsigned.dictionary.hi",
+    "in.unsigned.dictionary.hi.latin",
+    "in.unsigned.emoji",
+    "in.unsigned.emoji.annotations.as",
+    "in.unsigned.emoji.annotations.bn",
+    "in.unsigned.emoji.annotations.en",
+    "in.unsigned.emoji.annotations.hi",
+    "in.unsigned.input.as.latin",
+    "in.unsigned.input.as.native",
+    "in.unsigned.input.as.phonetic",
+    "in.unsigned.input.bn.latin",
+    "in.unsigned.input.bn.native",
+    "in.unsigned.input.bn.phonetic",
+    "in.unsigned.input.en",
+    "in.unsigned.input.hi.latin",
+    "in.unsigned.input.hi.native",
+    "in.unsigned.input.hi.phonetic",
+    "in.unsigned.kaomoji",
+    "in.unsigned.layout.as.native",
+    "in.unsigned.layout.bn.native",
+    "in.unsigned.layout.email",
+    "in.unsigned.layout.hi.native",
+    "in.unsigned.layout.pad.decimal",
+    "in.unsigned.layout.pad.decimal-signed",
+    "in.unsigned.layout.pad.numeric",
+    "in.unsigned.layout.pad.numeric-signed",
+    "in.unsigned.layout.pad.tel",
+    "in.unsigned.layout.password",
+    "in.unsigned.layout.qwerty",
+    "in.unsigned.layout.symbols",
+    "in.unsigned.layout.url",
+    "in.unsigned.theme.dark",
+    "in.unsigned.theme.light",
+    "in.unsigned.transliteration.as",
+    "in.unsigned.transliteration.bn",
+    "in.unsigned.transliteration.hi"
+  ],
+  "unremovable": [
+    "in.unsigned.cldr",
+    "in.unsigned.emoji",
+    "in.unsigned.layout.email",
+    "in.unsigned.layout.pad.decimal",
+    "in.unsigned.layout.pad.decimal-signed",
+    "in.unsigned.layout.pad.numeric",
+    "in.unsigned.layout.pad.numeric-signed",
+    "in.unsigned.layout.pad.tel",
+    "in.unsigned.layout.password",
+    "in.unsigned.layout.qwerty",
+    "in.unsigned.layout.symbols",
+    "in.unsigned.layout.url",
+    "in.unsigned.theme.dark",
+    "in.unsigned.theme.light"
+  ],
+  "platforms": {
+    "android": {
+      "default_input_method": "in.unsigned.input.en"
+    },
+    "web": {
+      "default_input_method": "in.unsigned.input.as.phonetic",
+      "exclude_kinds": [
+        "emoji",
+        "emoji_annotations",
+        "kaomoji"
+      ]
+    },
+    "extension": {
+      "default_input_method": "in.unsigned.input.as.phonetic",
+      "exclude_kinds": [
+        "emoji",
+        "emoji_annotations",
+        "kaomoji",
+        "theme"
+      ]
+    },
+    "linux": {
+      "default_input_method": "in.unsigned.input.as.phonetic",
+      "exclude_kinds": [
+        "emoji",
+        "emoji_annotations",
+        "kaomoji",
+        "theme"
+      ]
+    }
+  }
+}

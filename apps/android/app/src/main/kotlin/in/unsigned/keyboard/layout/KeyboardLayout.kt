@@ -5,9 +5,22 @@ import `in`.unsigned.keyboard.theme.KeyVisualStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_METHOD }
+enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_METHOD, EMOJI, ARROW }
 
 enum class LayoutInput { LATIN, DIRECT }
+
+/** What a layout pack is for (the manifest's `layout.role`). */
+enum class LayoutRole(val id: String) {
+    LETTERS("letters"), SYMBOLS("symbols"), NUMERIC("numeric"), NUMERIC_SIGNED("numeric_signed"),
+    DECIMAL("decimal"), DECIMAL_SIGNED("decimal_signed"), TEL("tel"), EMAIL("email"), URL("url"), PASSWORD("password");
+
+    /** Pads replace the whole keyboard; no digit row or hints are added. */
+    val isPad: Boolean get() = this in setOf(NUMERIC, NUMERIC_SIGNED, DECIMAL, DECIMAL_SIGNED, TEL)
+
+    companion object {
+        fun of(id: String?): LayoutRole = entries.firstOrNull { it.id == id } ?: LETTERS
+    }
+}
 
 data class Key(
     val label: String,
@@ -54,22 +67,29 @@ data class KeyboardLayout(
     val name: String,
     val input: LayoutInput,
     val consonants: Set<String>,
-    val pages: List<LayoutPage>
+    val pages: List<LayoutPage>,
+    /** The script's digits 0 to 9, or empty for Latin digits. */
+    val digits: List<String> = emptyList(),
+    val role: LayoutRole = LayoutRole.LETTERS,
+    /** Marker output must pass through the shared direct-edit runtime. */
+    val hasTransforms: Boolean = false
 ) {
     fun page(id: String?): LayoutPage = pages.firstOrNull { it.id == id } ?: pages.first()
 
     val maxRows: Int get() = pages.maxOf { it.rows.size }
 
     companion object {
-        /** Builds a layout from a keyboard_layout pack already validated by the engine. */
-        fun fromPackJson(id: String, pack: JSONObject): KeyboardLayout {
-            val layout = pack.getJSONObject("layout")
+        /** Builds a layout from the engine's projection of a keyboard_layout pack (CLDR XML). */
+        fun fromLayoutJson(id: String, layout: JSONObject): KeyboardLayout {
             val consonants = layout.optJSONObject("composition")?.optJSONArray("consonants")
             return KeyboardLayout(
                 id = id,
                 name = layout.getString("name"),
                 input = if (layout.getString("input") == "direct") LayoutInput.DIRECT else LayoutInput.LATIN,
+                role = LayoutRole.of(layout.str("role")),
                 consonants = consonants.strings().toSet(),
+                hasTransforms = (layout.optJSONObject("composition")?.optJSONArray("transforms")?.length() ?: 0) > 0,
+                digits = layout.optJSONArray("digits").strings(),
                 pages = layout.getJSONArray("pages").objects().map { page ->
                     LayoutPage(
                         id = page.getString("id"),
@@ -105,53 +125,49 @@ data class KeyboardLayout(
     }
 }
 
-/** Numbers and symbols pages shared by every layout. */
-object SymbolPages {
-    private fun chars(s: String) = s.map { Key(label = it.toString(), output = it.toString()) }
+/**
+ * Adds digits to the first page: a number row above the letters, or else (with [hints]) each
+ * digit as the first long-press alternative of the top row's first ten keys. Script digits come
+ * first, with the Latin digit after them.
+ */
+fun KeyboardLayout.withDigits(numberRow: Boolean, hints: Boolean): KeyboardLayout {
+    if (!numberRow && !hints) return this
+    val latin = (1..10).map { (it % 10).toString() }
+    val script = digits.takeIf { it.size == 10 }?.let { d -> (1..10).map { d[it % 10] } }
+    fun alternates(i: Int) = if (script == null) listOf(latin[i]) else listOf(script[i], latin[i])
+    val first = pages.first()
+    val rows = if (numberRow) {
+        val row = (script ?: latin).mapIndexed { i, d -> Key(d, output = d, longPress = alternates(i).drop(1)) }
+        listOf(KeyRow(row)) + first.rows
+    } else {
+        var next = 0
+        val top = first.rows.first()
+        val keys = top.keys.map { key ->
+            if (key.action != null || next >= 10) key
+            else key.copy(longPress = (alternates(next++) + key.longPress).distinct())
+        }
+        listOf(top.copy(keys = keys)) + first.rows.drop(1)
+    }
+    return copy(pages = listOf(first.copy(rows = rows)) + pages.drop(1))
+}
 
-    private fun bottomRow(toggleLabel: String) = KeyRow(
-        listOf(
-            Key(label = toggleLabel, action = KeyAction.SYMBOLS, width = 1.5f),
-            Key(label = "🌐", action = KeyAction.NEXT_INPUT_METHOD),
-            Key(label = ",", output = ","),
-            Key(label = "", action = KeyAction.SPACE, width = 4f),
-            Key(label = ".", output = "."),
-            Key(label = "↵", action = KeyAction.ENTER, width = 1.5f)
-        )
-    )
+/** Puts an emoji key right after the space bar on every page, taking one unit from the space bar. */
+fun KeyboardLayout.withEmojiKey(enabled: Boolean): KeyboardLayout {
+    if (!enabled) return this
+    return copy(pages = pages.map { page ->
+        page.copy(rows = page.rows.map { row ->
+            val space = row.keys.indexOfFirst { it.action == KeyAction.SPACE && it.width >= 3f }
+            if (space < 0 || row.keys.any { it.action == KeyAction.EMOJI }) row else row.copy(keys = row.keys.flatMapIndexed { i, key ->
+                if (i == space) listOf(key.copy(width = key.width - 1f), Key("", action = KeyAction.EMOJI)) else listOf(key)
+            })
+        })
+    })
+}
 
-    val layout = KeyboardLayout(
-        id = "symbols",
-        name = "Symbols",
-        input = LayoutInput.LATIN,
-        consonants = emptySet(),
-        pages = listOf(
-            LayoutPage(
-                "numbers",
-                listOf(
-                    KeyRow(chars("1234567890")),
-                    KeyRow(chars("@#\$%&-+()")),
-                    KeyRow(
-                        listOf(Key(label = "=\\<", action = KeyAction.PAGE, target = "symbols", width = 1.5f)) +
-                            chars("*\"':;!?") +
-                            listOf(Key(label = "⌫", action = KeyAction.DELETE, width = 1.5f))
-                    ),
-                    bottomRow("ABC")
-                )
-            ),
-            LayoutPage(
-                "symbols",
-                listOf(
-                    KeyRow(chars("[]{}#%^*+=")),
-                    KeyRow(chars("_\\|~<>€£¥₹")),
-                    KeyRow(
-                        listOf(Key(label = "?123", action = KeyAction.PAGE, target = "numbers", width = 1.5f)) +
-                            chars(".,?!'\"`") +
-                            listOf(Key(label = "⌫", action = KeyAction.DELETE, width = 1.5f))
-                    ),
-                    bottomRow("ABC")
-                )
-            )
-        )
-    )
+/** Adds a row of ← ↑ ↓ → keys below the first page. */
+fun KeyboardLayout.withArrowRow(enabled: Boolean): KeyboardLayout {
+    if (!enabled) return this
+    val row = KeyRow(listOf("left", "up", "down", "right").map { Key("", action = KeyAction.ARROW, target = it) })
+    val first = pages.first()
+    return copy(pages = listOf(first.copy(rows = first.rows + row)) + pages.drop(1))
 }

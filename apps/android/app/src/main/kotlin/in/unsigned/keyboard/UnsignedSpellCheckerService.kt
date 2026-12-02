@@ -6,6 +6,7 @@ import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.packs.PackRepository
+import org.json.JSONObject
 
 /** Optional Android system checker. It never learns; unsupported text is not marked as a typo. */
 class UnsignedSpellCheckerService : SpellCheckerService() {
@@ -17,19 +18,17 @@ class UnsignedSpellCheckerService : SpellCheckerService() {
         override fun onGetSuggestions(textInfo: TextInfo?, suggestionsLimit: Int): SuggestionsInfo {
             val text = textInfo?.text ?: return neutral()
             val sessionLocale = locale.orEmpty()
-            if (!isEnglishSpellLocale(sessionLocale) || prefs.getBoolean(PREF_INCOGNITO, false)
-            ) return neutral()
-
-            val dictionary = PackRepository.englishDictionary(this@UnsignedSpellCheckerService, "in.unsigned.dictionary.en")
-                ?: return neutral()
-            val result = dictionary.spell(text, sessionLocale, suggestionsLimit)
-            val attribute = when (result.status) {
-                Spelling.NEUTRAL -> return neutral()
-                Spelling.IN_DICTIONARY -> SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY
-                Spelling.TYPO -> SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO
+            if (prefs.getBoolean(PREF_INCOGNITO, false)) return neutral()
+            PackRepository.ensureLoaded(this@UnsignedSpellCheckerService)
+            val result = JSONObject(Engine.spell(sessionLocale, text, suggestionsLimit))
+            val attribute = when (result.getString("status")) {
+                "in_dictionary" -> SuggestionsInfo.RESULT_ATTR_IN_THE_DICTIONARY
+                "typo" -> SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO
+                else -> return neutral()
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && supportedAttributes and attribute == 0) return neutral()
-            return SuggestionsInfo(attribute, result.suggestions.toTypedArray())
+            val suggestions = result.getJSONArray("suggestions")
+            return SuggestionsInfo(attribute, (0 until suggestions.length()).map(suggestions::getString).toTypedArray())
         }
     }
 

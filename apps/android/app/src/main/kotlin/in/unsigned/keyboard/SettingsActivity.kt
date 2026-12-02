@@ -8,16 +8,31 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.packs.ImportPlan
 import `in`.unsigned.keyboard.packs.PackRepository
-import `in`.unsigned.keyboard.settings.ConfigureFragment
+import `in`.unsigned.keyboard.settings.BackupRestoreFragment
+import `in`.unsigned.keyboard.settings.HomeSettingsFragment
+import `in`.unsigned.keyboard.settings.KeysFeedbackSettingsFragment
 import `in`.unsigned.keyboard.settings.LanguageResourcesFragment
+import `in`.unsigned.keyboard.settings.LanguagesSettingsFragment
+import `in`.unsigned.keyboard.settings.LookLayoutSettingsFragment
 import `in`.unsigned.keyboard.settings.PersonalDictionaryFragment
+import `in`.unsigned.keyboard.settings.PrivacyClipboardSettingsFragment
 import `in`.unsigned.keyboard.settings.RefreshableSettings
+import `in`.unsigned.keyboard.settings.RegistryFragment
+import `in`.unsigned.keyboard.settings.SettingsPalette
+import `in`.unsigned.keyboard.settings.SettingsSearchFragment
+import `in`.unsigned.keyboard.settings.ThemeEditorFragment
+import `in`.unsigned.keyboard.settings.ThemesFragment
+import `in`.unsigned.keyboard.settings.ToolbarActionsFragment
+import `in`.unsigned.keyboard.settings.TranslateSettingsFragment
+import `in`.unsigned.keyboard.settings.TypingSettingsFragment
+import `in`.unsigned.keyboard.settings.VoiceSettingsFragment
 import `in`.unsigned.keyboard.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,23 +53,32 @@ class SettingsActivity : AppCompatActivity() {
         AppTheme.apply(delegate, AppTheme.savedMode(this))
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportFragmentManager.addOnBackStackChangedListener(::updateTitle)
-        updateTitle()
+        applySystemBars()
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .setReorderingAllowed(true)
-                .replace(R.id.settings_container, ConfigureFragment())
+                .replace(R.id.settings_container, HomeSettingsFragment())
                 .commit()
             importFromIntent(intent)
+            openPage(intent)
         }
+    }
+
+    private fun applySystemBars() {
+        val palette = SettingsPalette.of(this)
+        window.statusBarColor = palette.canvas
+        window.navigationBarColor = palette.canvas
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !palette.dark
+        controller.isAppearanceLightNavigationBars = !palette.dark
     }
 
     override fun onStart() {
         super.onStart()
         prefs.registerOnSharedPreferenceChangeListener(onThemeChanged)
         AppTheme.apply(delegate, AppTheme.savedMode(this))
+        applySystemBars()
     }
 
     override fun onStop() {
@@ -70,6 +94,13 @@ class SettingsActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         importFromIntent(intent)
+        openPage(intent)
+    }
+
+    private fun openPage(intent: Intent?) = when (intent?.getStringExtra(EXTRA_PAGE)) {
+        PAGE_VOICE -> showVoice()
+        PAGE_TRANSLATE -> showTranslate()
+        else -> {}
     }
 
     private fun importFromIntent(intent: Intent?) {
@@ -89,21 +120,19 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun showImportPlan(plan: ImportPlan) {
-        if (plan.replacements.isEmpty() && plan.warnings.isEmpty()) {
+        if (!plan.needsConfirmation) {
             installImport(plan, false)
             return
         }
-        val replacing = plan.replacements.isNotEmpty()
-        val changes = plan.replacements.map { existing ->
-            val incoming = plan.resources.first { it.id == existing.id }
-            getString(R.string.settings_resource_replace_item, existing.name, existing.id, existing.version, incoming.version)
+        val changes = plan.packs.filter { it.replaces != null && it.status != "same" }.map { incoming ->
+            getString(R.string.settings_resource_replace_item, incoming.name, incoming.id, incoming.replaces.orEmpty(), incoming.version)
         }
         importDialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (replacing) R.string.settings_resource_replace_title else R.string.settings_resource_warnings_title)
-            .setMessage((changes + plan.warnings).joinToString("\n\n"))
+            .setTitle(R.string.settings_resource_replace_title)
+            .setMessage(changes.joinToString("\n\n"))
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(if (replacing) R.string.settings_resource_replace else R.string.settings_resource_confirm_install) { _, _ ->
-                installImport(plan, replacing)
+            .setPositiveButton(R.string.settings_resource_replace) { _, _ ->
+                installImport(plan, true)
             }
             .show()
     }
@@ -112,7 +141,7 @@ class SettingsActivity : AppCompatActivity() {
         importJob = lifecycleScope.launch {
             withContext(Dispatchers.IO) { PackRepository.install(applicationContext, plan, confirmed) }
                 .onSuccess { installed ->
-                    val message = if (plan.bundle) {
+                    val message = if (installed.size != 1) {
                         resources.getQuantityString(R.plurals.settings_resource_bundle_toast, installed.size, installed.size)
                     } else {
                         getString(R.string.settings_resource_imported_toast, installed.single().name)
@@ -139,9 +168,53 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun showLanguages() = openSettingsPage(LanguagesSettingsFragment(), "languages")
+    internal fun showLookLayout() = openSettingsPage(LookLayoutSettingsFragment(), "look")
+    internal fun showTyping() = openSettingsPage(TypingSettingsFragment(), "typing")
+    internal fun showKeysFeedback() = openSettingsPage(KeysFeedbackSettingsFragment(), "keys")
+    internal fun showPrivacyClipboard() = openSettingsPage(PrivacyClipboardSettingsFragment(), "privacy")
+    internal fun showBackupRestore() = openSettingsPage(BackupRestoreFragment(), "backup_restore")
+    internal fun showThemes() = openSettingsPage(ThemesFragment(), "themes")
+
+    internal fun showThemeEditor(base: String?) {
+        openSettingsPage(ThemeEditorFragment().apply {
+            arguments = Bundle().apply { putString("base", base) }
+        }, "theme_editor")
+    }
+
+    internal fun showSettingsSearch() = openSettingsPage(SettingsSearchFragment(), "search")
+
+    internal fun showSearchTarget(page: String, key: String) {
+        val fragment: Fragment = when (page) {
+            "languages" -> LanguagesSettingsFragment()
+            "look" -> LookLayoutSettingsFragment()
+            "typing" -> TypingSettingsFragment()
+            "keys" -> KeysFeedbackSettingsFragment()
+            "privacy" -> PrivacyClipboardSettingsFragment()
+            "resources" -> LanguageResourcesFragment()
+            "backup" -> BackupRestoreFragment()
+            "toolbar" -> ToolbarActionsFragment()
+            "voice" -> VoiceSettingsFragment()
+            "translate" -> TranslateSettingsFragment()
+            "themes" -> ThemesFragment()
+            "personal_dictionary" -> PersonalDictionaryFragment()
+            else -> HomeSettingsFragment()
+        }
+        fragment.arguments = Bundle().apply { putString("search_key", key) }
+        openSettingsPage(fragment, page)
+    }
+
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
 
+    /** [kind]: show only that registry kind (voice models from Voice typing settings). */
+    internal fun showRegistry(kind: String? = null) = openSettingsPage(RegistryFragment().apply {
+        arguments = Bundle().apply { putString(RegistryFragment.ARG_KIND, kind) }
+    }, "registry")
+
+    internal fun showVoice() = openSettingsPage(VoiceSettingsFragment(), "voice")
+    internal fun showTranslate() = openSettingsPage(TranslateSettingsFragment(), "translate")
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
+    internal fun showToolbarActions() = openSettingsPage(ToolbarActionsFragment(), "toolbar_actions")
 
     private fun openSettingsPage(fragment: Fragment, name: String) {
         supportFragmentManager.beginTransaction()
@@ -151,17 +224,9 @@ class SettingsActivity : AppCompatActivity() {
             .commit()
     }
 
-    private fun updateTitle() {
-        val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
-            is LanguageResourcesFragment -> R.string.settings_resources
-            is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
-            else -> R.string.settings_configure
-        }
-        supportActionBar?.setTitle(title)
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        onBackPressedDispatcher.onBackPressed()
-        return true
+    companion object {
+        const val EXTRA_PAGE = "in.unsigned.keyboard.extra.PAGE"
+        const val PAGE_VOICE = "voice"
+        const val PAGE_TRANSLATE = "translate"
     }
 }

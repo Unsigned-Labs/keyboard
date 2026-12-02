@@ -1,0 +1,32 @@
+{
+  "description": "Voice model packs prepared for the registry by tools/build-voice-packs.py. Weights are never committed or bundled; the operator supplies the upstream files, whose size and SHA-256 must match exactly.",
+  "upstream": {
+    "repository": "https://huggingface.co/ggerganov/whisper.cpp",
+    "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "weights_license": "MIT",
+    "weights_license_source": "https://github.com/openai/whisper/blob/86098128c0b4f24f0e2aa2994de830614b474227/LICENSE (README: code and model weights are released under the MIT License)",
+    "quantization": "q8_0 files reproduce byte-for-byte with whisper-quantize from whisper.cpp b028db2ee0a4cba654c1699b0f5400d515227365, the commit bindings/voice/deps.cmake pins"
+  },
+  "packs": [
+    {
+      "id": "in.unsigned.voice.whisper.tiny",
+      "version": "1.0.0",
+      "name": "Whisper tiny (8-bit, 44 MB)",
+      "source": "ggml-tiny-q8_0.bin",
+      "size": 43537433,
+      "sha256": "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca",
+      "languages": ["en"],
+      "evaluation": "FLEURS en_us first 20 test utterances: mean WER 0.165. Hindi, Bangla and Assamese were also measured and are not offered: output was romanised or in the wrong script (see docs/voice.md)."
+    },
+    {
+      "id": "in.unsigned.voice.whisper.base",
+      "version": "1.0.0",
+      "name": "Whisper base (8-bit, 82 MB)",
+      "source": "ggml-base-q8_0.bin",
+      "size": 81768585,
+      "sha256": "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9",
+      "languages": ["en"],
+      "evaluation": "FLEURS en_us first 20 test utterances: mean WER 0.115. Hindi, Bangla and Assamese were also measured and are not offered: output was romanised or in the wrong script (see docs/voice.md)."
+    }
+  ]
+}

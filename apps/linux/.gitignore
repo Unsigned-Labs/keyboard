@@ -4,3 +4,7 @@ Cargo.lock
 # Package artifacts
 package/
 *.tar.gz
+
+# Built by build.sh
+packs/
+__pycache__/

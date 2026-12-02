@@ -1,0 +1,17 @@
+{
+  "description": "Pinned inputs of tools/build-scheme-spellings.py (loose spellings of the Assamese, Bangla and Hindi transliteration schemes). Nothing here is committed data: the generator downloads these files (or takes local copies from --downloads), checks size and SHA-256, and writes the schemes in $UNSIGNED_PACK_SOURCES.",
+  "cldr": {
+    "name": "Unicode CLDR transforms",
+    "repository": "https://github.com/unicode-org/cldr",
+    "release": "release-49",
+    "commit": "96e54b273d2da4ec6fbad350ba19ff23fa24a588",
+    "license": "Unicode-3.0",
+    "license_source": "https://github.com/unicode-org/cldr/blob/96e54b273d2da4ec6fbad350ba19ff23fa24a588/LICENSE",
+    "files": {
+      "LICENSE": {"url": "https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/LICENSE", "size": 3193, "sha256": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804"},
+      "InterIndic-Latin.xml": {"url": "https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/transforms/InterIndic-Latin.xml", "size": 11322, "sha256": "eba69758af36ead84ffac57b53670ed5e85c08e510ea9465a8237fe99084b247"},
+      "Bengali-InterIndic.xml": {"url": "https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/transforms/Bengali-InterIndic.xml", "size": 3504, "sha256": "3b50b59c884259dddbf5442a3ffef116388ef54f902998a13c269fcbb0708b30"},
+      "Devanagari-InterIndic.xml": {"url": "https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/transforms/Devanagari-InterIndic.xml", "size": 3904, "sha256": "d50781a28a82ddb3b6b6bd6d8d90880ef30e275fbaf8f9a70232d7aa6c693d80"}
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "format_version": 2,
+  "id": "org.example.input.latin",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "Latin (fixture)",
+  "language": "en",
+  "script": "Latn",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "org.example.layout.letters",
+      "version": "^1.0.0"
+    },
+    {
+      "id": "org.example.dictionary.latin",
+      "version": "^1.0.0",
+      "optional": true
+    }
+  ],
+  "input_method": {
+    "name": "Latin (fixture)",
+    "short_label": "L",
+    "layout": "org.example.layout.letters",
+    "dictionary": "org.example.dictionary.latin"
+  }
+}

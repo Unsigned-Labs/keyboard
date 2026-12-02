@@ -1,0 +1,24 @@
+{
+  "format_version": 2,
+  "id": "org.example.dictionary.latin",
+  "kind": "dictionary",
+  "version": "1.0.0",
+  "name": "Latin dictionary (fixture)",
+  "language": "en",
+  "script": "Latn",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "words.combined",
+      "sha256": "7dd258a3bf8b08760bce61eecee03fe8dff60ff4d812f3f4bfe6e00d93263e07",
+      "size": 249
+    }
+  ],
+  "dictionary": {
+    "frequency_scale": 0.02
+  }
+}
