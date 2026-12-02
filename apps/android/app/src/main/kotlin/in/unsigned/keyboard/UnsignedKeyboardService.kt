@@ -47,6 +47,17 @@ import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
 import `in`.unsigned.keyboard.theme.KeyboardTheme
+import `in`.unsigned.keyboard.panels.VoicePanel
+import `in`.unsigned.keyboard.voice.DEFAULT_SILENCE_MS
+import `in`.unsigned.keyboard.voice.PREF_VOICE_LANGUAGE
+import `in`.unsigned.keyboard.voice.PREF_VOICE_SILENCE_MS
+import `in`.unsigned.keyboard.voice.VoiceInput
+import `in`.unsigned.keyboard.voice.VoiceModels
+import `in`.unsigned.keyboard.voice.VoicePermissionActivity
+import `in`.unsigned.keyboard.voice.VoiceTarget
+import `in`.unsigned.keyboard.voice.voiceBlockedReason
+import `in`.unsigned.keyboard.voice.voiceInsertion
+import `in`.unsigned.keyboard.voice.voiceLanguage
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -59,6 +70,10 @@ class UnsignedKeyboardService : InputMethodService() {
     private var mediaPanel: MediaPanel? = null
     private var clipboardPanel: ClipboardPanel? = null
     private var editPanel: EditPanel? = null
+    private var voicePanel: VoicePanel? = null
+    private var voice: VoiceInput? = null
+    /** Changes whenever an input session starts or ends, so a late transcript can't land elsewhere. */
+    private var inputGeneration = 0L
     private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
@@ -295,6 +310,8 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
+        cancelVoice()
+        inputGeneration++
         inputSession = true
         hardwareSession = false
         hardware.resetSession()
@@ -428,6 +445,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun hidePanel() {
+        if (voicePanel?.parent === panelFrame && panelFrame.visibility == View.VISIBLE) voice?.cancel()
         endSearch()
         if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
         mediaPanel?.dismissPopups()
@@ -684,6 +702,8 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        voice?.release()
+        voice = null
         runCatching { clipboardManager?.removePrimaryClipChangedListener(clipChanged) }
         super.onDestroy()
     }
@@ -789,6 +809,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        cancelVoice()
         if (::keyboardView.isInitialized) keyboardView.cancelGesture()
         clearSwipe()
         resetDirectContext()
@@ -810,6 +831,8 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        cancelVoice()
+        inputGeneration++
         inputSession = false
         hardwareSession = false
         hardware.resetSession()
@@ -859,6 +882,9 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        // A recording never survives the view being rebuilt (rotation, theme, size).
+        cancelVoice()
+        voicePanel = null
         // InputMethodService recreates its window frames; do not reparent a cached old tree.
         inputRoot = null
         hardwareStrip = null
@@ -928,7 +954,11 @@ class UnsignedKeyboardService : InputMethodService() {
             UnsignedKeyboardView.ToolbarItem(
                 action.id, getString(action.label), action.icon,
                 active = action == ToolbarAction.INCOGNITO && incognito,
-                enabled = action != ToolbarAction.INCOGNITO || !incognitoRequired
+                enabled = when (action) {
+                    ToolbarAction.INCOGNITO -> !incognitoRequired
+                    ToolbarAction.VOICE -> voiceBlocked() == null
+                    else -> true
+                }
             )
         })
     }
@@ -944,9 +974,69 @@ class UnsignedKeyboardService : InputMethodService() {
             ToolbarAction.EDIT -> showEditPanel()
             ToolbarAction.UNDO -> editCommand(EditCommand.UNDO, false)
             ToolbarAction.REDO -> editCommand(EditCommand.REDO, false)
+            ToolbarAction.VOICE -> startVoice()
             else -> {}
         }
     }
+
+    private fun voiceBlocked(): String? =
+        voiceBlockedReason(currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL, incognito)
+            ?: if (!inputSession) "No text field is active" else null
+
+    private fun voiceTarget() = currentInputEditorInfo.let { VoiceTarget(inputGeneration, it?.packageName, it?.fieldId ?: 0, it?.inputType ?: 0) }
+
+    private val voiceListener = object : VoiceInput.Listener {
+        override fun onVoiceState(state: VoiceInput.State) {
+            val panel = voicePanel ?: return
+            if (state == VoiceInput.State.Idle) return
+            if (panel.parent === panelFrame && panelFrame.visibility == View.VISIBLE) panel.show(state)
+        }
+
+        override fun onVoiceResult(target: VoiceTarget, text: String) {
+            // Only the field the recording started in, in the same input session, gets the text.
+            if (!inputSession || target != voiceTarget() || voiceBlocked() != null) return
+            hidePanel()
+            val ic = currentInputConnection ?: return
+            val insertion = voiceInsertion(text, ic.getTextBeforeCursor(1, 0)) ?: return
+            commitPanelText(insertion)
+        }
+    }
+
+    private val voicePanelListener = object : VoicePanel.Listener {
+        override fun onVoiceStop() { voice?.stop() }
+        override fun onVoiceCancel() { voice?.cancel(); hidePanel() }
+        override fun onPanelClose() = hidePanel()
+        override fun onVoiceAction(action: VoiceInput.Action) {
+            hidePanel()
+            when (action) {
+                VoiceInput.Action.PERMISSION -> startActivity(Intent(this@UnsignedKeyboardService, VoicePermissionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                VoiceInput.Action.SETTINGS -> startActivity(Intent(this@UnsignedKeyboardService, SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.EXTRA_PAGE, SettingsActivity.PAGE_VOICE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                VoiceInput.Action.NONE -> {}
+            }
+        }
+    }
+
+    private fun startVoice() {
+        val panel = voicePanel ?: VoicePanel(this, panelUi, voicePanelListener).also { voicePanel = it }
+        showPanel(panel)
+        val blocked = voiceBlocked()
+        if (blocked != null) { panel.show(VoiceInput.State.Failed(blocked), ""); return }
+        val model = VoiceModels.selected(this, prefs.getString(VoiceModels.PREF_MODEL, null))
+        if (model == null) {
+            panel.show(VoiceInput.State.Failed("No voice model installed. Download one in Voice typing settings.", VoiceInput.Action.SETTINGS), "")
+            return
+        }
+        val language = voiceLanguage(model.languages, prefs.getString(PREF_VOICE_LANGUAGE, null), inputMethod?.language)!!
+        val silence = prefs.getString(PREF_VOICE_SILENCE_MS, null)?.toIntOrNull() ?: DEFAULT_SILENCE_MS
+        val input = voice ?: VoiceInput(applicationContext, voiceListener).also { voice = it }
+        panel.show(VoiceInput.State.Listening(0f, false), "${java.util.Locale.forLanguageTag(language).displayLanguage} · ${model.name}")
+        input.start(voiceTarget(), model, language, silence)
+    }
+
+    private fun cancelVoice() { voice?.cancel() }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {
         val all = PackRepository.typingMethods()

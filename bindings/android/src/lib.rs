@@ -406,6 +406,29 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_importedBytes(mut env: JNIEnv
     env.byte_array_from_slice(&data).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
+/// Stream-verify a speech model pack file on disk (sizes, SHA-256s, GGML header) without
+/// loading it or touching the typing engine. Returns its manifest and the stored model region.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_speechPack(mut env: JNIEnv, _class: JClass, path: JString) -> jstring {
+    let path = string(&mut env, &path);
+    let result = std::fs::File::open(&path)
+        .map_err(|e| format!("voice model file: {e}"))
+        .and_then(|file| transliterator::format::speech::open_speech_pack(std::io::BufReader::new(file)).map_err(|e| e.to_string()))
+        .map(|pack| {
+            let speech = pack.manifest.speech_to_text.as_ref().expect("validated");
+            json!({
+                "id": pack.manifest.id, "version": pack.manifest.version, "name": pack.manifest.name,
+                "license": pack.manifest.license, "attribution": pack.manifest.attribution,
+                "languages": speech.languages, "format": speech.format,
+                "multilingual": pack.header.multilingual, "ftype": pack.header.ftype,
+                "model_offset": pack.model_offset, "model_size": pack.model_size,
+                "sha256": pack.sha256, "size": pack.size,
+            })
+            .to_string()
+        });
+    result_string(&mut env, result)
+}
+
 /// A pack in use as JSON (info plus its projection), or null.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_packJson(mut env: JNIEnv, _class: JClass, id: JString) -> jstring {

@@ -7,12 +7,14 @@ from typing import Annotated, Literal
 
 import semver
 from fastapi import FastAPI, HTTPException, Path as PathParam, Query
-from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ID_PATTERN = r"^[a-z0-9_-]+(\.[a-z0-9_-]+)+$"
 ResourceId = Annotated[str, Field(min_length=3, max_length=128, pattern=ID_PATTERN)]
 MAX_PACK = 32 * 1024 * 1024
+# speech_to_text packs carry an upstream whisper.cpp GGML model (packtool/resource-format limit).
+MAX_SPEECH_PACK = 192 * 1024 * 1024
 MAX_INDEX = 4 * 1024 * 1024
 
 
@@ -34,11 +36,11 @@ class Reference(StrictModel):
 class Pack(StrictModel):
     id: ResourceId
     version: str = Field(min_length=5, max_length=128)
-    kind: Literal["keyboard_layout", "transliteration", "input_method", "dictionary", "emoji", "emoji_annotations", "kaomoji", "cldr_data", "theme"]
+    kind: Literal["keyboard_layout", "transliteration", "input_method", "dictionary", "emoji", "emoji_annotations", "kaomoji", "cldr_data", "theme", "speech_to_text"]
     name: str = Field(min_length=1, max_length=256)
-    languages: list[str] = Field(max_length=16)
+    languages: list[str] = Field(max_length=100)
     dependencies: list[Dependency] = Field(max_length=64)
-    size: int = Field(ge=1, le=MAX_PACK)
+    size: int = Field(ge=1, le=MAX_SPEECH_PACK)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     license: str = Field(min_length=1, max_length=1024)
     attribution: str = Field(max_length=65536)
@@ -49,6 +51,12 @@ class Pack(StrictModel):
     def valid_version(cls, value):
         semver.Version.parse(value)
         return value
+
+    @model_validator(mode="after")
+    def kind_size(self):
+        if self.size > (MAX_SPEECH_PACK if self.kind == "speech_to_text" else MAX_PACK):
+            raise ValueError("pack exceeds its kind's size limit")
+        return self
 
 
 class Catalog(StrictModel):
@@ -164,13 +172,32 @@ def create_app(root: Path) -> FastAPI:
             target = root / "objects" / (pack.sha256 + ".zip")
             if target.is_symlink():
                 raise ValueError("symlink refused")
-            with target.open("rb") as stream:
-                data = stream.read(MAX_PACK + 1)
-            if len(data) != pack.size or hashlib.sha256(data).hexdigest() != pack.sha256:
-                raise ValueError("integrity mismatch")
+            stream = target.open("rb")
         except (OSError, ValueError) as exc:
             raise HTTPException(503, "Pack object unavailable or corrupt") from exc
-        return Response(data, media_type="application/zip", headers={"ETag": '"' + pack.sha256 + '"', "Content-Disposition": f'attachment; filename="{pack.id}-{pack.version}.zip"'})
+        try:
+            # Verify the whole immutable object before sending a byte, without holding models in memory.
+            digest, size = hashlib.sha256(), 0
+            while chunk := stream.read(1 << 20):
+                digest.update(chunk)
+                size += len(chunk)
+                if size > pack.size:
+                    break
+            if size != pack.size or digest.hexdigest() != pack.sha256:
+                raise ValueError("integrity mismatch")
+            stream.seek(0)
+        except (OSError, ValueError) as exc:
+            stream.close()
+            raise HTTPException(503, "Pack object unavailable or corrupt") from exc
+
+        def body():
+            with stream:
+                remaining = pack.size
+                while remaining > 0 and (chunk := stream.read(min(1 << 20, remaining))):
+                    remaining -= len(chunk)
+                    yield chunk
+
+        return StreamingResponse(body(), media_type="application/zip", headers={"Content-Length": str(pack.size), "ETag": '"' + pack.sha256 + '"', "Content-Disposition": f'attachment; filename="{pack.id}-{pack.version}.zip"'})
 
     @app.get("/v1/updates/{resource_id}", response_model=Update)
     def update_one(resource_id: str = PathParam(min_length=3, max_length=128, pattern=ID_PATTERN), version: str | None = Query(default=None, max_length=128)):

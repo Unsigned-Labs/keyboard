@@ -48,5 +48,31 @@ class RegistryApiTest(unittest.TestCase):
             self.assertEqual(after, before)
 
 
+    def test_speech_models_may_exceed_the_typing_pack_limit_and_stream_verified(self):
+        spec = importlib.util.spec_from_file_location("registry_server", SERVER)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "objects").mkdir()
+            data = bytes(range(256)) * (33 * 4096)  # 33 MiB: over the typing limit
+            digest = hashlib.sha256(data).hexdigest()
+            (root / "objects" / (digest + ".zip")).write_bytes(data)
+            speech = dict(id="org.example.voice", version="1.0.0", kind="speech_to_text", name="Voice", languages=["en", "hi"], dependencies=[], size=len(data), sha256=digest, license="MIT", attribution="Test fixture", install=[{"id": "org.example.voice", "version": "1.0.0"}])
+            (root / "catalog.json").write_text(json.dumps(dict(schema_version=1, packs=[speech])))
+            with TestClient(module.create_app(root)) as client:
+                self.assertEqual(client.get("/v1/packs", params={"kind": "speech_to_text", "language": "hi"}).json()["packs"], [speech])
+                response = client.get("/v1/packs/org.example.voice/1.0.0/download")
+                self.assertEqual((response.status_code, response.headers["content-length"]), (200, str(len(data))))
+                self.assertEqual(hashlib.sha256(response.content).hexdigest(), digest)
+                (root / "objects" / (digest + ".zip")).write_bytes(data[:-1] + b"x")
+                self.assertEqual(client.get("/v1/packs/org.example.voice/1.0.0/download").status_code, 503)
+            # The same size is refused for a typing pack kind: the catalog becomes unavailable.
+            (root / "catalog.json").write_text(json.dumps(dict(schema_version=1, packs=[dict(speech, kind="theme")])))
+            with TestClient(module.create_app(root)) as client:
+                self.assertEqual(client.get("/v1/packs").status_code, 503)
+
+
 if __name__ == "__main__":
     unittest.main()

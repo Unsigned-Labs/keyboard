@@ -27,6 +27,7 @@ fn manifest(kind: ResourceKind) -> Manifest {
         input_method: None,
         dictionary: None,
         theme: None,
+        speech_to_text: None,
     }
 }
 
@@ -206,7 +207,7 @@ fn manifests_use_standard_identifiers() {
     assert!(check(|m| m.files.clear()).contains("needs layout.xml"));
     assert!(check(|m| m.files[0].path = "../layout.xml".into()).contains("relative path"));
     assert!(check(|m| m.script = None).contains("go together"));
-    assert!(check(|m| m.kind = ResourceKind::SpeechToText).contains("not supported"));
+    assert!(check(|m| m.kind = ResourceKind::SpeechToText).contains("needs model.bin"));
 }
 
 #[test]
@@ -242,4 +243,92 @@ fn versions_compare_and_match_by_semver() {
     assert!(version_matches("^1.0.0", "1.4.2"));
     assert!(!version_matches("^1.0.0", "2.0.0"));
     assert!(!version_matches(">=1.2.0", "1.1.9"));
+}
+
+/// A synthetic whisper.cpp GGML header followed by filler. A format fixture, not a model.
+fn ggml(n_vocab: i32) -> Vec<u8> {
+    let mut bytes = 0x6767_6d6cu32.to_le_bytes().to_vec();
+    for value in [n_vocab, 1500, 384, 6, 4, 448, 384, 6, 4, 80, 1008] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes.extend((0..4096u32).map(|i| (i * 7) as u8));
+    bytes
+}
+
+fn speech_manifest(model: &[u8], languages: &[&str]) -> Manifest {
+    let mut m = manifest(ResourceKind::SpeechToText);
+    m.license = "MIT".into();
+    m.speech_to_text = Some(SpeechOptions { format: "whisper.cpp-ggml".into(), languages: languages.iter().map(|s| s.to_string()).collect() });
+    m.files = vec![
+        PackFile { path: "model.bin".into(), sha256: container::sha256_hex(model), size: model.len() as u64 },
+        PackFile { path: "LICENSE".into(), sha256: container::sha256_hex(b"MIT"), size: 3 },
+    ];
+    m
+}
+
+fn speech_zip(m: &Manifest, model: &[u8], stored: &[&str], extra: Option<(&str, &[u8])>) -> Vec<u8> {
+    let mut files = vec![
+        ("pack.json".to_string(), container::manifest_json(m).into_bytes()),
+        ("model.bin".to_string(), model.to_vec()),
+        ("LICENSE".to_string(), b"MIT".to_vec()),
+    ];
+    if let Some((name, data)) = extra {
+        files.push((name.to_string(), data.to_vec()));
+    }
+    container::write_zip_storing(&files, stored).unwrap()
+}
+
+#[test]
+fn speech_packs_are_verified_in_place_and_locate_the_stored_model() {
+    let model = ggml(51865);
+    let m = speech_manifest(&model, &["en", "hi"]);
+    let bytes = speech_zip(&m, &model, &["model.bin"], None);
+    let pack = speech::open_speech_pack(std::io::Cursor::new(&bytes)).unwrap();
+    let start = pack.model_offset as usize;
+    assert_eq!(&bytes[start..start + pack.model_size as usize], model.as_slice());
+    assert_eq!(pack.sha256, container::sha256_hex(&bytes));
+    assert!(pack.header.multilingual);
+    assert_eq!(pack.header.ftype, 8);
+    // The ordinary loader reads small speech packs too, keeping only the header.
+    assert!(matches!(Pack::from_zip(&bytes).unwrap().payload, Payload::SpeechToText(h) if h.n_mels == 80));
+}
+
+#[test]
+fn speech_packs_refuse_compressed_tampered_unlisted_and_mislabelled_models() {
+    let model = ggml(51865);
+    let m = speech_manifest(&model, &["en", "hi"]);
+    let open = |bytes: Vec<u8>| speech::open_speech_pack(std::io::Cursor::new(bytes)).unwrap_err().to_string();
+    assert!(open(speech_zip(&m, &model, &[], None)).contains("stored uncompressed"));
+    let mut tampered = speech_zip(&m, &model, &["model.bin"], None);
+    let at = tampered.windows(4).position(|w| w == [0x6c, 0x6d, 0x67, 0x67]).unwrap() + 200;
+    tampered[at] ^= 1;
+    let damaged = open(tampered);
+    assert!(damaged.contains("checksum") || damaged.contains("doesn't match pack.json"), "{damaged}");
+    assert!(open(speech_zip(&m, &model, &["model.bin"], Some(("extra.so", b"x")))).contains("isn't listed"));
+    let english = ggml(51864);
+    let m = speech_manifest(&english, &["en", "hi"]);
+    assert!(open(speech_zip(&m, &english, &["model.bin"], None)).contains("English-only"));
+    let mut bad = ggml(51865);
+    bad[0] = 0;
+    let m = speech_manifest(&bad, &["en"]);
+    assert!(open(speech_zip(&m, &bad, &["model.bin"], None)).contains("bad magic"));
+    let not_speech = write_zip(&[("pack.json".into(), container::manifest_json(&layout_pack().0).into_bytes())]).unwrap();
+    assert!(open(not_speech).contains("not a speech_to_text pack"));
+}
+
+#[test]
+fn speech_manifests_need_bare_unique_languages_and_their_section() {
+    let model = ggml(51865);
+    let check = |edit: &dyn Fn(&mut Manifest)| {
+        let mut m = speech_manifest(&model, &["en"]);
+        edit(&mut m);
+        m.validate().map(|_| String::new()).unwrap_or_else(|e| e.to_string())
+    };
+    assert_eq!(check(&|_| {}), "");
+    assert!(check(&|m| m.speech_to_text.as_mut().unwrap().languages = vec!["hi-IN".into()]).contains("bare language"));
+    assert!(check(&|m| m.speech_to_text.as_mut().unwrap().languages = vec!["hi".into(), "hi".into()]).contains("unique"));
+    assert!(check(&|m| m.speech_to_text.as_mut().unwrap().languages.clear()).contains("1–100"));
+    assert!(check(&|m| m.speech_to_text.as_mut().unwrap().format = "onnx".into()).contains("whisper.cpp-ggml"));
+    assert!(check(&|m| m.speech_to_text = None).contains("speech_to_text section"));
+    assert!(check(&|m| { m.language = Some("hi".into()); m.script = Some("Deva".into()); }).contains("speech_to_text.languages"));
 }

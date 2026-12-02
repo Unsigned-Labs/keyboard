@@ -55,6 +55,10 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
             (requireActivity() as SettingsActivity).showLanguageResources()
             true
         }
+        findPreference<Preference>("voice_page")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showVoice()
+            true
+        }
         findPreference<Preference>("toolbar_actions_page")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showToolbarActions()
             true

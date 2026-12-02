@@ -22,7 +22,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Deserialize;
-use unsigned_resource_format::container::{build_pack, manifest_json, sha256_hex};
+use unsigned_resource_format::container::{build_pack, manifest_json, sha256_hex, write_zip_storing};
+use unsigned_resource_format::speech;
 use unsigned_resource_format::index::{Index, IndexEntry};
 use unsigned_resource_format::{version_matches, Manifest, Pack, ResourceKind, FORMAT_VERSION, MANIFEST};
 
@@ -170,7 +171,13 @@ fn hash(dir: &Path) -> Result<(), String> {
 }
 
 fn zip(dir: &Path, out: &Path) -> Result<(), String> {
-    let (_, files) = read_dir_pack(dir)?;
+    let (pack, files) = read_dir_pack(dir)?;
+    if pack.manifest.kind == ResourceKind::SpeechToText {
+        // The model entry is stored so apps can read it in place; verify like an app would.
+        let bytes = write_zip_storing(&files, &[speech::MODEL_FILE]).map_err(|e| e.to_string())?;
+        speech::open_speech_pack(std::io::Cursor::new(&bytes)).map_err(|e| e.to_string())?;
+        return fs::write(out, bytes).map_err(|e| e.to_string());
+    }
     let bytes = unsigned_resource_format::container::write_zip(&files).map_err(|e| e.to_string())?;
     fs::write(out, bytes).map_err(|e| e.to_string())
 }
@@ -244,5 +251,48 @@ mod tests {
         let packs: Vec<Pack> = pack_dirs(&repo_packs()).unwrap().iter().map(|d| read_dir_pack(d).unwrap().0).collect();
         let without_qwerty: Vec<Pack> = packs.into_iter().filter(|p| p.manifest.id != "in.unsigned.layout.qwerty").collect();
         assert!(check_requirements(&without_qwerty).unwrap_err().contains("needs in.unsigned.layout.qwerty"));
+    }
+
+    #[test]
+    fn speech_model_packs_are_zipped_stored_and_published_beside_typing_packs() {
+        let base = std::env::temp_dir().join(format!("packtool-speech-{}", std::process::id()));
+        let dir = base.join("src/org.example.voice.tiny");
+        fs::create_dir_all(&dir).unwrap();
+        // Synthetic whisper.cpp GGML header + filler: a format fixture, not a model. Larger than
+        // the 32 MiB typing-pack limit, which speech packs are allowed to exceed.
+        let mut model = 0x6767_6d6cu32.to_le_bytes().to_vec();
+        for value in [51865i32, 1500, 384, 6, 4, 448, 384, 6, 4, 80, 1008] {
+            model.extend_from_slice(&value.to_le_bytes());
+        }
+        model.resize(33 * 1024 * 1024, 7);
+        fs::write(dir.join("model.bin"), &model).unwrap();
+        fs::write(dir.join("LICENSE"), "MIT").unwrap();
+        let manifest = serde_json::json!({
+            "format_version": 2, "id": "org.example.voice.tiny", "kind": "speech_to_text", "version": "1.0.0",
+            "name": "Voice tiny", "license": "MIT", "attribution": "test", "engine": {"abi": 1},
+            "files": [
+                {"path": "model.bin", "sha256": sha256_hex(&model), "size": model.len()},
+                {"path": "LICENSE", "sha256": sha256_hex(b"MIT"), "size": 3}
+            ],
+            "speech_to_text": {"format": "whisper.cpp-ggml", "languages": ["en", "hi"]}
+        });
+        fs::write(dir.join("pack.json"), serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+        let zipped = base.join("voice.zip");
+        zip(&dir, &zipped).unwrap();
+        let pack = speech::open_speech_pack(fs::File::open(&zipped).unwrap()).unwrap();
+        assert_eq!(pack.model_size, model.len() as u64);
+        let catalog = base.join("catalog");
+        registry::build(&catalog, &[dir.to_string_lossy().into(), repo_packs().join("in.unsigned.theme.light").to_string_lossy().into()]).unwrap();
+        let index: serde_json::Value = serde_json::from_slice(&fs::read(catalog.join("catalog.json")).unwrap()).unwrap();
+        let entry = index["packs"].as_array().unwrap().iter().find(|p| p["id"] == "org.example.voice.tiny").unwrap();
+        assert_eq!(entry["kind"], "speech_to_text");
+        assert_eq!(entry["languages"], serde_json::json!(["en", "hi"]));
+        let object = catalog.join("objects").join(format!("{}.zip", entry["sha256"].as_str().unwrap()));
+        assert_eq!(fs::read(&object).unwrap(), fs::read(&zipped).unwrap(), "same deterministic stored ZIP");
+        // A tampered model is refused before anything is published.
+        fs::write(dir.join("model.bin"), [&model[..100], &[0u8], &model[101..]].concat()).unwrap();
+        assert!(registry::build(&base.join("bad"), &[dir.to_string_lossy().into()]).unwrap_err().contains("model.bin"));
+        assert!(!base.join("bad/catalog.json").exists());
+        fs::remove_dir_all(base).unwrap();
     }
 }

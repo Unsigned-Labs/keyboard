@@ -9,21 +9,27 @@ internal data class RegistryPack(
     val hash: String, val license: String, val attribution: String,
     val install: List<Pair<String, String>>
 ) {
+    val voiceModel get() = kind == SPEECH
+
     companion object {
+        /** Voice model packs: kept out of the typing pack store, streamed to disk. */
+        const val SPEECH = "speech_to_text"
+        fun maxBytes(kind: String) = if (kind == SPEECH) `in`.unsigned.keyboard.voice.VoiceModels.MAX_PACK_BYTES else RegistryClient.MAX_BYTES
+
         fun parse(json: JSONObject): RegistryPack {
             val id = json.getString("id")
             val version = json.getString("version")
             require(RegistryClient.validId(id) && RegistryClient.validVersion(version)) { "Invalid resource id/version" }
+            val kind = json.getString("kind")
+            require(kind in setOf("theme", "keyboard_layout", "input_method", "dictionary", "transliteration", "emoji", "emoji_annotations", "cldr_data", "kaomoji", SPEECH))
             val size = json.getLong("size")
-            require(size in 1..RegistryClient.MAX_BYTES.toLong()) { "Invalid resource size" }
+            require(size in 1..maxBytes(kind).toLong()) { "Invalid resource size" }
             val hash = json.getString("sha256")
             require(hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid SHA-256" }
-            val kind = json.getString("kind")
-            require(kind in setOf("theme", "keyboard_layout", "input_method", "dictionary", "transliteration", "emoji", "emoji_annotations", "cldr_data", "kaomoji"))
             val name = json.getString("name"); require(name.length in 1..256)
             val license = json.getString("license"); require(license.length in 1..1024)
             val attribution = json.getString("attribution"); require(attribution.length <= 65536)
-            val languages = json.getJSONArray("languages"); require(languages.length() <= 16)
+            val languages = json.getJSONArray("languages"); require(languages.length() <= 100)
             val dependencies = json.getJSONArray("dependencies"); require(dependencies.length() <= 64)
             val descriptions = (0 until dependencies.length()).map {
                 val item = dependencies.getJSONObject(it)

@@ -1,0 +1,70 @@
+{
+  "purpose": "Test provenance only; not a pack format, registry catalog, or client download list. Weights/audio are not bundled.",
+  "models": [
+    {
+      "file": "ggml-tiny.bin",
+      "repository": "ggerganov/whisper.cpp",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "bytes": 77691713,
+      "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2022 OpenAI; GGML conversion by the whisper.cpp contributors",
+      "quality": "English JFK fixture correct; as/bn/hi FLEURS spot checks romanized and not accepted as product-quality transcription"
+    },
+    {
+      "file": "ggml-small.bin",
+      "repository": "ggerganov/whisper.cpp",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "bytes": 487601967,
+      "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2022 OpenAI; GGML conversion by the whisper.cpp contributors",
+      "quality": "as/bn spot checks wrong-script Devanagari; Hindi inaccurate; not an accepted product default"
+    }
+  ],
+  "model_license_source": {
+    "repository": "openai/whisper",
+    "revision": "86098128c0b4f24f0e2aa2994de830614b474227",
+    "file": "LICENSE",
+    "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d",
+    "evidence": "Official README explicitly releases code and model weights under MIT; converted-model card also declares MIT"
+  },
+  "speech": [
+    {
+      "repository": "ggml-org/whisper.cpp",
+      "revision": "b028db2ee0a4cba654c1699b0f5400d515227365",
+      "file": "samples/jfk.wav",
+      "sha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+      "license": "MIT",
+      "attribution": "Upstream whisper.cpp sample, repository MIT notice, John F. Kennedy US-government inaugural address January 20, 1961",
+      "reference": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
+    },
+    {
+      "repository": "google/fleurs",
+      "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "file": "data/as_in/audio/test.tar.gz:test/10007973808011083086.wav",
+      "sha256": "17491c7d0887582ca4b9d6e7ce9e2d8ef47ccfe527b96379cace8404255eecac",
+      "license": "CC-BY-4.0",
+      "attribution": "Google FLEURS dataset contributors; unmodified first test-archive member; PCM conversion only for inference",
+      "reference": "প্ৰতিবেদনটোত ইৰাকৰ কাৰ্যপালিকাৰ বৰ্তমানৰ প্ৰতিটো নীতিৰ অতি বেছি সমালোচনা কৰা হৈছে আৰু ইয়াত ততালিকে নিৰ্দেশ সলনি কৰাৰ বাবে অনুৰোধ জনোৱা হৈছে।"
+    },
+    {
+      "repository": "google/fleurs",
+      "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "file": "data/bn_in/audio/test.tar.gz:test/10012315972427481934.wav",
+      "sha256": "7cf52bece22aefba405829426c8b83acd67c9515986d51fb19f6a18681e80e0b",
+      "license": "CC-BY-4.0",
+      "attribution": "Google FLEURS dataset contributors; unmodified first test-archive member; PCM conversion only for inference",
+      "reference": "জার্মানির অনেক বেক করা খাবারগুলিতে বাদাম, হ্যাজনেলট এবং অন্যান্য বাদামের উপাদান পাওয়া যায়। পছন্দের কেকগুলি প্রায়শই একটি কাপ ভরা কফির সাথে ভাল মানায়।"
+    },
+    {
+      "repository": "google/fleurs",
+      "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "file": "data/hi_in/audio/test.tar.gz:test/10011266027513218401.wav",
+      "sha256": "217f3abbd8e9cd3767d6e8b87d49fbf82421fc920a103de026b4586d7e644dc5",
+      "license": "CC-BY-4.0",
+      "attribution": "Google FLEURS dataset contributors; unmodified first test-archive member; PCM conversion only for inference",
+      "reference": "कुछ अणुओं में अस्थिर केंद्रक होता है, जिसका मतलब यह है कि उनमें थोड़े या बिना किसी झटके से टूटने की प्रवृत्ति होती है,"
+    }
+  ]
+}

@@ -49,6 +49,12 @@
         android:title="@string/settings_toolbar_category"
         app:iconSpaceReserved="false">
         <Preference
+            android:key="voice_page"
+            android:persistent="false"
+            android:title="@string/toolbar_voice"
+            android:summary="@string/settings_voice_summary"
+            app:iconSpaceReserved="false" />
+        <Preference
             android:key="toolbar_actions_page"
             android:persistent="false"
             android:title="@string/settings_toolbar_actions"

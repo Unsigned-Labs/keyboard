@@ -20,6 +20,8 @@ object Engine {
     external fun planImport(bytes: ByteArray): String
     external fun importPacks(bytes: ByteArray, confirmed: Boolean): String
     external fun importedBytes(id: String): ByteArray?
+    /** Stream-verifies a speech model pack file; JSON with its manifest and stored model region. */
+    external fun speechPack(path: String): String
     external fun inputMethodJson(id: String): String?
     external fun layout(id: String): String?
     /** UTF-16 suffix replacement + opaque editor-local context; discard context on caret/editor changes. */

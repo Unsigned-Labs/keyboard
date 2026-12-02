@@ -176,6 +176,9 @@ impl PackManager {
     /// refused, so a damaged import can't stop the keyboard from starting.
     pub fn add_imported(&mut self, bytes: Vec<u8>) -> Result<PackInfo, ResourceError> {
         let pack = Pack::from_zip(&bytes)?;
+        if pack.kind() == ResourceKind::SpeechToText {
+            return Err(unsigned_resource_format::ValidationError::new("kind", "voice models are not typing packs").into());
+        }
         let info = pack.info();
         self.imported.insert(pack.manifest.id.clone(), Source { bytes, manifest: pack.manifest, removable: true });
         Ok(info)
@@ -430,6 +433,10 @@ impl PackManager {
         let mut packs: Vec<(Pack, Vec<u8>)> = Vec::new();
         for file in files {
             let pack = Pack::from_zip(&file).map_err(|e| e.to_string())?;
+            if pack.kind() == ResourceKind::SpeechToText {
+                // Models stay out of the typing store: it would hold their bytes in memory.
+                return Err(format!("{} is a voice model; install it from voice typing settings", pack.manifest.name));
+            }
             if packs.iter().any(|(p, _)| p.manifest.id == pack.manifest.id) {
                 return Err(format!("the file holds {} twice", pack.manifest.id));
             }

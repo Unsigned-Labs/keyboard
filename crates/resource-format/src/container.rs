@@ -86,9 +86,19 @@ fn options() -> zip::write::SimpleFileOptions {
 /// Write files into a ZIP in the given order with fixed timestamps, so equal input gives equal
 /// bytes.
 pub fn write_zip(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>, ResourceError> {
+    write_zip_storing(files, &[])
+}
+
+/// [`write_zip`], but the named entries are STORED uncompressed, so readers can use their bytes
+/// in place (a speech pack's `model.bin`, see [`crate::speech`]).
+pub fn write_zip_storing(files: &[(String, Vec<u8>)], stored: &[&str]) -> Result<Vec<u8>, ResourceError> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (name, data) in files {
-        zip.start_file(name.as_str(), options()).map_err(archive)?;
+        let mut options = options();
+        if stored.contains(&name.as_str()) {
+            options = options.compression_method(zip::CompressionMethod::Stored).large_file(data.len() as u64 >= u32::MAX as u64);
+        }
+        zip.start_file(name.as_str(), options).map_err(archive)?;
         zip.write_all(data).map_err(archive)?;
     }
     Ok(zip.finish().map_err(archive)?.into_inner())

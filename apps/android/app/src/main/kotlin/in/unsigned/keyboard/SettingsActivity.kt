@@ -49,6 +49,7 @@ class SettingsActivity : AppCompatActivity() {
                 .replace(R.id.settings_container, ConfigureFragment())
                 .commit()
             importFromIntent(intent)
+            if (intent?.getStringExtra(EXTRA_PAGE) == PAGE_VOICE) showVoice()
         }
     }
 
@@ -71,6 +72,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         importFromIntent(intent)
+        if (intent.getStringExtra(EXTRA_PAGE) == PAGE_VOICE) showVoice()
     }
 
     private fun importFromIntent(intent: Intent?) {
@@ -161,7 +163,11 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
-    internal fun showRegistry() = openSettingsPage(`in`.unsigned.keyboard.settings.RegistryFragment(), "registry")
+    /** [kind]: show only that registry kind (voice models from Voice typing settings). */
+    internal fun showRegistry(kind: String? = null) = openSettingsPage(`in`.unsigned.keyboard.settings.RegistryFragment().apply {
+        arguments = Bundle().apply { putString(`in`.unsigned.keyboard.settings.RegistryFragment.ARG_KIND, kind) }
+    }, "registry")
+    internal fun showVoice() = openSettingsPage(`in`.unsigned.keyboard.settings.VoiceSettingsFragment(), "voice")
 
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
 
@@ -183,6 +189,7 @@ class SettingsActivity : AppCompatActivity() {
             is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search
             is LanguageResourcesFragment -> R.string.settings_resources
             is `in`.unsigned.keyboard.settings.RegistryFragment -> R.string.settings_registry
+            is `in`.unsigned.keyboard.settings.VoiceSettingsFragment -> R.string.toolbar_voice
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
             is ToolbarActionsFragment -> R.string.settings_toolbar_actions
             else -> R.string.settings_configure
@@ -193,5 +200,10 @@ class SettingsActivity : AppCompatActivity() {
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true
+    }
+
+    companion object {
+        const val EXTRA_PAGE = "in.unsigned.keyboard.extra.PAGE"
+        const val PAGE_VOICE = "voice"
     }
 }

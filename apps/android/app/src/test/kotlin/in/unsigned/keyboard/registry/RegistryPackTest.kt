@@ -19,4 +19,12 @@ class RegistryPackTest {
         }
         assertThrows(IllegalArgumentException::class.java) { RegistryPack.parse(metadata().put("install", org.json.JSONArray())) }
     }
+    @Test fun voice_models_may_exceed_the_typing_pack_limit_only_up_to_their_own() {
+        val voice = metadata().put("kind", "speech_to_text").put("size", 43537433L).put("languages", org.json.JSONArray(listOf("en", "hi", "bn", "as")))
+        val pack = RegistryPack.parse(voice)
+        assertTrue(pack.voiceModel)
+        assertEquals(listOf("en", "hi", "bn", "as"), pack.languages)
+        assertThrows(IllegalArgumentException::class.java) { RegistryPack.parse(voice.put("size", 192L * 1024 * 1024 + 1)) }
+        assertThrows(IllegalArgumentException::class.java) { RegistryPack.parse(metadata().put("size", 43537433L)) }
+    }
 }
