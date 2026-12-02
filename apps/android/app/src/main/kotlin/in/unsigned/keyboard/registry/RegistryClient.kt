@@ -7,7 +7,10 @@ import java.security.MessageDigest
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Settings-only transport. No constructor request, redirects, cookies, credentials or retry timer. */
+/**
+ * Settings-only static registry transport (GET-only: `/catalog.json` and `/objects/<sha256>.zip`).
+ * No constructor request, POST body, redirects, cookies, credentials or retry timer.
+ */
 internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val consent: () -> Boolean) {
     private val base = validateBase(base, allowLocalHttp)
     private val cancelled = AtomicBoolean(false)
@@ -19,35 +22,24 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
         if (cancelled.get()) throw CancellationException("Cancelled")
     }
 
-    fun getJson(path: String): String = request(path, 4 * 1024 * 1024, null) {}.decodeToString(throwOnInvalidSequence = true)
+    fun getJson(path: String): String = request(path, MAX_INDEX_BYTES, null) {}.decodeToString(throwOnInvalidSequence = true)
 
-    fun packDetails(id: String, version: String): String {
-        require(validId(id) && validVersion(version))
-        return getJson("/v1/packs/$id?version=" + java.net.URLEncoder.encode(version, "UTF-8"))
-    }
+    fun fetchCatalog(): List<RegistryPack> = RegistryPack.parseCatalog(getJson(CATALOG_PATH))
 
-    fun checkUpdates(json: String): String {
-        val bytes = json.toByteArray()
-        require(bytes.size <= 65536)
-        return request("/v1/updates", 4 * 1024 * 1024, null, bytes) {}.decodeToString(throwOnInvalidSequence = true)
-    }
-
-    fun download(id: String, version: String, size: Int, hash: String, progress: (Int) -> Unit): ByteArray {
-        require(validId(id) && validVersion(version)) { "Invalid registry identifier/version" }
-        require(size in 1..MAX_BYTES && hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid download metadata" }
-        val bytes = request("/v1/packs/$id/$version/download", size, size, progress = progress)
+    fun download(hash: String, size: Int, progress: (Int) -> Unit): ByteArray {
+        require(size in 1..MAX_BYTES && validHash(hash)) { "Invalid download metadata" }
+        val bytes = request(objectPath(hash), size, size, progress = progress)
         val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         require(actual == hash) { "Download SHA-256 mismatch" }
         return bytes
     }
 
     /**
-     * Stream a large pack (a voice model) to [target] without holding it in memory. The file is
-     * synced and its exact size and SHA-256 checked; on any failure it is deleted.
+     * Stream a large pack (voice/translation model) to [target] without holding it in memory. The
+     * file is synced and its exact size and SHA-256 checked; on any failure it is deleted.
      */
-    fun downloadToFile(id: String, version: String, size: Int, hash: String, limit: Int, target: java.io.File, progress: (Int) -> Unit) {
-        require(validId(id) && validVersion(version)) { "Invalid registry identifier/version" }
-        require(size in 1..limit && hash.matches(Regex("[0-9a-f]{64}"))) { "Invalid download metadata" }
+    fun downloadToFile(hash: String, size: Int, limit: Int, target: java.io.File, progress: (Int) -> Unit) {
+        require(size in 1..limit && validHash(hash)) { "Invalid download metadata" }
         val digest = MessageDigest.getInstance("SHA-256")
         try {
             java.io.FileOutputStream(target).use { file ->
@@ -55,7 +47,7 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
                     override fun write(b: Int) { write(byteArrayOf(b.toByte()), 0, 1) }
                     override fun write(b: ByteArray, off: Int, len: Int) { digest.update(b, off, len); file.write(b, off, len) }
                 }
-                request("/v1/packs/$id/$version/download", size, size, null, progress, sink)
+                request(objectPath(hash), size, size, progress, sink)
                 file.fd.sync()
             }
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
@@ -66,15 +58,15 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
         }
     }
 
-    private fun request(path: String, limit: Int, exact: Int?, body: ByteArray? = null, progress: (Int) -> Unit): ByteArray {
+    private fun request(path: String, limit: Int, exact: Int?, progress: (Int) -> Unit): ByteArray {
         val output = ByteArrayOutputStream()
-        request(path, limit, exact, body, progress, output)
+        request(path, limit, exact, progress, output)
         return output.toByteArray()
     }
 
-    private fun request(path: String, limit: Int, exact: Int?, body: ByteArray?, progress: (Int) -> Unit, output: java.io.OutputStream) {
+    private fun request(path: String, limit: Int, exact: Int?, progress: (Int) -> Unit, output: java.io.OutputStream) {
         checkAllowed()
-        require(path.startsWith("/v1/") && !path.contains("..") && !path.contains('\\') && !path.contains('#'))
+        require(validStaticPath(path)) { "Invalid static registry path" }
         val connection = URI(base + path).toURL().openConnection() as HttpURLConnection
         active = connection
         try {
@@ -83,13 +75,7 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
             connection.connectTimeout = 5000
             connection.readTimeout = 15000
             connection.useCaches = false
-            connection.requestMethod = if (body == null) "GET" else "POST"
-            if (body != null) {
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.setFixedLengthStreamingMode(body.size)
-                connection.outputStream.use { it.write(body) }
-            }
+            connection.requestMethod = "GET"
             require(connection.responseCode == 200) { "Registry HTTP ${connection.responseCode}" }
             val length = connection.getHeaderFieldLong("Content-Length", -1)
             require(length <= limit && (exact == null || length == -1L || length == exact.toLong())) { "Unexpected download size" }
@@ -118,7 +104,18 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
 
     companion object {
         const val DEFAULT_BASE = "https://registry.keyboard.unsigned.in"
+        const val CATALOG_PATH = "/catalog.json"
+        const val MAX_INDEX_BYTES = 4 * 1024 * 1024
         const val MAX_BYTES = 32 * 1024 * 1024
+        private val HASH_RE = Regex("^[0-9a-f]{64}$")
+        private val OBJECT_PATH_RE = Regex("^/objects/[0-9a-f]{64}\\.zip$")
+
+        fun validHash(hash: String) = HASH_RE.matches(hash)
+        fun objectPath(hash: String): String {
+            require(validHash(hash)) { "Invalid SHA-256" }
+            return "/objects/$hash.zip"
+        }
+        fun validStaticPath(path: String) = path == CATALOG_PATH || OBJECT_PATH_RE.matches(path)
         fun validId(id: String) = id.length in 3..128 && id.matches(Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+"))
         fun validVersion(version: String) = version.length in 5..128 && version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?"))
         fun validateBase(value: String, allowLocalHttp: Boolean): String {

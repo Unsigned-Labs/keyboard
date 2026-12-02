@@ -159,6 +159,25 @@ def create_app(root: Path) -> FastAPI:
             status = "update_available" if cmp > 0 else "current" if cmp == 0 else "newer_installed"
         return Update(id=installed.id, installed_version=installed.version, status=status, pack=p)
 
+    @app.get("/catalog.json")
+    def static_catalog():
+        try:
+            with (root / "catalog.json").open("rb") as stream:
+                data = stream.read(MAX_INDEX + 1)
+            if len(data) > MAX_INDEX:
+                raise ValueError("oversized index")
+            Catalog.model_validate_json(data)
+            return Response(content=data, media_type="application/json", headers={"Cache-Control": "no-cache"})
+        except (OSError, ValueError) as exc:
+            raise HTTPException(503, "Registry catalog unavailable") from exc
+
+    @app.get("/objects/{sha256}.zip")
+    def static_object(sha256: str = PathParam(pattern=r"^[0-9a-f]{64}$")):
+        pack = next((p for p in catalog() if p.sha256 == sha256), None)
+        if pack is None:
+            raise HTTPException(404, "Object not found")
+        return download(pack.id, pack.version)
+
     @app.get("/v1/packs", response_model=Listing, response_model_exclude_defaults=False)
     def list_packs(q: str = Query(default="", max_length=128), kind: str | None = Query(default=None, max_length=32), language: str | None = Query(default=None, max_length=64), offset: int = Query(default=0, ge=0, le=512), limit: int = Query(default=100, ge=1, le=128)):
         packs = [p for _, p in sorted(latest(catalog()).items()) if (not kind or p.kind == kind) and (not language or language in p.languages) and q.casefold() in (p.id + " " + p.name + " " + " ".join(p.languages)).casefold()]

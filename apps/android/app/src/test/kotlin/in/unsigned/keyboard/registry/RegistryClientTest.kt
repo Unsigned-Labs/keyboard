@@ -15,29 +15,36 @@ class RegistryClientTest {
             assertThrows(url, IllegalArgumentException::class.java) { RegistryClient.validateBase(url, dev) }
         }
     }
-    @Test fun exact_version_queries_preserve_semver_build_metadata() {
+
+    @Test fun fetches_static_catalog_json() {
         val socket = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
         val line = java.util.concurrent.atomic.AtomicReference<String>()
+        val catalogBody = """{"schema_version":1,"packs":[{"id":"org.example.pack","version":"1.0.0","kind":"theme","name":"Example","languages":[],"dependencies":[],"size":12,"sha256":"${"a".repeat(64)}","license":"MIT","attribution":"Test","install":[{"id":"org.example.pack","version":"1.0.0"}]}]}""".toByteArray()
         val worker = thread(isDaemon = true) { socket.accept().use { connection ->
             val reader = connection.getInputStream().bufferedReader()
             line.set(reader.readLine())
             while (!reader.readLine().isNullOrEmpty()) { /* headers */ }
-            connection.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".toByteArray())
+            connection.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${catalogBody.size}\r\nConnection: close\r\n\r\n".toByteArray() + catalogBody)
         } }
         try {
             val client = RegistryClient("http://127.0.0.1:${socket.localPort}", true) { true }
-            assertEquals("{}", client.packDetails("org.example.pack", "1.0.0+build"))
-            assertEquals("GET /v1/packs/org.example.pack?version=1.0.0%2Bbuild HTTP/1.1", line.get())
+            val packs = client.fetchCatalog()
+            assertEquals("GET /catalog.json HTTP/1.1", line.get())
+            assertEquals(1, packs.size)
+            assertEquals("org.example.pack", packs[0].id)
         } finally { socket.close(); worker.join(2000) }
     }
-    @Test fun explicit_consent_gates_verified_downloads() {
+
+    @Test fun explicit_consent_gates_verified_static_object_downloads() {
         val server = ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))
         val requests = AtomicInteger()
         val bytes = "standard pack bytes, parsed by Rust after transport".toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         val worker = thread(isDaemon = true) {
             try { while (!server.isClosed) server.accept().use { socket ->
                 val reader = socket.getInputStream().bufferedReader()
-                check(reader.readLine() == "GET /v1/packs/org.example.pack/1.0.0/download HTTP/1.1")
+                val reqLine = reader.readLine()
+                check(reqLine == "GET /objects/$hash.zip HTTP/1.1" || reqLine == "GET /objects/${"0".repeat(64)}.zip HTTP/1.1") { "unexpected: $reqLine" }
                 while (!reader.readLine().isNullOrEmpty()) { /* headers */ }
                 requests.incrementAndGet()
                 socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray() + bytes)
@@ -46,20 +53,20 @@ class RegistryClientTest {
         try {
             var consent = false
             val client = RegistryClient("http://127.0.0.1:${server.localPort}", true) { consent }
-            val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            assertThrows(IllegalStateException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, hash) {} }
+            assertThrows(IllegalStateException::class.java) { client.download(hash, bytes.size) {} }
             assertEquals(0, requests.get())
             consent = true
-            assertArrayEquals(bytes, client.download("org.example.pack", "1.0.0", bytes.size, hash) {})
+            assertArrayEquals(bytes, client.download(hash, bytes.size) {})
             assertEquals(1, requests.get())
-            assertThrows(IllegalArgumentException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, "0".repeat(64)) {} }
-            assertThrows(IllegalArgumentException::class.java) { client.download("../escape", "1.0.0", bytes.size, hash) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.download("0".repeat(64), bytes.size) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.download("../escape", bytes.size) {} }
             assertEquals(2, requests.get())
             consent = false
-            assertThrows(IllegalStateException::class.java) { client.getJson("/v1/packs") }
+            assertThrows(IllegalStateException::class.java) { client.fetchCatalog() }
             assertEquals(2, requests.get())
         } finally { server.close(); worker.join(2000) }
     }
+
     @Test fun large_downloads_stream_to_a_file_and_bad_bytes_leave_nothing() {
         val server = ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))
         val bytes = ByteArray(3 * 1024 * 1024 + 17) { (it * 31).toByte() }
@@ -78,13 +85,13 @@ class RegistryClientTest {
             val client = RegistryClient("http://127.0.0.1:${server.localPort}", true) { true }
             val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
             var progress = 0
-            client.downloadToFile("org.example.voice", "1.0.0", bytes.size, hash, 192 * 1024 * 1024, target) { progress = it }
+            client.downloadToFile(hash, bytes.size, 192 * 1024 * 1024, target) { progress = it }
             assertArrayEquals(bytes, target.readBytes())
             assertEquals(bytes.size, progress)
             corrupt.set(1)
-            assertThrows(IllegalArgumentException::class.java) { client.downloadToFile("org.example.voice", "1.0.0", bytes.size, hash, 192 * 1024 * 1024, target) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.downloadToFile(hash, bytes.size, 192 * 1024 * 1024, target) {} }
             assertFalse("corrupt download is deleted", target.exists())
-            assertThrows(IllegalArgumentException::class.java) { client.downloadToFile("org.example.voice", "1.0.0", bytes.size, hash, bytes.size - 1, target) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.downloadToFile(hash, bytes.size, bytes.size - 1, target) {} }
         } finally { server.close(); worker.join(2000); target.delete() }
     }
 }

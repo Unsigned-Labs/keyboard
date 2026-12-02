@@ -24,28 +24,28 @@ class RegistryTransportBoundariesTest {
     }
     @Test fun refuses_an_oversized_response_before_returning_bytes() {
         response("200 OK\r\nContent-Length: ${bytes.size + 1}", bytes) { client ->
-            assertThrows(IllegalArgumentException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, hash) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.download(hash, bytes.size) {} }
         }
     }
     @Test fun refuses_a_truncated_response_before_returning_bytes() {
         response("200 OK\r\nContent-Length: ${bytes.size}", bytes.copyOf(bytes.size - 1)) { client ->
-            assertThrows(IllegalArgumentException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, hash) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.download(hash, bytes.size) {} }
         }
     }
     @Test fun refuses_unannounced_bytes_beyond_the_catalog_limit() {
         response("200 OK", bytes + byteArrayOf(1)) { client ->
-            assertThrows(IllegalArgumentException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, hash) {} }
+            assertThrows(IllegalArgumentException::class.java) { client.download(hash, bytes.size) {} }
         }
     }
     @Test fun never_follows_a_redirect_to_another_origin() {
         response("302 Found\r\nLocation: http://127.0.0.1:1/private", byteArrayOf()) { client ->
-            val error = assertThrows(IllegalArgumentException::class.java) { client.getJson("/v1/packs") }
+            val error = assertThrows(IllegalArgumentException::class.java) { client.getJson(RegistryClient.CATALOG_PATH) }
             assertEquals("Registry HTTP 302", error.message)
         }
     }
     @Test fun cancellation_during_progress_never_returns_a_partial_pack() {
         response("200 OK\r\nContent-Length: ${bytes.size}", bytes) { client ->
-            assertThrows(CancellationException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, hash) { client.cancel() } }
+            assertThrows(CancellationException::class.java) { client.download(hash, bytes.size) { client.cancel() } }
         }
     }
     @Test fun cancelling_a_blocked_socket_read_is_cancellation_not_a_retry_error() {
@@ -61,7 +61,7 @@ class RegistryTransportBoundariesTest {
         val client = RegistryClient("http://127.0.0.1:${listener.localPort}", true) { true }
         val failure = java.util.concurrent.atomic.AtomicReference<Throwable>()
         val download = thread(isDaemon = true) {
-            try { client.download("org.example.pack", "1.0.0", bytes.size, hash) { progress.countDown() } }
+            try { client.download(hash, bytes.size) { progress.countDown() } }
             catch (error: Throwable) { failure.set(error) }
         }
         try {
@@ -78,7 +78,7 @@ class RegistryTransportBoundariesTest {
     @Test fun opt_out_during_progress_never_returns_a_pack() {
         var allowed = true
         response("200 OK\r\nContent-Length: ${bytes.size}", bytes, { allowed }) { client ->
-            assertThrows(IllegalStateException::class.java) { client.download("org.example.pack", "1.0.0", bytes.size, hash) { allowed = false } }
+            assertThrows(IllegalStateException::class.java) { client.download(hash, bytes.size) { allowed = false } }
         }
     }
 }
