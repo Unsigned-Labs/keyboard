@@ -1,6 +1,9 @@
 package `in`.unsigned.keyboard.settings
 
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -16,6 +19,9 @@ import java.util.Locale
 /** Voice typing: installed models (downloaded only through the registry page), language, auto-stop. */
 class VoiceSettingsFragment : PreferenceFragmentCompat() {
     private val prefs get() = preferenceManager.sharedPreferences!!
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), "Voice typing", "Offline speech recognition on this device.")
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())

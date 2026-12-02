@@ -3,23 +3,33 @@ package `in`.unsigned.keyboard.settings
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
+import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import `in`.unsigned.keyboard.BuildConfig
+import `in`.unsigned.keyboard.R
+import `in`.unsigned.keyboard.SettingsActivity
 import `in`.unsigned.keyboard.backup.BackupArchive
 import `in`.unsigned.keyboard.backup.BackupCategory
 import `in`.unsigned.keyboard.backup.BackupRepository
 
 class BackupDraft : androidx.lifecycle.ViewModel() { var bytes: ByteArray? = null }
 
-/** Local system documents picker only. No storage permission, account, network or cloud API. */
-class BackupRestoreFragment : PreferenceFragmentCompat() {
+/** Backup & about screen matching design-reference.html Screen 8 ("Backup & about"). */
+class BackupRestoreFragment : Fragment(), RefreshableSettings {
     private val draft get() = androidx.lifecycle.ViewModelProvider(this)[BackupDraft::class.java]
     private var exporting: ByteArray?
         get() = draft.bytes
         set(value) { draft.bytes = value }
+    private var scrollView: ScrollView? = null
+    private var rootContent: LinearLayout? = null
+
     private val create = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val bytes = exporting
         exporting = null
@@ -34,6 +44,7 @@ class BackupRestoreFragment : PreferenceFragmentCompat() {
             toast("Backup saved and verified")
         }
     }
+
     private val open = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) action {
             val uri = requireNotNull(result.data?.data)
@@ -49,46 +60,117 @@ class BackupRestoreFragment : PreferenceFragmentCompat() {
                     .setPositiveButton("Restore") { _, _ -> action {
                         BackupRepository.restore(requireContext(), files, selected)
                         toast("Selected data restored")
-                        // Back-stack Preference objects cache values; rebuild them from committed preferences.
+                        // Rebuild all screens from committed preferences.
                         requireActivity().recreate()
                     } }.show()
             }
         }
     }
 
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
-            addPreference(Preference(context).apply {
-                title = "Export backup"
-                summary = "Choose categories and save a local ZIP. Not encrypted; keep it private. Clipboard pins are never selected by default."
-                setOnPreferenceClickListener {
-                    choose("Export contents", BackupCategory.entries.toSet()) { selected -> action {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        val context = requireContext()
+        val palette = SettingsPalette.of(context)
+        val (scroll, content) = createSettingsScrollPage(context, palette)
+        scrollView = scroll
+        rootContent = content
+        render()
+        return scroll
+    }
+
+    override fun onResume() {
+        super.onResume()
+        scrollView?.let { scroll ->
+            rootContent?.let { content -> scrollToSearchTag(scroll, content, arguments?.getString("search_key")) }
+        }
+    }
+
+    override fun refresh() {
+        if (isAdded) render()
+    }
+
+    private fun render() {
+        val context = context ?: return
+        val content = rootContent ?: return
+        val palette = SettingsPalette.of(context)
+        val activity = activity as? SettingsActivity
+
+        content.removeAllViews()
+        content.addView(
+            createBackHeader(
+                context,
+                palette,
+                getString(R.string.ui_nav_backup),
+                "Move your settings to another phone, or keep a copy.",
+            ) { requireActivity().onBackPressedDispatcher.onBackPressed() },
+        )
+
+        // BACKUP
+        content.addSettingsSection(palette, title = "Backup") {
+            actionRow(
+                label = "Export backup",
+                desc = "Choose what to include and save a ZIP. It isn’t encrypted, so keep it private. Clipboard pins are left out unless you pick them.",
+                tagKey = "backup_export",
+            ) {
+                choose("Export contents", BackupCategory.entries.toSet()) { selected ->
+                    action {
                         val files = BackupRepository.snapshot(requireContext(), selected)
                         MaterialAlertDialogBuilder(requireContext()).setTitle("Backup preview")
                             .setMessage("Not encrypted. Personal words, learned words and clipboard pins can contain private text. No password/incognito session data or unpinned clipboard history is collected.\n\n" + summary(files, selected))
                             .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton("Choose file") { _, _ -> action {
-                                exporting = BackupArchive.encode(files)
-                                create.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"
-                                    putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-                                    putExtra(Intent.EXTRA_TITLE, "unsigned-keyboard-backup.zip")
-                                })
-                            } }.show()
-                    } }
-                    true
+                            .setPositiveButton("Choose file") { _, _ ->
+                                action {
+                                    exporting = BackupArchive.encode(files)
+                                    create.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                        addCategory(Intent.CATEGORY_OPENABLE)
+                                        type = "application/zip"
+                                        putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                        putExtra(Intent.EXTRA_TITLE, "unsigned-keyboard-backup.zip")
+                                    })
+                                }
+                            }.show()
+                    }
                 }
-            })
-            addPreference(Preference(context).apply {
-                title = "Restore backup"
-                summary = "Open a local backup, validate and preview all contents before replacing selected categories. Content-pack ZIPs are imported in Language resources instead."
-                setOnPreferenceClickListener {
-                    open.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"
-                        putExtra(Intent.EXTRA_LOCAL_ONLY, true)
-                    }); true
-                }
-            })
+            }
+            actionRow(
+                label = "Restore backup",
+                desc = "See everything in a backup before it replaces anything",
+                tagKey = "backup_restore",
+            ) {
+                open.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/zip"
+                    putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                })
+            }
+        }
+
+        // Standalone pack import hint card
+        content.addSettingsSection(palette) {
+            navRow(
+                label = "Importing a pack?",
+                desc = "Pack files go in Packs, not here",
+            ) { activity?.showLanguageResources() }
+        }
+
+        // ABOUT
+        content.addSettingsSection(palette, title = "About") {
+            kvRow(
+                label = "Version",
+                value = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                tagKey = "version",
+            )
+            navRow(
+                label = "Third-party notices",
+                desc = "Unicode emoji data and CLDR annotations",
+                tagKey = "third_party_notices",
+            ) {
+                val text = resources.openRawResource(R.raw.third_party_notices).bufferedReader().use { it.readText() }
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.settings_notices)
+                    .setMessage(text)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
         }
     }
 
@@ -105,11 +187,13 @@ class BackupRestoreFragment : PreferenceFragmentCompat() {
             .setPositiveButton("Continue") { _, _ -> if (selected.isNotEmpty()) done(selected) else toast("Choose at least one category") }
             .show()
     }
+
     private fun summary(files: Map<String, ByteArray>, categories: Set<BackupCategory>): String = categories.joinToString("\n") { category ->
         val entries = files.filterKeys { it.startsWith("${category.prefix}/") && !it.endsWith("/_category") }
         "${category.label}: ${entries.size} files, ${entries.values.sumOf { it.size.toLong() }} bytes" +
             if (category == BackupCategory.PACKS) "\n" + entries.keys.filter { it.endsWith(".zip") }.joinToString("\n") { it.substringAfter('/') } else ""
     }
+
     private fun action(block: () -> Unit) {
         try { block() } catch (error: Exception) {
             MaterialAlertDialogBuilder(requireContext()).setTitle("Backup operation failed")
@@ -117,5 +201,6 @@ class BackupRestoreFragment : PreferenceFragmentCompat() {
                 .setPositiveButton(android.R.string.ok, null).show()
         }
     }
+
     private fun toast(text: String) = Toast.makeText(requireContext(), text, Toast.LENGTH_LONG).show()
 }

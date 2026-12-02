@@ -1,6 +1,9 @@
 package `in`.unsigned.keyboard.settings
 
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -11,6 +14,9 @@ import `in`.unsigned.keyboard.translate.translateDirectionLabel
 
 /** Translation: installed models (downloaded only through the registry page) and what they offer. */
 class TranslateSettingsFragment : PreferenceFragmentCompat() {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), "Translate", "On-device translation models.")
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
         render()

@@ -137,7 +137,15 @@ class ThemeEditorFragment : Fragment() {
             }
         })
         updatePreview()
-        return ScrollView(context).apply { addView(list) }
+        val palette = SettingsPalette.of(context)
+        val (scroll, content) = createSettingsScrollPage(context, palette)
+        content.addView(
+            createBackHeader(context, palette, getString(R.string.theme_create)) {
+                requireActivity().onBackPressedDispatcher.onBackPressed()
+            },
+        )
+        content.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return scroll
     }
 
     override fun onDestroy() {

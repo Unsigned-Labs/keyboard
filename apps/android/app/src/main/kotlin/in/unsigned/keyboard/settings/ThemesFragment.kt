@@ -1,6 +1,9 @@
 package `in`.unsigned.keyboard.settings
 
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -23,6 +26,9 @@ class ThemesFragment : PreferenceFragmentCompat(), RefreshableSettings {
         exporting = state?.getString("exporting")
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext());refresh()
     }
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), getString(R.string.settings_themes), "Colours from your packs.")
+
     override fun onSaveInstanceState(outState: Bundle) { outState.putString("exporting", exporting);super.onSaveInstanceState(outState) }
     override fun onResume() { super.onResume();refresh() }
     override fun refresh() {
