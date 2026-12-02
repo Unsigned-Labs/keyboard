@@ -173,8 +173,13 @@ def english(engine, lines, words, rng):
 
 
 def human_spellings(path, language):
-    """{native word: [human Latin spellings, most common first]} from every split (eval only)."""
-    allowed = {"IndicCorp", "Samanantar", "Wikidata", "AK-Freq", "AK-Uni", "AK-NEI", "AK-NEF"}
+    """{native word: [human Latin spellings, most common first]} from every split (eval only).
+
+    Only manually typed human romanizations are counted (Aksharantar's AK-* splits and Dakshina,
+    strictly for evaluation, never training). Automatically aligned mined/Wikidata pairs
+    (IndicCorp, Samanantar, Wikidata) map common words to English/name noise (को->haque,
+    की->qui, করতে->create, হবে->how) and would score clean dictionaries as misses."""
+    allowed = {"AK-Freq", "AK-Uni", "AK-NEI", "AK-NEF", "Dakshina"}
     counts = collections.defaultdict(collections.Counter)
     for split in ("train", "valid", "test"):
         for native, latin, source in romanized_eval.read_split(path, language, split):

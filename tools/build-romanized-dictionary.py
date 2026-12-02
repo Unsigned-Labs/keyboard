@@ -170,10 +170,11 @@ def main():
                 kind.setdefault(native, []).append(latin)
     scheme = json.loads((default_packs() / f"in.unsigned.transliteration.{args.tag}" / "scheme.json").read_text(encoding="utf-8"))
     letters = romanized.consonant_letters(scheme, keys[args.tag])
+    variants = {}
     words, canonical = romanized.romanized_words(
         model, native_counts, attested, limit_for=lambda rank: 3 if rank < 10_000 else 2, mined=mined,
-        labels=labels, allowed=letters, avoid=english)
-    bigrams = romanized.project_pairs(native_pairs, canonical)
+        labels=labels, allowed=letters, avoid=english, preserve_best=True, variants=variants)
+    bigrams = romanized.project_pairs(native_pairs, canonical, variants=variants)
 
     # The Latin list of a native list that extends another extends that one's Latin list.
     native_id = native_manifest["id"]

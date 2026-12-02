@@ -98,6 +98,10 @@ class WordListTests(unittest.TestCase):
         # and the unlikely one stays out.
         self.assertEqual(romanized.spellings(model, "कम", avoid={"kma"}), {"kmi": 1.0})
 
+    def test_best_native_reading_is_not_lost_to_an_english_homograph(self):
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 85, "mi": 12, "m": 3}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", avoid={"kma"}, preserve_best=True), {"kma": 1.0})
+
     def test_model_scores_a_spelling_over_all_its_splits(self):
         model = romanized.Model([{("क",): {"k": 1, "ka": 1}, ("म",): {"a": 1, "ma": 1}}, {}, {}, {}])
         # "kama" only splits as ka+ma (0.5 x 0.5); "ka" only as k+a (no empty chunk for म).
@@ -122,6 +126,13 @@ class WordListTests(unittest.TestCase):
         canonical = {"कम": "kam", "मल": "mal", "लक": "lak"}
         self.assertEqual(romanized.project_pairs(pairs, canonical), {"kam": {"lak": 9, "mal": 5}, "mal": {"lak": 2}})
         self.assertEqual(romanized.project_pairs(pairs, canonical, per_word=1, total=1), {"kam": {"lak": 9}})
+
+    def test_valid_previous_spellings_keep_the_same_next_words(self):
+        pairs = {("कम", "मल"): 20, ("कम", "लक"): 10}
+        canonical = {"कम": "kam", "मल": "mal", "लक": "lak"}
+        variants = {"कम": {"kam": 0.7, "kom": 0.3}}
+        self.assertEqual(romanized.project_pairs(pairs, canonical, variants=variants),
+                         {"kam": {"mal": 14, "lak": 7}, "kom": {"mal": 6, "lak": 3}})
 
     def test_only_words_with_nothing_but_spaces_between_them_are_pairs(self):
         lines = ["kam mal, lak mal\n", "kam  mal xyz kam\n"]

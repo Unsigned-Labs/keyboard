@@ -315,7 +315,7 @@ ENGLISH_KEEP = 0.1
 
 
 def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None, avoid=frozenset(), mined=(),
-              labels=()):
+              labels=(), preserve_best=False):
     """Latin spellings of a native word with their share of its uses (summing to 1).
 
     Attested spellings share ATTESTED_SHARE equally; model spellings within `keep` x the best
@@ -337,7 +337,11 @@ def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None, 
         list(attested)
         + [s for s in mined if top and model.score(native, s) >= PLAUSIBLE * top]
         + [s for s in labels if top and model.score(native, s) >= LABEL_PLAUSIBLE * top]))
-    guesses = [(s, p) for s, p in ranked if s not in attested and s not in avoid and p >= ENGLISH_KEEP * top]
+    # An English homograph is not evidence against the best native reading. Still exclude
+    # secondary English guesses and mined/name-label contamination as before.
+    best_spelling = ranked[0][0] if ranked and preserve_best else None
+    guesses = [(s, p) for s, p in ranked if s not in attested
+               and (s not in avoid or s == best_spelling) and p >= ENGLISH_KEEP * top]
     if not guesses and not attested:
         # Every likely spelling is an English word (मैं: main, man, men): keep the best one rather
         # than one the model barely believes in ("mn").
@@ -372,7 +376,7 @@ def with_short_vowels(shares, avoid=frozenset()):
     return shares
 
 
-def romanized_words(model, native_counts, attested, limit_for=lambda rank: 3, mined=None, labels=None, **options):
+def romanized_words(model, native_counts, attested, limit_for=lambda rank: 3, mined=None, labels=None, variants=None, **options):
     """{latin word: count} and {native word: its most common latin spelling}.
 
     `limit_for(rank)` caps the spellings kept for the rank-th most frequent native word."""
@@ -385,12 +389,14 @@ def romanized_words(model, native_counts, attested, limit_for=lambda rank: 3, mi
         if not shares:
             continue
         canonical[native] = max(shares.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        if variants is not None:
+            variants[native] = shares
         for spelling, share in shares.items():
             words[spelling] += max(1, round(count * share))
     return dict(words), canonical
 
 
-def project_pairs(native_pairs, canonical, per_word=32, total=60000):
+def project_pairs(native_pairs, canonical, per_word=32, total=60000, variants=None):
     """Native word pairs -> pairs of their most common Latin spellings (top followers per word,
     most frequent first, at most `total` pairs)."""
     projected = collections.Counter()
@@ -409,7 +415,19 @@ def project_pairs(native_pairs, canonical, per_word=32, total=60000):
     out = collections.defaultdict(dict)
     for count, a, b in kept[:total]:
         out[a][b] = count
-    return {a: dict(f) for a, f in out.items()}
+    if variants is None:
+        return {a: dict(f) for a, f in out.items()}
+    # The limit applies to semantic pair contexts, not copies of their input spellings.
+    # Expand after selection so frequent aliases cannot evict unrelated contexts. Split
+    # counts by the preceding spelling's share to combine ambiguous homographs honestly.
+    expanded = collections.defaultdict(collections.Counter)
+    for (first, second), count in native_pairs.items():
+        a, b = canonical.get(first), canonical.get(second)
+        if a not in out or b not in out[a]:
+            continue
+        for spelling, share in variants.get(first, {a: 1.0}).items():
+            expanded[spelling][b] += max(1, round(count * share))
+    return {a: dict(sorted(f.items(), key=lambda kv: (-kv[1], kv[0]))[:per_word]) for a, f in expanded.items()}
 
 
 def count_pairs(lines, token, normalize, vocabulary, prune_at=4_000_000):
