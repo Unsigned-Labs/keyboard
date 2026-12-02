@@ -26,7 +26,8 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         fun preferredTone(base: String): String?
         fun emojiLanguage(): String
         fun onKaomoji(text: String)
-        fun onSearchEmoji()
+        fun onSearchEmoji(initialFilter: MediaSearchFilter = MediaSearchFilter.ALL)
+        fun onWordStyles()
     }
 
     private val tabs = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
@@ -40,6 +41,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
     private var kaomoji: List<Pair<String, List<String>>> = emptyList()
     private lateinit var emojiButton: View
     private lateinit var kaomojiButton: View
+    private lateinit var wordStyleButton: View
     private var tonePopup: (() -> Unit)? = null
 
     init {
@@ -69,6 +71,10 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
             contentDescription = context.getString(R.string.panel_kaomoji)
         }
         addView(kaomojiButton, LinearLayout.LayoutParams(ui.dp(52f), LayoutParams.MATCH_PARENT))
+        wordStyleButton = ui.text("Aa", 15f) { listener.onWordStyles() }.apply {
+            contentDescription = context.getString(R.string.panel_wordstyles)
+        }
+        addView(wordStyleButton, LinearLayout.LayoutParams(ui.dp(52f), LayoutParams.MATCH_PARENT))
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         addView(ui.icon(R.drawable.ic_kb_backspace, context.getString(R.string.key_delete)) {}.also {
             ui.repeating(it) { listener.onPanelDelete() }
@@ -105,13 +111,25 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         setMode(true)
         if (kaomoji.isEmpty()) kaomoji = KaomojiCatalog.load()
         tabs.removeAllViews()
+        tabs.addView(
+            ui.icon(R.drawable.ic_kb_search, context.getString(R.string.emoji_search)) {
+                listener.onSearchEmoji(MediaSearchFilter.KAOMOJI)
+            }.apply { tag = SEARCH },
+            LinearLayout.LayoutParams(ui.dp(40f), LayoutParams.MATCH_PARENT),
+        )
+        val scroller = android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        val strip = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         for ((id, _) in kaomoji) {
-            tabs.addView(ui.text(context.getString(kaomojiLabel(id)), 12f) { select(id) }.apply {
+            strip.addView(ui.text(context.getString(kaomojiLabel(id)), 12f) { select(id) }.apply {
                 tag = id
                 maxLines = 1
-                setPadding(ui.dp(2f), 0, ui.dp(2f), 0)
-            }, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+                setPadding(ui.dp(10f), 0, ui.dp(10f), 0)
+            }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
+        scroller.addView(strip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        tabs.addView(scroller, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         kaomoji.firstOrNull()?.let { select(it.first) }
     }
 
@@ -121,7 +139,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
             view.tag = id
             tabs.addView(view, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
-        tab(SEARCH, ui.icon(R.drawable.ic_kb_search, context.getString(R.string.emoji_search)) { listener.onSearchEmoji() })
+        tab(SEARCH, ui.icon(R.drawable.ic_kb_search, context.getString(R.string.emoji_search)) { listener.onSearchEmoji(MediaSearchFilter.ALL) })
         tab(RECENT, ui.icon(R.drawable.ic_kb_recent, context.getString(R.string.emoji_recent)) { select(RECENT) })
         for (category in categories) {
             val glyph = GROUP_GLYPHS[category.id] ?: category.items.firstOrNull()?.emoji ?: continue
@@ -133,7 +151,14 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
 
     private fun select(id: String) {
         selected = id
-        for (i in 0 until tabs.childCount) tabs.getChildAt(i).let { it.isSelected = it.tag == id }
+        fun markSelected(group: ViewGroup) {
+            for (i in 0 until group.childCount) {
+                val child = group.getChildAt(i)
+                if (child is ViewGroup && child.tag == null) markSelected(child)
+                else child.isSelected = child.tag == id
+            }
+        }
+        markSelected(tabs)
         val items = if (kaomojiMode) {
             kaomoji.firstOrNull { it.first == id }?.second.orEmpty().map { EmojiItem(it, it, emptyList()) }
         } else if (id == RECENT) {
