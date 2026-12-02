@@ -112,11 +112,11 @@ The `Publish to Zapstore` workflow holds only a dedicated NIP-46 **client key** 
      sha256sum -c unsigned-keyboard-1.1.0-release-unsigned.apk.sha256
      ```
 
-3. **Sign the APK locally**:
+3. **Sign the APK locally** (note: `zsp` rejects filenames containing the standalone word `unsigned`, so name the signed release asset `keyboard-<version>-release.apk`):
    ```sh
    tools/sign-release-apk.sh \
      unsigned-keyboard-1.1.0-release-unsigned.apk \
-     unsigned-keyboard-1.1.0-release.apk
+     keyboard-1.1.0-release.apk
    ```
    (Pass `--keystore /path/to/release.jks --alias <alias>` or answer the prompts; passwords are read
    interactively by `apksigner`. Verify the printed certificate SHA-256 matches your Zapstore C1 proof.)
@@ -124,14 +124,14 @@ The `Publish to Zapstore` workflow holds only a dedicated NIP-46 **client key** 
 4. **Create and publish the GitHub Release**:
    ```sh
    gh release create v1.1.0 \
-     unsigned-keyboard-1.1.0-release.apk \
-     unsigned-keyboard-1.1.0-release.apk.sha256 \
+     keyboard-1.1.0-release.apk \
+     keyboard-1.1.0-release.apk.sha256 \
      --repo Unsigned-Labs/keyboard \
      --title "v1.1.0" \
      --notes-from-tag
    ```
    Publishing a non-draft, non-prerelease GitHub Release automatically triggers **Publish to Zapstore**
-   (`.github/workflows/zapstore.yml`), which fetches `unsigned-keyboard-1.1.0-release.apk`, verifies its
+   (`.github/workflows/zapstore.yml`), which fetches `keyboard-1.1.0-release.apk`, verifies its
    signature against the C1 proof, signs the NIP-82 release events via Signet, and publishes to
    `wss://relay.zapstore.dev`.
 
