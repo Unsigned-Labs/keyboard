@@ -1,0 +1,72 @@
+{
+  "description": "Pinned inputs of tools/build-corpus-dictionary.py (Assamese, Bangla, Hindi word lists and word pairs), tools/build-english-dictionary.py (English word pairs and offensive flags) and tools/eval-language-data.py (held-out text). Nothing here is committed data: the tools download these files (or take local copies from --downloads), check size and SHA-256, and write the packs into $UNSIGNED_PACK_SOURCES. Licences checked at the primary source on 2026-12-02.",
+  "sangraha": {
+    "name": "AI4Bharat Sangraha, verified split",
+    "repository": "https://huggingface.co/datasets/ai4bharat/sangraha",
+    "revision": "8b813c3f62d37b2fa174d68c31e8b35ae2fe85e8",
+    "license": "CC-BY-4.0",
+    "license_source": "https://huggingface.co/datasets/ai4bharat/sangraha/blob/8b813c3f62d37b2fa174d68c31e8b35ae2fe85e8/README.md (license: cc-by-4.0)",
+    "citation": "Mohammed Safi Ur Rahman Khan, Priyam Mehta, Ananth Sankar et al. IndicLLMSuite: A Blueprint for Creating Pre-training and Fine-Tuning Datasets for Indian Languages. 2024, arXiv:2403.06350.",
+    "used": "verified documents of type web (websites checked by people); pdf (OCR) and speech documents left out",
+    "files": {
+      "as": [
+        {"path": "verified/asm/data-0.parquet", "size": 328035291, "sha256": "f2edb84689abeec21c44436342f9805c6a83baabeb0093ef797f9c9ea249be25"},
+        {"path": "verified/asm/data-1.parquet", "size": 326255363, "sha256": "878eababc210d4ac0f95bf458b362759b60266ae65d2656173a11ec2aaec9f99"},
+        {"path": "verified/asm/data-2.parquet", "size": 325164324, "sha256": "45f1f5205c923b0f64a5b5a87ed9d069633eb2b6bf7ff5fb6590060ef19207f6"}
+      ],
+      "bn": [
+        {"path": "verified/ben/data-0.parquet", "size": 391867808, "sha256": "5745f9a93f3e1d52bc1e4615f1133afe3b9f20e7bfbcefd26cbd9c321a5c604e"},
+        {"path": "verified/ben/data-1.parquet", "size": 392732651, "sha256": "5b0ebb2e3e9276e0116d5f45da1453c4768bbc0df84128c7c3d7d088045d792a"}
+      ],
+      "hi": [
+        {"path": "verified/hin/data-0.parquet", "size": 378091240, "sha256": "001c615cca156edb0f99e7bdeabfa33fa6135f85d379b85999d8e071e3475d85"},
+        {"path": "verified/hin/data-1.parquet", "size": 374495016, "sha256": "ea77bc9266d8aca4be0009ca5c270c50c8cff1fb6a7651ce4ff9215d6ebb68a8"}
+      ]
+    }
+  },
+  "tatoeba": {
+    "name": "Tatoeba sentences (per-language exports)",
+    "repository": "https://tatoeba.org/en/downloads",
+    "license": "CC BY 2.0 FR (some sentences CC0 1.0)",
+    "spdx": "LicenseRef-CC-BY-2.0-FR",
+    "license_source": "https://tatoeba.org/en/downloads (\"These files are released under CC BY 2.0 FR\")",
+    "snapshot": "export downloaded 2026-12-02; the URLs are overwritten weekly, so the exact files are kept with the pinned inputs",
+    "files": {
+      "as": {"url": "https://downloads.tatoeba.org/exports/per_language/asm/asm_sentences_detailed.tsv.bz2", "path": "asm_sentences_detailed.tsv.bz2", "size": 280842, "sha256": "877d80c2ff41eabbce41e2897908805f8a690efc3d0afd550278fc20507f01d2"},
+      "bn": {"url": "https://downloads.tatoeba.org/exports/per_language/ben/ben_sentences_detailed.tsv.bz2", "path": "ben_sentences_detailed.tsv.bz2", "size": 344395, "sha256": "91d8f963951573a84d6e8e20a21a9991764055ae4e52a2eba9d259d15a3ad8b2"},
+      "hi": {"url": "https://downloads.tatoeba.org/exports/per_language/hin/hin_sentences_detailed.tsv.bz2", "path": "hin_sentences_detailed.tsv.bz2", "size": 283617, "sha256": "1955677b266a38f957c58bb53a0e459cc2049a82a9889add0d67c4ea874e0229"},
+      "en": {"url": "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2", "path": "eng_sentences_detailed.tsv.bz2", "size": 35017075, "sha256": "a81306a6c9b2c69735604f55b1118a4eb578d6c08f3e8863eb00332235bd6f33"}
+    }
+  },
+  "ldnoobw": {
+    "name": "List of Dirty, Naughty, Obscene, and Otherwise Bad Words",
+    "repository": "https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words",
+    "commit": "5faf2ba42d7b1c0977169ec3611df25a3c08eb13",
+    "license": "CC-BY-4.0",
+    "license_source": "https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/blob/5faf2ba42d7b1c0977169ec3611df25a3c08eb13/LICENSE",
+    "used": "single-word entries that are words of the list they flag (multi-word phrases cannot be one suggestion); en for English, hi (Hindi written in Latin letters) for the romanized Hindi list",
+    "files": {
+      "en": {"url": "https://raw.githubusercontent.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/5faf2ba42d7b1c0977169ec3611df25a3c08eb13/en", "path": "en", "size": 3777, "sha256": "af851ecef1d5f212caba17339b12ac39cc2fef7d78c74876f67237644fcee8bd"},
+      "hi": {"url": "https://raw.githubusercontent.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/5faf2ba42d7b1c0977169ec3611df25a3c08eb13/hi", "path": "hi", "size": 1123, "sha256": "83636e9b7a5260451e09e9e471f81dad9f082d107a82da77047e57d7856ed0cc"},
+      "LICENSE": {"url": "https://raw.githubusercontent.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/5faf2ba42d7b1c0977169ec3611df25a3c08eb13/LICENSE", "path": "LICENSE", "size": 18523, "sha256": "55bfbc1759943f7d19acfc68e35644b7fbe10cd8d39ab3551ce5ecff5dda9979"}
+    }
+  },
+  "scowl": {
+    "name": "SCOWL 2020.12.07",
+    "url": "https://deb.debian.org/debian/pool/main/s/scowl/scowl_2020.12.07.orig.tar.gz",
+    "path": "scowl_2020.12.07.orig.tar.gz",
+    "size": 2569810,
+    "sha256": "5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc",
+    "license": "LicenseRef-SCOWL-2020.12.07 (permissive; notice in the pack attribution)"
+  },
+  "wikipedia": {
+    "name": "Wikipedia pages-articles dumps (optional share-alike word-list packs only)",
+    "license": "CC-BY-SA-4.0",
+    "license_source": "https://dumps.wikimedia.org/legal.html",
+    "files": {
+      "as": {"url": "https://dumps.wikimedia.org/aswiki/20261101/aswiki-20261101-pages-articles.xml.bz2", "path": "aswiki-20261101-pages-articles.xml.bz2", "size": 75347135, "sha256": "13cb4437794bfe30f9fe29953f5476a4c1394f879c94ac1d1d21a09b66e35f75"},
+      "bn": {"url": "https://dumps.wikimedia.org/bnwiki/20261101/bnwiki-20261101-pages-articles.xml.bz2", "path": "bnwiki-20261101-pages-articles.xml.bz2", "size": 550211600, "sha256": "23287838fb9559b05a4ddb03421fe040366b74a58b6c973838c77ac2b711d1fd"},
+      "hi": {"url": "https://dumps.wikimedia.org/hiwiki/20261101/hiwiki-20261101-pages-articles.xml.bz2", "path": "hiwiki-20261101-pages-articles.xml.bz2", "size": 242509785, "sha256": "3517d4360cada6114a848d06b72aeb16e0449a7c2db9680bd90276eb5ba2b7cb"}
+    }
+  }
+}

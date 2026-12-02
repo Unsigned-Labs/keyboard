@@ -63,6 +63,52 @@ class WordListTests(unittest.TestCase):
         self.assertEqual(romanized.spellings(model, "कम", attested=["kom", "kma"], limit=2), {"kom": 0.5, "kma": 0.5})
         self.assertEqual(romanized.spellings(model, "कम", keep=0.5, limit=3), {"kma": 1.0})
 
+    def test_attested_spellings_the_model_finds_implausible_are_left_out(self):
+        # A name label paired with the wrong word (को -> "haque"): the model reads क as k only,
+        # so the mined spelling scores 0 against the best guess and must not lead the list.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 3, "m": 1}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", mined=["haque"], keep=0.2, limit=3),
+                         {"kma": 0.75, "km": 0.25})
+        # A rare-but-possible mined spelling (km scores 1/3 of the best) still counts as attested.
+        shares = romanized.spellings(model, "कम", mined=["km"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"km": 0.7, "kma": 0.3})
+        # Spellings people typed are kept whatever the model thinks of them.
+        shares = romanized.spellings(model, "कम", attested=["haque"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"haque": 0.7, "kma": 0.3})
+
+    def test_name_labels_need_a_spelling_the_model_finds_likely(self):
+        # Wikidata name labels pair common words with surnames (को -> "haque") that the model,
+        # trained on those same labels, still reads at a few thousandths of its best guess.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 97, "m": 2, "mu": 1}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", labels=["kmu"], keep=0.5, limit=2), {"kma": 1.0})
+        # The same rare spelling from a mined sentence pair is still taken.
+        shares = romanized.spellings(model, "कम", mined=["kmu"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"kmu": 0.7, "kma": 0.3})
+        # A label the model reads as a likely spelling of the word counts as attested.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 3, "m": 1}}, {}, {}, {}])
+        shares = romanized.spellings(model, "कम", labels=["km"], keep=0.5, limit=2)
+        self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"km": 0.7, "kma": 0.3})
+
+    def test_leaving_out_english_guesses_never_reaches_for_unlikely_ones(self):
+        # मैं: the model's likely spellings main/man/men are English words; the next guess "mn"
+        # is one the model barely believes in, so the best guess stays despite being English.
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 85, "mi": 12, "m": 3}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", avoid={"kma", "kmi"}), {"kma": 1.0})
+        # A less likely but still plausible spelling that is not English replaces the English one,
+        # and the unlikely one stays out.
+        self.assertEqual(romanized.spellings(model, "कम", avoid={"kma"}), {"kmi": 1.0})
+
+    def test_best_native_reading_is_not_lost_to_an_english_homograph(self):
+        model = romanized.Model([{("क",): {"k": 1}, ("म",): {"ma": 85, "mi": 12, "m": 3}}, {}, {}, {}])
+        self.assertEqual(romanized.spellings(model, "कम", avoid={"kma"}, preserve_best=True), {"kma": 1.0})
+
+    def test_model_scores_a_spelling_over_all_its_splits(self):
+        model = romanized.Model([{("क",): {"k": 1, "ka": 1}, ("म",): {"a": 1, "ma": 1}}, {}, {}, {}])
+        # "kama" only splits as ka+ma (0.5 x 0.5); "ka" only as k+a (no empty chunk for म).
+        self.assertEqual(model.score("कम", "kama"), 0.25)
+        self.assertEqual(model.score("कम", "ka"), 0.25)
+        self.assertEqual(model.score("कम", "xyz"), 0.0)
+
     def test_the_common_spelling_also_gets_a_short_vowel_variant(self):
         shares = romanized.with_short_vowels({"aapuni": 0.8, "apooni": 0.2})
         self.assertEqual({k: round(v, 6) for k, v in shares.items()}, {"aapuni": 0.48, "apuni": 0.32, "apooni": 0.2})
@@ -80,6 +126,13 @@ class WordListTests(unittest.TestCase):
         canonical = {"कम": "kam", "मल": "mal", "लक": "lak"}
         self.assertEqual(romanized.project_pairs(pairs, canonical), {"kam": {"lak": 9, "mal": 5}, "mal": {"lak": 2}})
         self.assertEqual(romanized.project_pairs(pairs, canonical, per_word=1, total=1), {"kam": {"lak": 9}})
+
+    def test_valid_previous_spellings_keep_the_same_next_words(self):
+        pairs = {("कम", "मल"): 20, ("कम", "लक"): 10}
+        canonical = {"कम": "kam", "मल": "mal", "लक": "lak"}
+        variants = {"कम": {"kam": 0.7, "kom": 0.3}}
+        self.assertEqual(romanized.project_pairs(pairs, canonical, variants=variants),
+                         {"kam": {"mal": 14, "lak": 7}, "kom": {"mal": 6, "lak": 3}})
 
     def test_only_words_with_nothing_but_spaces_between_them_are_pairs(self):
         lines = ["kam mal, lak mal\n", "kam  mal xyz kam\n"]
@@ -99,54 +152,74 @@ def entry(path):
 
 
 class GeneratorTests(unittest.TestCase):
+    def build(self, tmp, extra_native=False):
+        """Runs the generator on a synthetic Hindi setup; returns (result, sources dir)."""
+        sources = tmp / "sources"
+        packs = [
+            ("default", "in.unsigned.dictionary.hi", {"dictionary": {"frequency_scale": 0.05, "frequency_counts": "frequency-counts.json"}},
+             {"words.combined": "dictionary=main:hi\n word=कम,f=1\n word=मल,f=1\n word=लक,f=1\n",
+              "frequency-counts.json": json.dumps({"words": {"कम": 300, "मल": 200, "लक": 100},
+                                                   "bigrams": {"कम": {"मल": 2, "लक": 1}, "मल": {"कम": 1}}})}),
+            ("default", "in.unsigned.transliteration.hi", {}, {"scheme.json": json.dumps({"consonants": {"क": ["k"], "म": ["m"], "ल": ["l"]}})}),
+            ("default", "in.unsigned.dictionary.en", {"dictionary": {"frequency_scale": 0.05}},
+             {"words.combined": "dictionary=main:en\n word=lam,f=10\n"}),
+        ]
+        if extra_native:
+            packs.append(("extras", "in.unsigned.dictionary.hi.wikipedia",
+                          {"license": "CC-BY-SA-4.0", "name": "Hindi dictionary (Wikipedia)",
+                           "dictionary": {"frequency_scale": 0.05, "frequency_counts": "frequency-counts.json",
+                                          "extends": "in.unsigned.dictionary.hi"}},
+                          {"words.combined": "dictionary=main:hi\n word=लक,f=1\n",
+                           "frequency-counts.json": json.dumps({"words": {"लक": 50}, "bigrams": {"लक": {"लक": 3}}})}))
+        for group, pack, manifest, files in packs:
+            directory = sources / group / pack
+            directory.mkdir(parents=True)
+            for name, text in files.items():
+                (directory / name).write_text(text, encoding="utf-8")
+            (directory / "pack.json").write_text(json.dumps({
+                "id": pack, "version": "1.0.0", "license": "MIT", "attribution": "fixture", "name": "fixture",
+                "files": [entry(directory / name) for name in files]} | manifest, ensure_ascii=False), encoding="utf-8")
+        (sources / "default" / "catalog.json").write_text("{}")
+        downloads = tmp / "downloads"
+        (downloads / "aksharantar").mkdir(parents=True)
+        (downloads / "ldnoobw").mkdir()
+        records = [{"native word": n, "english word": l, "source": "IndicCorp"} for n, l in PAIRS * 3]
+        records += [{"native word": "लम", "english word": "lam", "source": "IndicCorp"},  # an English word: not trained on
+                    {"native word": "कम", "english word": "kaam", "source": "Dakshina"},  # excluded source
+                    # A mined name label paired with the wrong word, too long to align (not learned).
+                    {"native word": "लक", "english word": "haquehaque", "source": "IndicCorp"}]
+        write_zip(downloads / "aksharantar" / "hin.zip", {
+            "hin_train.json": "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
+            "hin_valid.json": json.dumps({"native word": "मल", "english word": "maal", "source": "AK-Freq"}, ensure_ascii=False) + "\n"})
+        offensive = downloads / "ldnoobw" / "hi"
+        offensive.write_text("maal\ntwo words\nnotaword\n", encoding="utf-8")
+        lock = tmp / "sources.json"
+        lock.write_text(json.dumps({
+            "aksharantar": {"name": "Aksharantar", "repository": "https://example.invalid/aks", "revision": "r1",
+                            "citation": "c", "license": "l", "sources_used": ["IndicCorp", "AK-Freq"],
+                            "sources_excluded": {"Dakshina": "share-alike"}, "splits_used": ["train", "valid"],
+                            "files": {"hi": entry(downloads / "aksharantar" / "hin.zip") | {"path": "hin.zip"}}},
+        }, ensure_ascii=False))
+        corpora_lock = tmp / "corpora.json"
+        corpora_lock.write_text(json.dumps({"ldnoobw": {"files": {"hi": entry(offensive) | {"url": "https://example.invalid/hi"}}}}))
+        env = dict(os.environ, UNSIGNED_PACK_SOURCES=str(sources), PYTHONDONTWRITEBYTECODE="1")
+        command = [sys.executable, str(GENERATOR), "hi", "--downloads", str(downloads), "--offline",
+                   "--sources", str(lock), "--corpora", str(corpora_lock)]
+        if extra_native:
+            command += ["--native", str(sources / "extras" / "in.unsigned.dictionary.hi.wikipedia")]
+        return subprocess.run(command, env=env, capture_output=True, text=True), sources
+
     def test_builds_a_romanized_pack_from_pinned_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            sources = tmp / "sources"
-            for pack, manifest, files in [
-                ("in.unsigned.dictionary.hi", {"dictionary": {"frequency_scale": 0.05, "frequency_counts": "frequency-counts.json"}},
-                 {"words.combined": "dictionary=main:hi\n word=कम,f=1\n word=मल,f=1\n word=लक,f=1\n",
-                  "frequency-counts.json": json.dumps({"words": {"कम": 300, "मल": 200, "लक": 100}})}),
-                ("in.unsigned.transliteration.hi", {}, {"scheme.json": json.dumps({"consonants": {"क": ["k"], "म": ["m"], "ल": ["l"]}})}),
-                ("in.unsigned.dictionary.en", {"dictionary": {"frequency_scale": 0.05}},
-                 {"words.combined": "dictionary=main:en\n word=lam,f=10\n"}),
-            ]:
-                directory = sources / "default" / pack
-                directory.mkdir(parents=True)
-                for name, text in files.items():
-                    (directory / name).write_text(text, encoding="utf-8")
-                (directory / "pack.json").write_text(json.dumps({
-                    "id": pack, "version": "1.0.0", "license": "MIT", "attribution": "fixture",
-                    "files": [entry(directory / name) for name in files], **manifest}, ensure_ascii=False), encoding="utf-8")
-            (sources / "default" / "catalog.json").write_text("{}")
-            downloads = tmp / "downloads"
-            (downloads / "aksharantar").mkdir(parents=True)
-            (downloads / "wikipedia").mkdir()
-            records = [{"native word": n, "english word": l, "source": "IndicCorp"} for n, l in PAIRS * 3]
-            records += [{"native word": "लम", "english word": "lam", "source": "IndicCorp"},  # an English word: not trained on
-                        {"native word": "कम", "english word": "kaam", "source": "Dakshina"}]  # excluded source
-            write_zip(downloads / "aksharantar" / "hin.zip", {
-                "hin_train.json": "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
-                "hin_valid.json": json.dumps({"native word": "मल", "english word": "maal", "source": "AK-Freq"}, ensure_ascii=False) + "\n"})
-            dump = downloads / "wikipedia" / "hiwiki-test.xml.bz2"
-            dump.write_bytes(bz2.compress("कम मल. कम मल कम लक\n".encode()))
-            lock = tmp / "sources.json"
-            lock.write_text(json.dumps({
-                "aksharantar": {"name": "Aksharantar", "repository": "https://example.invalid/aks", "revision": "r1",
-                                "citation": "c", "license": "l", "sources_used": ["IndicCorp", "AK-Freq"],
-                                "sources_excluded": {"Dakshina": "share-alike"}, "splits_used": ["train", "valid"],
-                                "files": {"hi": entry(downloads / "aksharantar" / "hin.zip") | {"path": "hin.zip"}}},
-                "wikipedia": {"license": "CC-BY-SA-4.0", "files": {"hi": {"url": "https://example.invalid/hiwiki-test.xml.bz2", **{k: v for k, v in entry(dump).items() if k != "path"}}}},
-            }, ensure_ascii=False))
-            out = tmp / "out"
-            env = dict(os.environ, UNSIGNED_PACK_SOURCES=str(sources), PYTHONDONTWRITEBYTECODE="1")
-            result = subprocess.run([sys.executable, str(GENERATOR), "hi", "--downloads", str(downloads), "--offline",
-                                     "--sources", str(lock), "--pack-dir", str(out)], env=env, capture_output=True, text=True)
+            result, sources = self.build(Path(tmp))
             self.assertEqual(result.returncode, 0, result.stderr)
+            out = sources / "default" / "in.unsigned.dictionary.hi.latin"
             manifest = json.loads((out / "pack.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["id"], "in.unsigned.dictionary.hi.latin")
-            self.assertEqual((manifest["language"], manifest["script"], manifest["license"]), ("hi", "Latn", "CC-BY-SA-4.0 AND CC-BY-4.0"))
+            # The licence follows the native list's (MIT in the fixture) plus Aksharantar's.
+            self.assertEqual((manifest["language"], manifest["script"], manifest["license"]), ("hi", "Latn", "MIT AND CC-BY-4.0"))
             self.assertEqual(manifest["dictionary"]["spelling_key"]["rules"][0], ["ee", "i"])
+            self.assertNotIn("extends", manifest["dictionary"])
             self.assertEqual(sorted(f["path"] for f in manifest["files"]), ["PROVENANCE.md", "words.combined"])
             text = (out / "words.combined").read_text(encoding="utf-8")
             words = read_combined(text, manifest["dictionary"]["frequency_scale"])
@@ -154,11 +227,35 @@ class GeneratorTests(unittest.TestCase):
             self.assertIn("kam", words)
             self.assertIn("maal", words)
             self.assertNotIn("kaam", words)
+            # A mined pair the model cannot read as the word is not taken as its spelling.
+            self.assertNotIn("haquehaque", words)
             self.assertGreater(words["kam"], words["lak"])
-            # Pairs counted only where words are separated by spaces: कम मल twice, मल कम once, कम लक once.
+            # Pairs come from the native list's counts: कम मल twice, कम लक once, मल कम once.
             self.assertIn(" word=kam,f=255\n  bigram=mal,", text)
+            # A word of the LDNOOBW Hindi list is flagged; multi-word entries are not words.
+            self.assertIn(" word=maal,f=", text)
+            self.assertRegex(text, r" word=maal,f=\d+,possibly_offensive=true\n")
+            self.assertNotRegex(text, r" word=kam,f=\d+,possibly_offensive")
             provenance = (out / "PROVENANCE.md").read_text(encoding="utf-8")
             self.assertIn("Dakshina: share-alike", provenance)
+            self.assertIn("LDNOOBW", provenance)
+
+    def test_latin_list_of_an_extending_native_list_extends_the_latin_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result, sources = self.build(Path(tmp), extra_native=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            # Optional like its native list: written to extras/, outside the default bundle.
+            out = sources / "extras" / "in.unsigned.dictionary.hi.latin.wikipedia"
+            manifest = json.loads((out / "pack.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["license"], "CC-BY-SA-4.0 AND CC-BY-4.0")
+            self.assertEqual(manifest["dictionary"]["extends"], "in.unsigned.dictionary.hi.latin")
+            self.assertEqual(manifest["requires"], [{"id": "in.unsigned.dictionary.hi.latin", "version": "^1.0.0"}])
+            text = (out / "words.combined").read_text(encoding="utf-8")
+            # Only spellings of the extending list's word लक (the attested lak first), none of कम/मल.
+            words = read_combined(text, manifest["dictionary"]["frequency_scale"])
+            self.assertEqual(max(words, key=words.get), "lak")
+            self.assertFalse({"kam", "mal", "maal"} & set(words))
+            self.assertIn("  bigram=lak,", text)
 
     def test_refuses_an_input_that_does_not_match_its_pin(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -9,34 +9,40 @@ combined list with spelling variants and word pairs), PROVENANCE.md and pack.jso
 frequency_scale and the spelling key from tools/data/romanized/spelling-keys.json). Pass
 --pack-dir to write elsewhere.
 
-Inputs, all pinned in tools/data/romanized/sources.json and checked by size and SHA-256
-(downloaded into --downloads when missing, unless --offline):
-- the Aksharantar ZIP of the language (train + valid splits, licence-filtered sources),
-- the Wikipedia dump the word pairs are counted in,
-- the native-script dictionary pack in.unsigned.dictionary.<tag> and the phonetic scheme
-  in.unsigned.transliteration.<tag> in the pack sources (the scheme says which letters a
-  consonant's spelling may start with, see romanized.consonant_letters).
+--native <pack dir> spells another native word list instead of the bundled
+in.unsigned.dictionary.<tag>. A native list that extends another one (`dictionary.extends`, e.g.
+the optional Wikipedia list in.unsigned.dictionary.<tag>.wikipedia) gives a Latin list that
+extends the Latin list of that one (extras/in.unsigned.dictionary.<tag>.latin.wikipedia), under the
+native list's licence.
+
+Inputs: the Aksharantar ZIP of the language (train + valid splits, licence-filtered sources),
+pinned in tools/data/romanized/sources.json; for Hindi the LDNOOBW list of offensive words
+written in Latin letters, pinned in tools/data/corpora/sources.json (size and SHA-256 checked,
+downloaded into --downloads when missing, unless --offline); the native-script dictionary pack
+(its words, counts and word pairs) and the phonetic scheme in.unsigned.transliteration.<tag> in
+the pack sources (the scheme says which letters a consonant's spelling may start with, see
+romanized.consonant_letters).
 
 How: tools/romanized.py learns native -> Latin spellings from the Aksharantar pairs (leaving out
 pairs whose Latin side is an English word of in.unsigned.dictionary.en: those are English loan
-words written in Indic script and would teach English spellings), spells every
-word of the native dictionary (up to three spellings, weighted by how often the native word is
-used), and maps native word pairs from the dump onto the most common spellings. Trained models and
-pair counts are cached in <downloads>/cache.
+words written in Indic script and would teach English spellings), spells every word of the
+native dictionary (up to three spellings, weighted by how often the native word is used; guessed
+spellings that are English words are dropped, attested ones kept), and maps the native list's
+word pairs onto the most common spellings. Trained models are cached in <downloads>/cache.
 """
 
 import argparse
 import hashlib
 import json
 import sys
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import romanized  # noqa: E402
-from packfiles import combined, default_packs, read_combined, update_pack  # noqa: E402
+from packfiles import combined, default_packs, extra_packs, pinned, read_combined, update_pack  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data" / "romanized"
+CORPORA = Path(__file__).resolve().parent / "data" / "corpora" / "sources.json"
 LANGUAGES = {
     "as": ("asm", "Assamese"),
     "bn": ("ben", "Bangla"),
@@ -48,51 +54,29 @@ MODEL_VERSION = 3
 MANUAL_WEIGHT = 3
 
 
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def pinned(entry, url, target, offline, lockfile):
-    """`target` with the pinned size and hash, downloading `url` first if it is missing."""
-    if not target.exists():
-        if offline:
-            raise SystemExit(f"{target} is missing (run without --offline to download {url})")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_suffix(target.suffix + ".part")
-        print(f"downloading {url}", file=sys.stderr)
-        with urllib.request.urlopen(url) as response, open(part, "wb") as out:
-            while block := response.read(1 << 20):
-                out.write(block)
-        part.rename(target)
-    if target.stat().st_size != entry["size"] or sha256(target) != entry["sha256"]:
-        raise SystemExit(f"{target} does not match the size/SHA-256 pinned in {lockfile}")
-    return target
-
-
-def native_dictionary(tag):
-    pack = default_packs() / f"in.unsigned.dictionary.{tag}"
+def native_dictionary(pack):
+    """(manifest, {word: count}, {(word, next): count}) of a native word-list pack directory."""
     manifest = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
     options = manifest["dictionary"]
     counts = options.get("frequency_counts")
-    if counts:
-        words = json.loads((pack / counts).read_text(encoding="utf-8"))["words"]
-    else:
-        words = read_combined((pack / "words.combined").read_text(encoding="utf-8"), options["frequency_scale"])
-    return pack, manifest, words
+    if not counts:
+        raise SystemExit(f"{pack}: the native list needs frequency_counts (exact word and pair counts)")
+    data = json.loads((pack / counts).read_text(encoding="utf-8"))
+    pairs = {(a, b): n for a, followers in data.get("bigrams", {}).items() for b, n in followers.items()}
+    return manifest, data["words"], pairs
 
 
 def english_words():
     """The bundled English word list: Aksharantar's mined pairs include English words written in
     Indic script (केस -> case); training on them teaches c for क and English spellings for native
-    words (कैसे -> case), so pairs whose Latin side is an English word are left out of training."""
+    words (कैसे -> case), so pairs whose Latin side is an English word are left out of training.
+    Returns the words and a digest of them (the trained model's cache key: English pairs or flags
+    don't change the training)."""
     pack = default_packs() / "in.unsigned.dictionary.en"
     manifest = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
     text = (pack / "words.combined").read_text(encoding="utf-8")
-    return set(read_combined(text, manifest["dictionary"]["frequency_scale"])), manifest["files"][0]["sha256"]
+    words = set(read_combined(text, manifest["dictionary"]["frequency_scale"]))
+    return words, hashlib.sha256("\n".join(sorted(words)).encode("utf-8")).hexdigest()
 
 
 def train(zip_path, language, sources, splits, cache, digest, exclude, exclude_digest):
@@ -115,30 +99,17 @@ def train(zip_path, language, sources, splits, cache, digest, exclude, exclude_d
     return model
 
 
-def word_pairs(tag, dump, digest, vocabulary, vocabulary_digest, cache):
-    path = cache / f"pairs-{tag}-{digest[:12]}-{vocabulary_digest[:12]}.json"
-    if path.exists():
-        return {(a, b): n for a, b, n in json.loads(path.read_text(encoding="utf-8"))}
-    spec = __import__("importlib.util").util.spec_from_file_location(
-        "build_dictionary", Path(__file__).with_name("build-dictionary.py"))
-    builder = __import__("importlib.util").util.module_from_spec(spec)
-    spec.loader.exec_module(builder)
-    token, word_of = builder.tokenizer(tag)
-    pairs = romanized.count_pairs(romanized.dump_lines(dump), token, word_of, vocabulary)
-    cache.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(sorted([a, b, n] for (a, b), n in pairs.items()), ensure_ascii=False), encoding="utf-8")
-    return pairs
-
-
-def provenance(tag, name, sources, native_pack, native_manifest, zip_entry, dump_entry, stats):
+def provenance(tag, name, sources, native_manifest, zip_entry, offensive_entry, stats):
     native_files = "\n".join(f"  - `{f['path']}` sha256 `{f['sha256']}`" for f in native_manifest.get("files", []))
     aks = sources["aksharantar"]
+    offensive_line = (f"- Offensive words (possibly_offensive): LDNOOBW `{offensive_entry['path']}` sha256 "
+                      f"`{offensive_entry['sha256']}`, CC-BY-4.0, single words found in this list.\n") if offensive_entry else ""
     return f"""# Romanized {name} word list: provenance
 
 Generated by `tools/build-romanized-dictionary.py {tag}` (Unsigned Labs keyboard repository).
 
 ## Inputs
-- Native-script word counts: pack `{native_manifest['id']}` {native_manifest['version']}
+- Native-script word and word-pair counts: pack `{native_manifest['id']}` {native_manifest['version']}
   ({native_manifest['license']}; {native_manifest['attribution']})
 {native_files}
 - Spelling model trained on {aks['name']} ({aks['repository']}, revision `{aks['revision']}`),
@@ -146,15 +117,15 @@ Generated by `tools/build-romanized-dictionary.py {tag}` (Unsigned Labs keyboard
   Sources used: {', '.join(aks['sources_used'])}. Licence: {aks['license']}
   Left out: {'; '.join(f'{k}: {v}' for k, v in aks['sources_excluded'].items())}
   Citation: {aks['citation']}
-- Word pairs counted in {dump_entry['url']} (sha256 `{dump_entry['sha256']}`), {sources['wikipedia']['license']}.
-
+{offensive_line}
 ## Licence
-The word list is adapted from the works above and shared under CC BY-SA 4.0
-(https://creativecommons.org/licenses/by-sa/4.0/), with attribution to Wikipedia contributors and to
-AI4Bharat's Aksharantar (CC BY 4.0 for its manually collected pairs, CC0 for the rest).
+The word list is adapted from the works above ({native_manifest['license']} AND CC-BY-4.0), with
+attribution to the native list's sources and to AI4Bharat's Aksharantar (CC BY 4.0 for its
+manually collected pairs, CC0 for the rest).
 
 ## Contents
-{stats['natives']} native words spelled, {stats['words']} Latin spellings, {stats['pairs']} word pairs.
+{stats['natives']} native words spelled, {stats['words']} Latin spellings, {stats['pairs']} word pairs,
+{stats['offensive']} flagged offensive.
 """
 
 
@@ -163,6 +134,8 @@ def main():
     parser.add_argument("tag", choices=sorted(LANGUAGES))
     parser.add_argument("--downloads", type=Path, required=True, help="directory for the pinned inputs")
     parser.add_argument("--pack-dir", type=Path)
+    parser.add_argument("--corpora", type=Path, default=CORPORA, help="lockfile of the offensive-word lists")
+    parser.add_argument("--native", type=Path, help="native word-list pack to spell (default: in.unsigned.dictionary.<tag>)")
     parser.add_argument("--offline", action="store_true", help="never download; fail if an input is missing")
     parser.add_argument("--sources", type=Path, default=DATA / "sources.json", help="lockfile of the pinned inputs")
     args = parser.parse_args()
@@ -174,45 +147,67 @@ def main():
     zip_entry = aks["files"][args.tag]
     zip_url = f"{aks['repository']}/resolve/{aks['revision']}/{zip_entry['path']}"
     zip_path = pinned(zip_entry, zip_url, args.downloads / "aksharantar" / zip_entry["path"], args.offline, args.sources)
-    dump_entry = sources["wikipedia"]["files"][args.tag]
-    dump = pinned(dump_entry, dump_entry["url"], args.downloads / "wikipedia" / dump_entry["url"].rsplit("/", 1)[1], args.offline, args.sources)
     cache = args.downloads / "cache"
+    corpora = json.loads(args.corpora.read_text(encoding="utf-8"))
+    offensive_entry = corpora["ldnoobw"]["files"].get(args.tag)
+    offensive = set()
+    if offensive_entry:
+        path = pinned(offensive_entry, offensive_entry["url"], args.downloads / "ldnoobw" / offensive_entry["path"], args.offline, args.corpora)
+        offensive = {w.strip().lower() for w in path.read_text(encoding="utf-8").splitlines() if w.strip() and " " not in w.strip()}
 
-    native_pack, native_manifest, native_counts = native_dictionary(args.tag)
+    native_pack = args.native or default_packs() / f"in.unsigned.dictionary.{args.tag}"
+    native_manifest, native_counts, native_pairs = native_dictionary(native_pack)
     allowed = set(aks["sources_used"])
     english, english_digest = english_words()
     model = train(zip_path, language, allowed, aks["splits_used"], cache, zip_entry["sha256"], english, english_digest)
-    attested = {}
+    # Pairs people typed (AK-*) are attested as they are; mined pairs and Wikidata name labels
+    # only when the model finds them plausible (romanized.spellings).
+    attested, mined, labels = {}, {}, {}
     for split in aks["splits_used"]:
-        for native, latin in romanized.read_aksharantar(zip_path, language, split, allowed):
+        for native, latin, source in romanized.read_aksharantar(zip_path, language, split, allowed, with_source=True):
             if native in native_counts:
-                attested.setdefault(native, []).append(latin)
+                kind = attested if source.startswith("AK-") else labels if source == "Wikidata" else mined
+                kind.setdefault(native, []).append(latin)
     scheme = json.loads((default_packs() / f"in.unsigned.transliteration.{args.tag}" / "scheme.json").read_text(encoding="utf-8"))
     letters = romanized.consonant_letters(scheme, keys[args.tag])
+    variants = {}
     words, canonical = romanized.romanized_words(
-        model, native_counts, attested, limit_for=lambda rank: 3 if rank < 10_000 else 2, allowed=letters)
-    vocabulary_digest = hashlib.sha256("\n".join(sorted(native_counts)).encode()).hexdigest()
-    pairs = word_pairs(args.tag, dump, dump_entry["sha256"], set(native_counts), vocabulary_digest, cache)
-    bigrams = romanized.project_pairs(pairs, canonical)
+        model, native_counts, attested, limit_for=lambda rank: 3 if rank < 10_000 else 2, mined=mined,
+        labels=labels, allowed=letters, avoid=english, preserve_best=True, variants=variants)
+    bigrams = romanized.project_pairs(native_pairs, canonical, variants=variants)
 
-    pack_dir = args.pack_dir or default_packs() / f"in.unsigned.dictionary.{args.tag}.latin"
+    # The Latin list of a native list that extends another extends that one's Latin list.
+    native_id = native_manifest["id"]
+    base = native_manifest["dictionary"].get("extends")
+    pack_id = f"{base}.latin{native_id[len(base):]}" if base else f"{native_id}.latin"
+    extends = f"{base}.latin" if base else None
+    pack_dir = args.pack_dir or (extra_packs() if base else default_packs()) / pack_id
     pack_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = pack_dir / "pack.json"
-    if not manifest_path.exists():
-        manifest_path.write_text(json.dumps({
-            "format_version": 2, "id": f"in.unsigned.dictionary.{args.tag}.latin", "kind": "dictionary",
-            "version": "1.0.0", "name": f"{name} (Latin) dictionary", "language": args.tag, "script": "Latn",
-            "license": "CC-BY-SA-4.0 AND CC-BY-4.0",
-            "attribution": (f"Romanized {name} spellings by Unsigned Labs, adapted from {name} Wikipedia word and "
-                            "word-pair counts (CC BY-SA 4.0) and a spelling model trained on AI4Bharat Aksharantar "
-                            "(Madhani et al., CC BY 4.0 / CC0). Shared under CC BY-SA 4.0. Details: PROVENANCE.md."),
-            "engine": {"abi": 1}}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    text, scale = combined(words, f"{args.tag}-Latn", f"{name} (Latin) dictionary", bigrams=bigrams)
-    stats = {"natives": len(canonical), "words": len(words), "pairs": sum(len(f) for f in bigrams.values())}
-    notes = provenance(args.tag, name, sources, native_pack, native_manifest, zip_entry, dump_entry, stats)
-    update_pack(pack_dir, {"words.combined": text, "PROVENANCE.md": notes.encode("utf-8")},
-                dictionary={"frequency_scale": scale, "spelling_key": keys[args.tag]})
-    print(f"{args.tag}: {stats['words']} spellings of {stats['natives']} words, {stats['pairs']} pairs", file=sys.stderr)
+    licence = " AND ".join(dict.fromkeys(native_manifest["license"].split(" AND ") + ["CC-BY-4.0"]))
+    source_note = native_manifest["attribution"].split(". Shared under", 1)[0].split(". Details", 1)[0]
+    head = {
+        "format_version": 2, "id": pack_id, "kind": "dictionary", "version": "1.0.0",
+        "name": f"{name} (Latin) dictionary" + (f" ({native_manifest['name']})" if base else ""),
+        "language": args.tag, "script": "Latn", "license": licence,
+        "attribution": (f"Romanized {name} spellings by Unsigned Labs, adapted from: {source_note}; and a spelling model "
+                        "trained on AI4Bharat Aksharantar (Madhani et al., CC BY 4.0 / CC0). Details: PROVENANCE.md."),
+        "engine": {"abi": 1},
+    }
+    if extends:
+        head["requires"] = [{"id": extends, "version": "^1.0.0"}]
+    old = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    manifest_path.write_text(json.dumps(head | {"files": old.get("files", [])}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    flagged = offensive & set(words)
+    text, scale = combined(words, f"{args.tag}-Latn", f"{name} (Latin) dictionary", offensive=flagged, bigrams=bigrams)
+    stats = {"natives": len(canonical), "words": len(words), "pairs": sum(len(f) for f in bigrams.values()), "offensive": len(flagged)}
+    notes = provenance(args.tag, name, sources, native_manifest, zip_entry, offensive_entry if flagged else None, stats)
+    options = {"frequency_scale": scale, "spelling_key": keys[args.tag]}
+    if extends:
+        options["extends"] = extends
+    update_pack(pack_dir, {"words.combined": text, "PROVENANCE.md": notes.encode("utf-8")}, dictionary=options)
+    print(f"{pack_id}: {stats['words']} spellings of {stats['natives']} words, {stats['pairs']} pairs, "
+          f"{stats['offensive']} offensive", file=sys.stderr)
 
 
 if __name__ == "__main__":

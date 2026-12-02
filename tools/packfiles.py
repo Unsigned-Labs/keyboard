@@ -13,9 +13,37 @@ import hashlib
 import json
 import math
 import os
+import sys
+import urllib.request
 from pathlib import Path
 
 ENV = "UNSIGNED_PACK_SOURCES"
+
+
+def sha256(path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def pinned(entry: dict, url: str, target: Path, offline: bool, lockfile) -> Path:
+    """`target` with the size and SHA-256 pinned in `entry`, downloading `url` first if it is
+    missing (never with `offline`)."""
+    if not target.exists():
+        if offline:
+            raise SystemExit(f"{target} is missing (run without --offline to download {url})")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_suffix(target.suffix + ".part")
+        print(f"downloading {url}", file=sys.stderr)
+        with urllib.request.urlopen(url) as response, open(part, "wb") as out:
+            while block := response.read(1 << 20):
+                out.write(block)
+        part.rename(target)
+    if target.stat().st_size != entry["size"] or sha256(target) != entry["sha256"]:
+        raise SystemExit(f"{target} does not match the size/SHA-256 pinned in {lockfile}")
+    return target
 
 
 def pack_sources() -> Path:

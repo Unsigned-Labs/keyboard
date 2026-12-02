@@ -26,6 +26,55 @@ struct WordList {
     bigrams: HashMap<String, HashMap<String, u64>>,
     /// Spelling groups, when the list has a spelling key.
     spellings: Option<crate::spelling::Spellings>,
+    spelling_key: Option<unsigned_resource_format::SpellingKey>,
+}
+
+impl WordList {
+    /// All uses of all words.
+    fn total(&self) -> u64 {
+        self.lookup.entries().map(|(_, count)| count).fold(0, u64::saturating_add).max(1)
+    }
+
+    /// This list with the words, pairs and flags of lists that extend it. An extending list's
+    /// counts are scaled to this list's size, so each list's relative frequencies keep their
+    /// weight whatever size of corpus it was counted in.
+    fn merged(&self, extras: &[&WordList]) -> WordList {
+        let mut words: HashMap<String, u64> = self.lookup.entries().map(|(w, c)| (w.to_string(), c)).collect();
+        let mut bigrams = self.bigrams.clone();
+        let mut flags = self.flags.clone();
+        let total = self.total() as f64;
+        for extra in extras {
+            let factor = total / extra.total() as f64;
+            let scaled = |count: u64| ((count as f64 * factor).round() as u64).max(1);
+            for (word, count) in extra.lookup.entries() {
+                let slot = words.entry(word.to_string()).or_default();
+                *slot = slot.saturating_add(scaled(count));
+            }
+            for (word, pairs) in &extra.bigrams {
+                let followers = bigrams.entry(word.clone()).or_default();
+                for (next, count) in pairs {
+                    let slot = followers.entry(next.clone()).or_default();
+                    *slot = slot.saturating_add(scaled(*count));
+                }
+            }
+            for (word, (never, offensive)) in &extra.flags {
+                let slot = flags.entry(word.clone()).or_default();
+                slot.0 |= never;
+                slot.1 |= offensive;
+            }
+        }
+        let lookup = Dictionary::new(&words, self.canonical_apostrophe);
+        let spellings = self.spelling_key.clone().map(|key| crate::spelling::Spellings::new(key, &lookup));
+        WordList { lookup, canonical_apostrophe: self.canonical_apostrophe, flags, bigrams, spellings, spelling_key: self.spelling_key.clone() }
+    }
+}
+
+/// A word list that adds to another one (`dictionary.extends`).
+struct Supplement {
+    base: String,
+    language: Option<String>,
+    script: Option<String>,
+    list: WordList,
 }
 
 /// Active packs by id.
@@ -33,7 +82,12 @@ struct WordList {
 pub struct PackStore {
     packs: HashMap<String, Pack>,
     transliterators: HashMap<String, (Transliterator, CandidateModel)>,
+    /// Word lists in use, by id; a list with active supplements is stored merged with them.
     words: HashMap<String, WordList>,
+    /// Lists that extend another list, by their own id.
+    supplements: HashMap<String, Supplement>,
+    /// The list as its own pack has it, for every list in `words` that is stored merged.
+    unmerged: HashMap<String, WordList>,
     emoji: OnceLock<Option<EmojiIndex>>,
     gestures: OnceLock<HashMap<String, OnceLock<Vec<crate::gesture::GestureWord>>>>,
 }
@@ -54,6 +108,7 @@ impl PackStore {
         self.gestures = OnceLock::new();
         let info = pack.info();
         self.remove(&info.id);
+        let mut word_list = None;
         match &mut pack.payload {
             Payload::Transliteration(schema) => {
                 let model = CandidateModel::new(schema);
@@ -76,30 +131,61 @@ impl PackStore {
                 // The words live in the sorted lookup table only.
                 let words = std::mem::take(&mut dictionary.words);
                 let lookup = Dictionary::new(&words, canonical);
-                let spellings = pack
-                    .manifest
-                    .dictionary
-                    .as_ref()
-                    .and_then(|d| d.spelling_key.clone())
-                    .map(|key| crate::spelling::Spellings::new(key, &lookup));
-                self.words.insert(
-                    info.id.clone(),
-                    WordList {
-                        lookup,
-                        canonical_apostrophe: canonical,
-                        flags,
-                        bigrams: std::mem::take(&mut dictionary.bigrams),
-                        spellings,
-                    },
-                );
+                let spelling_key = pack.manifest.dictionary.as_ref().and_then(|d| d.spelling_key.clone());
+                let spellings = spelling_key.clone().map(|key| crate::spelling::Spellings::new(key, &lookup));
+                word_list = Some(WordList {
+                    lookup,
+                    canonical_apostrophe: canonical,
+                    flags,
+                    bigrams: std::mem::take(&mut dictionary.bigrams),
+                    spellings,
+                    spelling_key,
+                });
             }
             _ => {}
         }
         if matches!(pack.kind(), ResourceKind::Emoji | ResourceKind::EmojiAnnotations) {
             self.emoji = OnceLock::new();
         }
+        let extends = pack.manifest.dictionary.as_ref().and_then(|d| d.extends.clone());
+        let (language, script) = (pack.manifest.language.clone(), pack.manifest.script.clone());
         self.packs.insert(info.id.clone(), pack);
+        if let Some(list) = word_list {
+            let base = match extends {
+                Some(base) => {
+                    self.supplements.insert(info.id.clone(), Supplement { base: base.clone(), language, script, list });
+                    base
+                }
+                None => {
+                    self.words.insert(info.id.clone(), list);
+                    info.id.clone()
+                }
+            };
+            self.merge_supplements(&base);
+        }
         info
+    }
+
+    /// Store `base`'s word list merged with the active lists extending it (same language and
+    /// script), or as its own pack has it when there are none.
+    fn merge_supplements(&mut self, base: &str) {
+        let Some(pack) = self.packs.get(base) else { return };
+        let (language, script) = (&pack.manifest.language, &pack.manifest.script);
+        let mut ids: Vec<&String> = self
+            .supplements
+            .iter()
+            .filter(|(_, s)| s.base == base && &s.language == language && &s.script == script)
+            .map(|(id, _)| id)
+            .collect();
+        ids.sort();
+        let Some(own) = self.unmerged.remove(base).or_else(|| self.words.remove(base)) else { return };
+        if ids.is_empty() {
+            self.words.insert(base.to_string(), own);
+            return;
+        }
+        let extras: Vec<&WordList> = ids.iter().map(|id| &self.supplements[*id].list).collect();
+        self.words.insert(base.to_string(), own.merged(&extras));
+        self.unmerged.insert(base.to_string(), own);
     }
 
     pub fn remove(&mut self, id: &str) {
@@ -111,6 +197,10 @@ impl PackStore {
         }
         self.transliterators.remove(id);
         self.words.remove(id);
+        self.unmerged.remove(id);
+        if let Some(supplement) = self.supplements.remove(id) {
+            self.merge_supplements(&supplement.base);
+        }
     }
 
     pub fn clear(&mut self) {
@@ -222,7 +312,10 @@ impl PackStore {
             Payload::Transliteration(schema) => json!({ "schema": schema }),
             Payload::Theme(theme) => json!({ "theme": { "appearance": pack.manifest.theme.as_ref().map(|t| t.appearance), "colors": theme.colors, "dimensions": theme.dimensions, "background": theme.background } }),
             Payload::Kaomoji(list) => json!({ "kaomoji": list }),
-            Payload::Dictionary(_) => json!({ "dictionary": { "words": self.words.get(id)?.lookup.len() } }),
+            Payload::Dictionary(_) => {
+                let own = self.unmerged.get(id).or_else(|| self.words.get(id)).or_else(|| self.supplements.get(id).map(|s| &s.list));
+                json!({ "dictionary": { "words": own?.lookup.len() } })
+            }
             _ => json!({}),
         };
         for (k, v) in body.as_object().expect("object") {

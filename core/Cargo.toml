@@ -31,3 +31,7 @@ required-features = ["pack-sources"]
 [[test]]
 name = "gesture"
 required-features = ["pack-sources"]
+
+[[test]]
+name = "language_data"
+required-features = ["pack-sources"]

@@ -5,7 +5,7 @@
 //! consonants. This module walks every reading of the input under those relaxations, keeps the
 //! readings a dictionary word can still start with, and ranks the finished words by how common
 //! they are. Each relaxation costs a point, so exact readings win unless a loose one is a much
-//! more common word.
+//! more common word; leaving out an optional sign (the chandrabindu) costs half a point.
 
 use std::collections::{HashMap, HashSet};
 
@@ -49,8 +49,10 @@ struct Entry {
     key: Vec<char>,
     /// Typed spelling in the schema, for `joined_consonants_after`.
     roman: String,
-    /// 0 when the key is the schema's own spelling, 1 for a loosened one.
+    /// 0 when the key is the schema's own spelling, more for a loosened one.
     cost: u32,
+    /// The key is one of the scheme's `loose` spellings.
+    loose: bool,
 }
 
 /// Precomputed lookup tables for one transliteration schema.
@@ -61,11 +63,18 @@ pub struct CandidateModel {
     holonto: String,
     joined_before: HashMap<String, String>,
     joined_after: HashMap<String, String>,
+    /// Signs a reading may add without a keystroke (the scheme's `optional_signs`).
+    optional_signs: Vec<String>,
 }
 
 const BEAM: usize = 96;
-const MAX_COST: u32 = 4;
-const COST_WEIGHT: f64 = 2.0;
+/// Costs are counted in half points: a relaxation (case, doubled letter, loose spelling, left-out
+/// inherent vowel) is a point, a left-out optional sign half of one.
+const POINT: u32 = 2;
+const HALF_POINT: u32 = 1;
+const MAX_COST: u32 = 4 * POINT;
+/// Natural-log count units per half point (2.0 per point).
+const COST_WEIGHT: f64 = 1.0;
 const COMPLETION_PENALTY: f64 = 1.5;
 
 type Reading = (String, u32);
@@ -84,20 +93,22 @@ impl CandidateModel {
     pub fn new(schema: &TransliterationSchema) -> Self {
         let mut entries = Vec::new();
         let mut seen = HashSet::new();
-        let mut add = |output: &str, category: Category, roman: &str, entries: &mut Vec<Entry>| {
+        // `loose`: 0 for the scheme's own spellings, a point for its `loose` ones.
+        let mut add = |output: &str, category: Category, roman: &str, loose: u32, entries: &mut Vec<Entry>| {
             if roman.is_empty() {
                 return;
             }
             let lower = roman.to_lowercase();
-            let mut keys = vec![
-                (roman.to_string(), 0),
-                (lower.clone(), 1),
-                (collapse_repeats(&lower), 1),
-            ];
-            // Signs spelt with several letters (`ng` for the anusvara) are often typed with the
-            // first letter only: `hain` for हैं.
-            if category == Category::Other && lower.chars().count() > 1 {
-                keys.push((lower.chars().take(1).collect(), 1));
+            let mut keys = vec![(roman.to_string(), loose)];
+            // A loose spelling is already a relaxation: it isn't loosened further.
+            if loose == 0 {
+                keys.push((lower.clone(), POINT));
+                keys.push((collapse_repeats(&lower), POINT));
+                // Signs spelt with several letters (`ng` for the anusvara) are often typed with
+                // the first letter only: `hain` for हैं.
+                if category == Category::Other && lower.chars().count() > 1 {
+                    keys.push((lower.chars().take(1).collect(), POINT));
+                }
             }
             for (key, cost) in keys {
                 if seen.insert((output.to_string(), category as u8, key.clone())) {
@@ -107,6 +118,7 @@ impl CandidateModel {
                         key: key.chars().collect(),
                         roman: roman.to_string(),
                         cost,
+                        loose: loose > 0,
                     });
                 }
             }
@@ -123,14 +135,33 @@ impl CandidateModel {
             sorted.sort();
             for (output, romans) in sorted {
                 for roman in romans {
-                    add(output, category, roman, &mut entries);
+                    add(output, category, roman, 0, &mut entries);
                 }
             }
         }
         let mut combos: Vec<_> = schema.exceptions.special_combinations.iter().collect();
         combos.sort();
         for (roman, output) in combos {
-            add(output, Category::Combination, roman, &mut entries);
+            add(output, Category::Combination, roman, 0, &mut entries);
+        }
+        // A loose spelling reads as its output in that output's own category.
+        let mut loose: Vec<_> = schema.loose.iter().collect();
+        loose.sort();
+        for (output, romans) in loose {
+            let category = if schema.consonants.contains_key(output) {
+                Category::Consonant
+            } else if schema.vowels.contains_key(output) {
+                Category::Vowel
+            } else if schema.vowel_marks.contains_key(output) {
+                Category::VowelMark
+            } else if schema.special_char.contains_key(output) || schema.digits.contains_key(output) {
+                Category::Other
+            } else {
+                Category::Combination
+            };
+            for roman in romans {
+                add(output, category, roman, POINT, &mut entries);
+            }
         }
 
         let mut by_first: HashMap<char, Vec<usize>> = HashMap::new();
@@ -158,6 +189,7 @@ impl CandidateModel {
             holonto: schema.exceptions.explicit_holonto.clone(),
             joined_before: schema.exceptions.joined_consonants_before.clone(),
             joined_after: schema.exceptions.joined_consonants_after.clone(),
+            optional_signs: schema.optional_signs.clone(),
         }
     }
 
@@ -212,11 +244,15 @@ impl CandidateModel {
                     }
                     out.push((format!("{}{letter}", self.holonto), 0, true));
                     // The inherent vowel between the two consonants was left out.
-                    out.push((letter.clone(), 1, true));
+                    out.push((letter.clone(), POINT, true));
                 } else {
                     out.push((letter.clone(), 0, true));
                 }
             }
+            // A loose spelling of a vowel letter stands for the letter only; after a consonant
+            // just the vowel signs' own loose spellings apply (`a` for অ must not make the
+            // inherent vowel of `bisa`).
+            Category::Vowel if prev_consonant && e.loose => {}
             Category::Vowel => {
                 let text = match self.vowel_marks.get(&e.output) {
                     Some(mark) if prev_consonant => mark.clone(),
@@ -276,7 +312,28 @@ impl CandidateModel {
                     let next_is_consonant = self.consonant_at(&raw, &lower, next);
                     for (piece, extra, consonant) in self.emit(e, prev_consonant, next_is_consonant)
                     {
-                        push(next, &piece, e.cost + extra, consonant);
+                        // Consuming a typed terminal vowel as an empty inherent sign discards
+                        // audible input, just like dropping an inherent vowel between consonants.
+                        // In particular, lowercase vowel spellings must still be able to reach
+                        // their written mark instead of always losing to the zero-output path.
+                        let discarded_final_vowel = if next == n && prev_consonant && piece.is_empty()
+                            && matches!(e.category, Category::Vowel | Category::VowelMark) {
+                            POINT
+                        } else { 0 };
+                        push(next, &piece, e.cost + extra + discarded_final_vowel, consonant);
+                        // An optional sign left out after a written vowel or vowel sign (not the
+                        // inherent vowel: `jo` stays জো, not জঁ); the dictionary decides whether
+                        // the word has it.
+                        let after_vowel = matches!(e.category, Category::Vowel | Category::VowelMark) && !piece.is_empty();
+                        if after_vowel {
+                            for sign in &self.optional_signs {
+                                // A missing terminal nasal is common in informal typing. Inside
+                                // a word it changes the following syllable and is substantially
+                                // less certain; don't give it the terminal-sign discount.
+                                let sign_cost = if next == n { HALF_POINT } else { 2 * POINT };
+                                push(next, &format!("{piece}{sign}"), e.cost + extra + sign_cost, false);
+                            }
+                        }
                     }
                 }
             }
@@ -369,6 +426,139 @@ impl CandidateModel {
         out.truncate(limit.saturating_sub(1).max(1));
         add(input.to_string(), CandidateKind::Latin, &mut out);
         out
+    }
+}
+
+/// Scheme-declared loose spellings and optional signs, on a synthetic scheme.
+#[cfg(test)]
+mod scheme_rule_tests {
+    use super::*;
+    use crate::Transliterator;
+
+    /// A toy Devanagari scheme where `v` is भ (like the Bangla-derived Hindi scheme) and व is `w`.
+    fn toy(loose: &[(&str, &[&str])], optional_signs: &[&str]) -> TransliterationSchema {
+        let map = |pairs: &[(&str, &[&str])]| -> HashMap<String, Vec<String>> {
+            pairs.iter().map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect())).collect()
+        };
+        let mut s = TransliterationSchema::new();
+        s.consonants = map(&[("भ", &["v", "bh"]), ("व", &["w"]), ("द", &["d"]), ("म", &["m"])]);
+        s.vowels = map(&[("अ", &["a"]), ("आ", &["aa"]), ("इ", &["i"])]);
+        s.vowel_marks = map(&[("", &["a"]), ("ा", &["aa"]), ("ि", &["i"])]);
+        s.special_char = map(&[("ँ", &["*"])]);
+        s.exceptions.explicit_holonto = "्".into();
+        s.loose = map(loose);
+        s.optional_signs = optional_signs.iter().map(|s| s.to_string()).collect();
+        s
+    }
+
+    fn first(schema: &TransliterationSchema, input: &str, words: &[(&str, u64)]) -> Vec<String> {
+        let dict = Dictionary::from_words(words.iter().map(|(w, c)| (w.to_string(), *c)));
+        let exact = Transliterator::new(schema.clone()).transliterate(input);
+        CandidateModel::new(schema).candidates(input, &exact, Some(&dict), 8).into_iter().map(|c| c.text).collect()
+    }
+
+    #[test]
+    fn loose_spelling_reaches_a_dictionary_word_the_scheme_spells_otherwise() {
+        let schema = toy(&[("व", &["v"])], &[]);
+        assert_eq!(first(&schema, "vid", &[("विद", 10)]), ["विद", "भिद", "vid"]);
+    }
+
+    #[test]
+    fn without_the_loose_spelling_the_word_is_not_reached() {
+        let schema = toy(&[], &[]);
+        assert_eq!(first(&schema, "vid", &[("विद", 10)]), ["भिद", "vid"]);
+    }
+
+    #[test]
+    fn loose_spelling_leaves_the_exact_transliteration_alone() {
+        let schema = toy(&[("व", &["v"])], &[]);
+        assert_eq!(Transliterator::new(schema).transliterate("vid"), "भिद");
+    }
+
+    #[test]
+    fn the_schemes_own_spelling_beats_a_loose_one_for_equally_common_words() {
+        let schema = toy(&[("व", &["v"])], &[]);
+        assert_eq!(first(&schema, "vid", &[("विद", 10), ("भिद", 10)])[0], "भिद");
+    }
+
+    #[test]
+    fn loose_vowel_spelling_takes_the_vowel_sign_after_a_consonant() {
+        // `e` loosely read as इ: ि after the consonant, as for the scheme's own `i`.
+        let schema = toy(&[("इ", &["e"]), ("ि", &["e"])], &[]);
+        assert_eq!(first(&schema, "dem", &[("दिम", 10)])[0], "दिम");
+        assert_eq!(first(&schema, "em", &[("इम", 10)])[0], "इम");
+    }
+
+    #[test]
+    fn a_typed_final_vowel_is_not_silently_cheaper_than_its_written_mark() {
+        let schema = toy(&[], &[]);
+        // A single `a` can read the long sign by repeat collapse. Discarding a typed
+        // terminal vowel into the empty inherent sign is not a more exact reading.
+        assert_eq!(first(&schema, "ma", &[("मा", 50), ("म", 10)])[0], "मा");
+    }
+
+    #[test]
+    fn an_omitted_medial_sign_does_not_outvote_a_plain_reading() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "aad", &[("आँद", 100), ("आद", 10)])[0], "आद");
+    }
+
+    #[test]
+    fn left_out_optional_sign_is_found_when_the_signed_word_is_more_common() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "maa", &[("माँ", 50), ("मा", 10)])[0], "माँ");
+    }
+
+    #[test]
+    fn optional_sign_is_not_added_when_the_plain_word_is_more_common() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "maa", &[("माँ", 10), ("मा", 50)])[0], "मा");
+    }
+
+    #[test]
+    fn optional_sign_is_only_offered_for_listed_words() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "maa", &[("मा", 10)]), ["मा", "maa"]);
+    }
+
+    #[test]
+    fn a_typed_sign_beats_a_left_out_one_between_equally_common_words() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "maa", &[("माँ", 10), ("मा", 10)])[0], "मा");
+    }
+
+    #[test]
+    fn optional_sign_is_not_added_to_a_bare_consonant() {
+        let schema = toy(&[], &["ँ"]);
+        // (One letter gets no completions either.)
+        assert_eq!(first(&schema, "m", &[("मँ", 50)]), ["म", "m"]);
+    }
+
+    #[test]
+    fn optional_sign_is_not_added_after_the_inherent_vowel() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "va", &[("भँ", 50)]), ["भ", "भँ", "va"]);
+    }
+
+    #[test]
+    fn a_loose_vowel_letter_spelling_does_not_apply_after_a_consonant() {
+        // `e` read as इ at the start, but not as ि after द: that needs ि's own loose spelling.
+        let schema = toy(&[("इ", &["e"])], &[]);
+        assert_eq!(first(&schema, "em", &[("इम", 10)])[0], "इम");
+        assert_eq!(first(&schema, "dem", &[("दिम", 10)])[0], "दeम");
+    }
+
+    #[test]
+    fn a_loose_spelling_is_not_loosened_further() {
+        // `vv` would collapse to `v`; a loose spelling gets no second relaxation.
+        let schema = toy(&[("व", &["vv"])], &[]);
+        assert_eq!(first(&schema, "vid", &[("विद", 10)]), ["भिद", "vid"]);
+    }
+
+    #[test]
+    fn signs_that_are_not_declared_optional_are_never_added() {
+        let schema = toy(&[], &[]);
+        assert_eq!(first(&schema, "maa", &[("माँ", 50)]), ["मा", "माँ", "maa"]);
     }
 }
 

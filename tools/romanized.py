@@ -174,6 +174,27 @@ class Model:
         hyps = [(text, math.exp(score)) for text, score in hyps if text]
         return hyps[:n]
 
+    def score(self, native, latin):
+        """P(latin | native) summed over every way of splitting `latin` into one chunk per
+        character (0 when no split fits the model)."""
+        u = units(unicodedata.normalize("NFC", native))
+        if not u:
+            return 0.0
+        fwd = {0: 1.0}
+        for i in range(len(u)):
+            dist = self.chunk_probabilities(u, i)
+            nxt = collections.defaultdict(float)
+            for j, p0 in fwd.items():
+                for k in range(0, min(MAX_CHUNK, len(latin) - j) + 1):
+                    chunk = latin[j:j + k]
+                    p = dist.get(chunk, 0.0)
+                    if p > 0:
+                        nxt[j + k] += p0 * p
+            fwd = nxt
+            if not fwd:
+                return 0.0
+        return fwd.get(len(latin), 0.0)
+
     # ---- persistence ----------------------------------------------------------------------
 
     def to_json(self):
@@ -288,16 +309,43 @@ def consonant_letters(scheme, spelling_key):
 # ---- word list ------------------------------------------------------------------------------
 
 ATTESTED_SHARE = 0.7
+PLAUSIBLE = 1e-3
+LABEL_PLAUSIBLE = 0.1
+ENGLISH_KEEP = 0.1
 
 
-def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None):
+def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None, avoid=frozenset(), mined=(),
+              labels=(), preserve_best=False):
     """Latin spellings of a native word with their share of its uses (summing to 1).
 
-    Attested spellings (Aksharantar pairs for this word) share ATTESTED_SHARE equally; model
-    spellings within `keep` x the best guess fill up to `limit` spellings and share the rest in
-    proportion to their probabilities (all of it when nothing is attested)."""
-    attested = list(dict.fromkeys(attested))
-    guesses = [(s, p) for s, p in model.romanize(native, n=n, allowed=allowed) if s not in attested]
+    Attested spellings share ATTESTED_SHARE equally; model spellings within `keep` x the best
+    guess fill up to `limit` spellings and share the rest in proportion to their probabilities
+    (all of it when nothing is attested). `attested` are spellings people typed (Aksharantar's
+    manually collected pairs) and are always kept. `mined` are spellings from automatically
+    aligned pairs and name labels, which are often paired with the wrong word (को -> "haque",
+    a Wikidata label): they count as attested only when the model gives them at least PLAUSIBLE
+    x the probability of its best guess. `labels` (Wikidata name labels) mostly spell surnames and
+    places that share the word's letters (को -> "haque", लेकर -> "laker"); the model, trained on
+    them, still reads those at a few thousandths of its best guess, so a label counts only at
+    LABEL_PLAUSIBLE x the best guess or more. Model spellings in `avoid` (English words: a guessed
+    `theyre` or `bengla` reads as English, not as the native word) are left out; attested ones
+    are kept. Guesses below ENGLISH_KEEP x the best guess don't stand in for left-out English
+    ones; when nothing else is left, the best guess is kept even if it is English."""
+    ranked = model.romanize(native, n=n, allowed=allowed)
+    top = ranked[0][1] if ranked else 0.0
+    attested = list(dict.fromkeys(
+        list(attested)
+        + [s for s in mined if top and model.score(native, s) >= PLAUSIBLE * top]
+        + [s for s in labels if top and model.score(native, s) >= LABEL_PLAUSIBLE * top]))
+    # An English homograph is not evidence against the best native reading. Still exclude
+    # secondary English guesses and mined/name-label contamination as before.
+    best_spelling = ranked[0][0] if ranked and preserve_best else None
+    guesses = [(s, p) for s, p in ranked if s not in attested
+               and (s not in avoid or s == best_spelling) and p >= ENGLISH_KEEP * top]
+    if not guesses and not attested:
+        # Every likely spelling is an English word (मैं: main, man, men): keep the best one rather
+        # than one the model barely believes in ("mn").
+        guesses = [(s, p) for s, p in ranked[:1] if s not in attested]
     best = guesses[0][1] if guesses else 0
     guesses = [(s, p) for s, p in guesses if p >= keep * best][:max(0, max(limit, len(attested)) - len(attested))]
     if not guesses and not attested:
@@ -308,19 +356,19 @@ def spellings(model, native, attested=(), n=5, keep=0.2, limit=3, allowed=None):
         rest, guessed = 0.0, 1.0
     shares = {s: (1.0 - rest) / len(attested) for s in attested}
     shares.update({s: rest * p / guessed for s, p in guesses})
-    return with_short_vowels(shares)
+    return with_short_vowels(shares, avoid)
 
 
 SHORT_VOWEL_SHARE = 0.4
 
 
-def with_short_vowels(shares):
+def with_short_vowels(shares, avoid=frozenset()):
     """Add the spelling of the most common one with doubled vowels written once (aapuni ->
     apuni, khaana -> khana), as people type in chats and Aksharantar's annotators rarely do; it
     takes SHORT_VOWEL_SHARE of that spelling's share. Nothing changes if it is already listed."""
     best = max(shares.items(), key=lambda kv: (kv[1], kv[0]))[0]
     short = re.sub(r"([aeiou])\1+", r"\1", best)
-    if short == best or short in shares:
+    if short == best or short in shares or short in avoid:
         return shares
     shares = dict(shares)
     shares[short] = shares[best] * SHORT_VOWEL_SHARE
@@ -328,7 +376,7 @@ def with_short_vowels(shares):
     return shares
 
 
-def romanized_words(model, native_counts, attested, limit_for=lambda rank: 3, **options):
+def romanized_words(model, native_counts, attested, limit_for=lambda rank: 3, mined=None, labels=None, variants=None, **options):
     """{latin word: count} and {native word: its most common latin spelling}.
 
     `limit_for(rank)` caps the spellings kept for the rank-th most frequent native word."""
@@ -336,16 +384,19 @@ def romanized_words(model, native_counts, attested, limit_for=lambda rank: 3, **
     canonical = {}
     ranked = sorted(native_counts.items(), key=lambda kv: (-kv[1], kv[0]))
     for rank, (native, count) in enumerate(ranked):
-        shares = spellings(model, native, attested.get(native, ()), limit=limit_for(rank), **options)
+        shares = spellings(model, native, attested.get(native, ()), limit=limit_for(rank),
+                           mined=(mined or {}).get(native, ()), labels=(labels or {}).get(native, ()), **options)
         if not shares:
             continue
         canonical[native] = max(shares.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        if variants is not None:
+            variants[native] = shares
         for spelling, share in shares.items():
             words[spelling] += max(1, round(count * share))
     return dict(words), canonical
 
 
-def project_pairs(native_pairs, canonical, per_word=32, total=60000):
+def project_pairs(native_pairs, canonical, per_word=32, total=60000, variants=None):
     """Native word pairs -> pairs of their most common Latin spellings (top followers per word,
     most frequent first, at most `total` pairs)."""
     projected = collections.Counter()
@@ -364,7 +415,19 @@ def project_pairs(native_pairs, canonical, per_word=32, total=60000):
     out = collections.defaultdict(dict)
     for count, a, b in kept[:total]:
         out[a][b] = count
-    return {a: dict(f) for a, f in out.items()}
+    if variants is None:
+        return {a: dict(f) for a, f in out.items()}
+    # The limit applies to semantic pair contexts, not copies of their input spellings.
+    # Expand after selection so frequent aliases cannot evict unrelated contexts. Split
+    # counts by the preceding spelling's share to combine ambiguous homographs honestly.
+    expanded = collections.defaultdict(collections.Counter)
+    for (first, second), count in native_pairs.items():
+        a, b = canonical.get(first), canonical.get(second)
+        if a not in out or b not in out[a]:
+            continue
+        for spelling, share in variants.get(first, {a: 1.0}).items():
+            expanded[spelling][b] += max(1, round(count * share))
+    return {a: dict(sorted(f.items(), key=lambda kv: (-kv[1], kv[0]))[:per_word]) for a, f in expanded.items()}
 
 
 def count_pairs(lines, token, normalize, vocabulary, prune_at=4_000_000):

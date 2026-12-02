@@ -161,6 +161,17 @@ A word's key is the lower-cased word rewritten by each rule in order (`[from, to
 
 The key belongs to the word list, so a dictionary without one keeps plain one-edit behaviour (English). How the bundled romanized lists are built and measured: [romanized.md](romanized.md).
 
+### Word lists that extend another list
+
+Data under a different licence (share-alike Wikipedia counts, say) can ship as its own optional pack that adds to a bundled list instead of replacing it. Its manifest names the list it extends, and requires it:
+
+```json
+"requires": [{"id": "in.unsigned.dictionary.hi", "version": "^1.0.0"}],
+"dictionary": {"frequency_scale": 0.05, "extends": "in.unsigned.dictionary.hi"}
+```
+
+While both are in use (same language and script), the engine treats the extending list's words, pairs and flags as part of the base list, so every typing style using the base list improves without naming the new pack. Counts are scaled to the base list's size (each list keeps the weight of its own relative frequencies). The extending list's own `words.combined` is an ordinary AOSP list: its pairs name words of its own list. Removing or disabling it restores the base list as its pack has it. There is no standard for this, so `extends` is our own field.
+
 ### Secondary word lists
 
 People mix languages that share a script: English words in romanized Hindi chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.
@@ -169,7 +180,19 @@ People mix languages that share a script: English words in romanized Hindi chat.
 
 Theme manifests declare light/dark appearance. DTCG color tokens use sRGB components/alpha and may alias other tokens. Android maps `md.sys.color.*` and `keyboard.*` roles to the view; see bundled light/dark packs for the full set. Cyclic/unresolved aliases are errors. Emoji groups use Unicode group IDs (for example `smileys_emotion` and `people_body`); group labels are Android UI strings. Annotation packs add language-specific names/search keywords. Emoji-test keycap `#` is content, not a comment.
 
-Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
+Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. Two optional scheme fields describe how people actually type, without changing the exact transliteration:
+
+```json
+"loose": {"व": ["v"], "অ": ["a"], "ক্ষ": ["kkh"]},
+"optional_signs": ["ঁ"]
+```
+
+- `loose`: more spellings for an output the scheme already has (any category, or a `special_combinations` output). Dictionary-ranked candidates read them in the output's own category at the same cost as a case or doubled-letter slip, so the scheme's own spelling wins between equally common words; the exact transliteration (no dictionary, or the typed reading) never uses them.
+- `optional_signs`: `special_char` outputs people leave out (the chandrabindu). A candidate reading may add one after a written vowel or vowel sign (not the inherent vowel) where a listed word has it, at half the cost of a slip, so `pao` finds পাওঁ when that spelling is clearly more common than পাও. Signs not listed here are only typed with their own spelling.
+
+A loose spelling is not loosened further (no case or doubled-letter slip on top), and a loose spelling of a vowel letter only stands for the letter (word start, after a vowel); after a consonant only the vowel signs' own loose spellings apply. The bundled Assamese, Bangla and Hindi schemes get both fields from `tools/build-scheme-spellings.py`: the plain-letter form of CLDR's transliteration of each output to Latin (pinned CLDR release, `tools/data/schemes/sources.json`; `ś` → `s`, `v` for व), plus the pronunciation spellings, left-out signs and exclusions in `tools/data/schemes/spellings.json`, each with its reason (`sh` for Bangla স, `kkh` for ক্ষ, no CLDR `a` for the inherent vowel).
+
+The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
 
 ### Authored themes
 

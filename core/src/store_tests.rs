@@ -44,6 +44,78 @@ fn bigrams_rank_with_local_counts() {
     assert!(store.next_words(method, "there", &[], 3).is_empty());
 }
 
+/// A word list adding to the fixture Latin dictionary (`dictionary.extends`), as a pack ZIP.
+fn supplement(language: &str, combined: &str) -> Vec<u8> {
+    let mut files = read_zip(&fixture("org.example.dictionary.latin")).unwrap();
+    let mut manifest: Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
+    manifest.id = "org.example.dictionary.latin.extra".into();
+    manifest.language = Some(language.into());
+    manifest.license = "CC-BY-SA-4.0".into();
+    manifest.requires = vec![unsigned_resource_format::Requirement {
+        id: "org.example.dictionary.latin".into(),
+        version: "^1.0.0".into(),
+        optional: false,
+    }];
+    manifest.dictionary.as_mut().unwrap().extends = Some("org.example.dictionary.latin".into());
+    build_pack(manifest, vec![("words.combined".into(), combined.as_bytes().to_vec())]).unwrap().1
+}
+
+/// Same scale as the fixture list (0.02): f=200 is a count of e^4 = 55. The fixture list's words
+/// add up to 141, these to 117, so they count 141/117 times as much once added. (A list's pairs
+/// name words of its own list, as in any word list.)
+const EXTRA: &str = "dictionary=main:en,locale=en\n word=minnow,f=200\n word=mind,f=200\n  bigram=domain,f=150\n word=domain,f=100\n";
+const LATIN: &str = "org.example.input.latin";
+
+#[test]
+fn words_of_an_extending_list_complete_as_part_of_the_list() {
+    let mut store = fixtures(&["org.example.layout.letters", "org.example.input.latin", "org.example.dictionary.latin"]);
+    assert_eq!(store.latin_predictions(LATIN, "min", 5), ["mind", "mint"]);
+    store.load(&supplement("en", EXTRA)).unwrap();
+    assert_eq!(store.latin_predictions(LATIN, "min", 5), ["mind", "minnow", "mint"]);
+}
+
+#[test]
+fn pairs_of_an_extending_list_join_next_word_predictions() {
+    let mut store = fixtures(&["org.example.layout.letters", "org.example.input.latin", "org.example.dictionary.latin"]);
+    assert_eq!(store.next_words(LATIN, "mind", &[], 3), ["kit"]);
+    store.load(&supplement("en", EXTRA)).unwrap();
+    // domain: e^3 = 20 counted 141/117 times = 24, above kit's e^2.56 = 13.
+    assert_eq!(store.next_words(LATIN, "mind", &[], 3), ["domain", "kit"]);
+}
+
+#[test]
+fn an_extending_list_loaded_first_still_adds_to_its_base() {
+    let mut store = fixtures(&["org.example.layout.letters", "org.example.input.latin"]);
+    store.load(&supplement("en", EXTRA)).unwrap();
+    store.load(&fixture("org.example.dictionary.latin")).unwrap();
+    assert_eq!(store.latin_predictions(LATIN, "min", 5), ["mind", "minnow", "mint"]);
+}
+
+#[test]
+fn removing_the_extending_list_restores_the_base_list() {
+    let mut store = fixtures(&["org.example.layout.letters", "org.example.input.latin", "org.example.dictionary.latin"]);
+    store.load(&supplement("en", EXTRA)).unwrap();
+    store.remove("org.example.dictionary.latin.extra");
+    assert_eq!(store.latin_predictions(LATIN, "min", 5), ["mind", "mint"]);
+    assert_eq!(store.next_words(LATIN, "mind", &[], 3), ["kit"]);
+}
+
+#[test]
+fn flags_of_an_extending_list_apply_to_the_base_words() {
+    let mut store = fixtures(&["org.example.layout.letters", "org.example.input.latin", "org.example.dictionary.latin"]);
+    assert!(!store.blocked_word(LATIN, "mint", true));
+    store.load(&supplement("en", "dictionary=main:en,locale=en\n word=mint,f=10,possibly_offensive=true\n")).unwrap();
+    assert!(store.blocked_word(LATIN, "mint", true));
+    assert!(!store.blocked_word(LATIN, "mint", false));
+}
+
+#[test]
+fn a_list_of_another_language_does_not_extend_the_base() {
+    let mut store = fixtures(&["org.example.layout.letters", "org.example.input.latin", "org.example.dictionary.latin"]);
+    store.load(&supplement("de", EXTRA)).unwrap();
+    assert_eq!(store.latin_predictions(LATIN, "min", 5), ["mind", "mint"]);
+}
+
 #[test]
 fn theme_background_requires_a_hashed_raster_payload() {
     let mut files = read_zip(&fixture("org.example.theme.light")).unwrap();

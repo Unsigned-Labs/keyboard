@@ -7,7 +7,10 @@
 //! `{"op":"compose","method":…,"typed":…,"limit":4}` -> suggestion strip,
 //! `{"op":"correct","method":…,"typed":…}` -> Space correction or null,
 //! `{"op":"next","method":…,"previous":…,"limit":4}` -> next-word suggestions,
-//! `{"op":"known","method":…,"typed":…}` -> whether the method's word list has the word.
+//! `{"op":"known","method":…,"typed":…}` -> whether the method's word list has the word,
+//! `{"op":"candidates","method":…,"typed":…,"limit":8}` -> a phonetic style's candidates (texts),
+//! `{"op":"phonetic_correct","method":…,"typed":…}` -> a phonetic style's Space correction or null.
+//! Used by tools/eval-romanized.py and tools/eval-language-data.py.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -54,6 +57,10 @@ fn main() {
             Some("compose") => json!(store.latin_compose(&text("method"), &text("typed"), limit)),
             Some("correct") => json!(store.latin_correction(&text("method"), &text("typed"))),
             Some("next") => json!(store.next_words(&text("method"), &text("previous"), &[], limit)),
+            Some("candidates") => {
+                json!(store.candidates(&text("method"), &text("typed"), limit).into_iter().map(|c| c.text).collect::<Vec<_>>())
+            }
+            Some("phonetic_correct") => json!(store.phonetic_correction(&text("method"), &text("typed"))),
             Some("known") => {
                 let typed = text("typed").to_lowercase();
                 json!(store.latin_predictions(&text("method"), &typed, 1).first() == Some(&typed))

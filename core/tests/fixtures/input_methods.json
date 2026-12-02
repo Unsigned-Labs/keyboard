@@ -13,7 +13,7 @@
   },
   "in.unsigned.input.as.native": {
     "input_method": {
-      "dictionary": null,
+      "dictionary": "in.unsigned.dictionary.as",
       "full_stop": "।",
       "layout": "in.unsigned.layout.as.native",
       "name": "অসমীয়া (বৰ্ণমালা)",
@@ -49,7 +49,7 @@
   },
   "in.unsigned.input.bn.native": {
     "input_method": {
-      "dictionary": null,
+      "dictionary": "in.unsigned.dictionary.bn",
       "full_stop": "।",
       "layout": "in.unsigned.layout.bn.native",
       "name": "বাংলা (বর্ণমালা)",
@@ -103,7 +103,7 @@
   },
   "in.unsigned.input.hi.native": {
     "input_method": {
-      "dictionary": null,
+      "dictionary": "in.unsigned.dictionary.hi",
       "full_stop": "।",
       "layout": "in.unsigned.layout.hi.native",
       "name": "हिन्दी (देवनागरी)",
