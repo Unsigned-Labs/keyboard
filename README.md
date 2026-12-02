@@ -126,7 +126,7 @@ The backend reads pack files, and IBus engines are generated from active install
 
 ## Prod
 
-The Android app is published via [Zapstore](https://zapstore.dev/docs/publish). The config and .env for Zapstore are inside of `apps/android`.
+The Android app is published via [Zapstore](https://zapstore.dev) using [zapstore.yaml](zapstore.yaml) and `.github/workflows/zapstore.yml`. See [Android Release & Zapstore Publishing Guide](docs/release.md) for CI unsigned release builds, local signing (`tools/sign-release-apk.sh`), and Signet NIP-46 bunker setup.
 
 ## License
 

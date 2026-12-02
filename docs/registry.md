@@ -1,27 +1,70 @@
-# Local read-only pack registry
+# Static pack registry (Cloudflare R2)
 
-No deployment or publication is performed by these tools. The eventual production origin is
-`https://registry.keyboard.unsigned.in`; it is not assumed deployed. Signing, publisher identity
-and distribution security policy are deferred. SHA-256/size checks detect corruption, **not
-authentic authorship**. Speech models are served as standard `speech_to_text` packs
-([voice.md](voice.md)). GIF/sticker proxies, provider credentials, accounts, uploads,
-telemetry and a CMS are not implemented.
+The pack registry is **purely static files** hosted at `https://registry.keyboard.unsigned.in`
+(Cloudflare R2 or any static HTTPS host — no backend server required). No deployment or credential
+handling is performed by these build tools. Signing, publisher identity and distribution security
+policy are deferred. SHA-256/size checks detect corruption, **not authentic authorship**. Speech
+models (`speech_to_text`) and translation models (`translation`) are served as standard packs
+([voice.md](voice.md), [translate.md](translate.md)). GIF/sticker proxies, provider credentials,
+accounts, uploads, telemetry and a CMS are not implemented.
 
 ## Architecture
 
 ```
-standard pack directories / ZIPs
+standard pack directories / ZIPs ($UNSIGNED_PACK_SOURCES/default + extras)
        │ Rust packtool registry: full shared parser + dependency resolver
        ▼
-local catalog.json ─────────── immutable objects/<sha256>.zip
-       │ atomic index rename               │
-       └────────── FastAPI read-only HTTP ─┘
-                           │ explicit user request only
-                  Android Settings transport
-                           │ bounded / size+hash checked group
-                  existing Rust import planner
-                           │ durable undo journal
-                    existing private pack store
+catalog.json ──────────────── immutable objects/<sha256>.zip
+       │ atomic rename                     │
+       └────── Cloudflare R2 (static) ─────┘
+                          │ GET-only, explicit user request
+                 Android Settings transport
+                          │ local SemVer update comparison
+                          │ bounded / size+hash checked group
+                 existing Rust import planner
+                          │ durable undo journal
+                   existing private pack store
+```
+
+### Static file contract (GET-only)
+
+| Path | Content | Recommended `Cache-Control` |
+|---|---|---|
+| `GET /catalog.json` | `{"schema_version": 1, "packs": [...]}` (max 4 MiB, 1–512 entries) | `public, max-age=60, must-revalidate` (or `no-cache`) |
+| `GET /objects/<sha256>.zip` | Immutable verified standard pack ZIP | `public, max-age=31536000, immutable` |
+
+Android fetches `/catalog.json`, compares installed pack versions **locally on-device** using
+SemVer 2.0.0 precedence (installed pack lists are never uploaded), resolves pinned dependency
+closures locally, and downloads each needed pack from `/objects/<sha256>.zip` with strict size
+and SHA-256 verification.
+
+### Publishing to Cloudflare R2 (maintainer)
+
+1. Build the validated static output locally:
+   ```sh
+   cargo build --release --manifest-path crates/packtool/Cargo.toml
+   crates/packtool/target/release/packtool registry /tmp/keyboard-registry \
+     "$UNSIGNED_PACK_SOURCES/default" \
+     "$UNSIGNED_PACK_SOURCES/extras"
+   ```
+2. Upload immutable objects **first**, then `catalog.json` **last** (so readers never see an index
+   pointing to an unuploaded object, and keep old `objects/*.zip` for in-flight installs):
+   ```sh
+   # Example with rclone (configure an R2 remote named `r2` pointing at your bucket):
+   rclone copy /tmp/keyboard-registry/objects r2:unsigned-keyboard-registry/objects \
+     --header-upload "Cache-Control: public, max-age=31536000, immutable"
+   rclone copyto /tmp/keyboard-registry/catalog.json r2:unsigned-keyboard-registry/catalog.json \
+     --header-upload "Cache-Control: public, max-age=60, must-revalidate"
+   ```
+3. Attach custom domain `registry.keyboard.unsigned.in` to the public R2 bucket in Cloudflare.
+4. *(Optional, for GitHub Actions CI)* Upload the reproducible pack-sources archive created by
+   `tools/archive-pack-sources.sh` into the same bucket (for example
+   `ci/unsigned-pack-sources-1.1.0.tar.gz`) and set `UNSIGNED_PACK_SOURCES_URL` and
+   `UNSIGNED_PACK_SOURCES_SHA256` in GitHub repository variables (`docs/release.md`).
+
+For local loopback QA without FastAPI, serve the output directory with any static HTTP server:
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/keyboard-registry
 ```
 
 The reproducible publishing-*preparation* command takes a pack directory, ZIP or parent
