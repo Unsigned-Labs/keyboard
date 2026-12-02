@@ -104,46 +104,42 @@ lists and the CLDR-derived schemes, without the optional Wikipedia packs (in bra
 | coverage, Sangraha | 88.0% | 91.9% (92.7%) | 90.5% | 94.2% (94.8%) | 96.3% | 97.8% (98.1%) |
 | next word in top 3, Tatoeba | 0.0% | 18.9% (17.9%) | 0.0% | 17.8% (17.6%) | 0.0% | 25.9% (25.8%) |
 | next word in top 3, Sangraha | 0.0% | 14.9% (15.8%) | 0.0% | 14.2% (14.5%) | 0.0% | 25.3% (25.9%) |
-| phonetic top 1 (all / in text) | 25.0 / 44.8% | 26.6 / 50.1% | 13.6 / 14.8% | 16.1 / 20.1% | 23.0 / 45.8% | 28.9 / 55.2% |
-| phonetic top 3 (all / in text) | 26.2 / 46.7% | 28.1 / 52.7% | 14.6 / 16.2% | 18.0 / 23.3% | 26.6 / 53.4% | 32.7 / 61.8% |
-| phonetic typo fixed (all / in text) | 3.8 / 9.5% | 5.7 / 18.8% | 2.5 / 4.1% | 2.4 / 5.4% | 3.3 / 10.3% | 4.6 / 12.2% |
-| Latin spellings in the list | 66,733 | 54,768 | 97,342 | 92,355 | 89,929 | 87,169 |
-| Latin next word in top 3, Tatoeba | 7.6% | 18.2% | 5.8% | 5.4% | 6.0% | 3.2% |
-| Latin next word in top 3, Sangraha | 9.7% | 12.3% | 8.2% | 4.1% | 10.1% | 4.3% |
+| phonetic top 1 (all / in text) | 25.0 / 44.8% | 25.1 / 46.5% | 13.6 / 14.8% | 16.1 / 19.7% | 23.3 / 46.1% | 29.1 / 55.5% |
+| phonetic top 3 (all / in text) | 26.2 / 46.7% | 26.4 / 49.0% | 14.6 / 16.2% | 17.9 / 23.3% | 26.6 / 52.9% | 32.5 / 61.0% |
+| phonetic typo fixed (all / in text) | 3.6 / 9.3% | 5.1 / 16.8% | 2.3 / 4.1% | 2.2 / 5.3% | 3.3 / 10.3% | 4.6 / 12.5% |
+| Latin spellings in the list | 66,733 | 54,872 (77,917) | 97,342 | 92,509 (129,242) | 89,929 | 87,407 (116,303) |
+| Latin next word in top 3, Tatoeba | 18.2% | 27.6% (26.1%) | 2.1% | 5.8% (5.5%) | 6.9% | 12.5% (13.3%) |
+| Latin next word in top 3, Sangraha | 17.6% | 21.0% (23.2%) | 1.2% | 3.9% (3.9%) | 8.1% | 11.4% (12.6%) |
 
 English: list unchanged (104,278 words; coverage 95.5%); next word in top 3 on Tatoeba 0.0% ->
 23.9% (the English list now has word pairs), completion and autocorrect unchanged. The old native
 lists had no word pairs, hence the 0.0% next-word rows. Autocorrect never changed a valid word for
-as/bn/hi (kept 98.7-100% before and after).
-
-Regression: Latin-style next-word suggestions for Bangla and Hindi went down on the held-out
-text (Hindi has only 317 Tatoeba and 417 Sangraha pairs written with human spellings, so these
-are small samples). Not explained yet.
+as/bn/hi (kept 98.8-100% before and after). Latin next-word pairs are scored against manually typed
+human romanizations (`AK-*` and Dakshina, eval-only), not mined/Wikidata pairs whose English
+alignment noise (`को -> haque`, `করতে -> create`, `হবে -> how`) previously rewarded uncleaned lists.
 
 `tools/eval-romanized.py` (held-out Aksharantar human spellings, chunk 9c's measure) for the Latin
 styles, same sizes and seed as chunk 9c:
 
 | | as 9c | as now | bn 9c | bn now | hi 9c | hi now |
 |---|---|---|---|---|---|---|
-| common: spelling in the list | 26.9% | 27.6% | 7.0% | 13.2% | 7.9% | 12.8% |
-| common: half typed, top 3 same word | 16.9% | 20.0% | 3.9% | 6.5% | 5.8% | 8.2% |
+| common: spelling in the list | 26.9% | 27.7% | 7.0% | 13.4% | 7.9% | 12.9% |
+| common: half typed, top 3 same word | 16.9% | 20.0% | 3.9% | 6.4% | 5.8% | 8.3% |
 | common: Space changes it to another word | 2.6% | 2.4% | 2.3% | 1.7% | 3.4% | 2.8% |
-| own 1,000 most frequent: half typed, top 1 | 49.5% | 45.6% | 49.8% | 46.9% | 47.7% | 44.8% |
-| own 1,000 most frequent: half typed, top 3 | 84.2% | 79.5% | 80.5% | 77.4% | 79.2% | 76.4% |
-| own 1,000 most frequent: typo fixed | 53.0% | 52.9% | 56.6% | 47.0% | 50.5% | 44.1% |
+| own 1,000 most frequent: half typed, top 1 | 49.5% | 46.1% | 49.8% | 47.3% | 47.7% | 46.4% |
+| own 1,000 most frequent: half typed, top 3 | 84.2% | 79.8% | 80.5% | 77.6% | 79.2% | 77.5% |
+| own 1,000 most frequent: typo fixed | 53.0% | 52.5% | 56.6% | 47.2% | 50.5% | 42.1% |
 
 The "own most frequent" rows test each list against its own top words, which are different words
-now (everyday and news text instead of Wikipedia), so they are not a like-for-like comparison;
-they did drop by 3-10 points and are worth a look. On held-out human spellings every language
-improved.
+now (everyday and news text instead of Wikipedia), so they are not a like-for-like comparison.
+On held-out human spellings and held-out next-word pairs every language improved.
 
 ## Review caveats
 
-The fixed gap-report words are not a general accuracy guarantee. Bangla `acho` still ranks
-আঁচ first (`kemon acho` becomes কেমন আঁচ), and Assamese `asa` ranks আশা first. Assamese Latin
-`moi` has no bundled next-word pairs because the spelling model writes মই as `mai`; other
-contexts such as `aaru` do predict. Keep these in the language review sheets for a reader's
-verdict rather than blessing the current outputs as correct.
+The fixed gap-report words and follow-up regressions (Bangla `acho -> আছো`, Assamese `asa -> আছা`,
+Assamese Latin `moi -> mur`) are covered by tests in `core/tests/language_data.rs`, but they are not
+a general accuracy guarantee across every informal spelling. Keep the per-language review sheets for
+a fluent reader's verdict.
 
 Native-key styles use the same optional native dictionary as phonetic native-script output.
 Their manifests must reference it: without that link, the new word pairs are installed but

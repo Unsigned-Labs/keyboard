@@ -46,6 +46,21 @@ fn native_key_styles_use_the_bundled_next_word_pairs() {
 }
 
 #[test]
+fn assamese_latin_moi_predicts_mur_without_learning() {
+    assert_eq!(bundled_store().next_words("in.unsigned.input.as.latin", "moi", &[], 1), ["mur"]);
+}
+
+#[test]
+fn bangla_informal_acho_keeps_the_spoken_final_vowel() {
+    assert_eq!(committed(&bundled_store(), "in.unsigned.input.bn.phonetic", "acho"), "আছো");
+}
+
+#[test]
+fn assamese_lowercase_asa_reads_the_aspirated_s() {
+    assert_eq!(committed(&bundled_store(), "in.unsigned.input.as.phonetic", "asa"), "আছা");
+}
+
+#[test]
 fn hindi_v_types_va_in_vidyalay() {
     assert_eq!(committed(&bundled_store(), "in.unsigned.input.hi.phonetic", "vidyalay"), "विद्यालय");
 }
