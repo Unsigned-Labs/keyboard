@@ -87,3 +87,17 @@ internal fun styleUsesAutoCaps(latinLayout: Boolean, transliterates: Boolean): B
 internal fun acceptsTransliteration(text: String, alphabet: String, hasComposition: Boolean): Boolean =
     text.isNotEmpty() && text.all { it in alphabet } &&
         (hasComposition || (text.first() != '\'' && text.first() != '’'))
+
+internal const val PREF_SECONDARY_LANGUAGE = "secondary_prediction_language"
+internal const val PREF_SMART_HIT = "smart_key_hit_bias"
+internal const val PREF_BLOCK_OFFENSIVE = "block_offensive_words"
+internal const val PREF_BLOCKED_WORDS = "blocked_words"
+internal fun blockKey(word: String): String = java.text.Normalizer.normalize(word.trim().trim('\'', '’'),
+    java.text.Normalizer.Form.NFC).lowercase(java.util.Locale.ROOT).replace('’', '\'')
+internal fun blockWords(text: String): Set<String> = text.lineSequence().map(::blockKey)
+    .filter { it.length in 1..64 && it.any(Char::isLetter) && it.none(Char::isWhitespace) }.take(500).toSet()
+
+internal const val PREF_LEARNING = "on_device_learning"
+internal const val PREF_NEXT_WORD = "next_word_prediction"
+internal const val PREF_AUTOCORRECT = "autocorrect"
+internal const val PREF_PASTE_UNDO = "backspace_undoes_paste"

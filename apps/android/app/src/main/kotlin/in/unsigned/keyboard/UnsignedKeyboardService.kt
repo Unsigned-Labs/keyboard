@@ -1,13 +1,22 @@
 package `in`.unsigned.keyboard
 
+import android.content.ClipboardManager
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
+import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
@@ -24,14 +33,17 @@ import kotlin.math.abs
 class UnsignedKeyboardService : InputMethodService() {
 
     private lateinit var keyboardView: UnsignedKeyboardView
+    private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
     private var layout: KeyboardLayout? = null
     /** Characters the active transliteration takes; other keys are typed as they are. */
     private var alphabet: String = ""
     private val composing = StringBuilder()
-    /** Candidates for [composing]; English never replaces the raw text unless tapped. */
+    /** Candidates for the active composing word. */
     private var candidates: List<String> = emptyList()
+    private var candidateSources: Map<String, InputMethodInfo> = emptyMap()
+    private var secondaryMethod: InputMethodInfo? = null
     private var incognitoRequired = false
     private var fieldAllowsSuggestions = false
     private var editorLayout: KeyboardLayout? = null
@@ -45,6 +57,36 @@ class UnsignedKeyboardService : InputMethodService() {
     private var swipeLengths = IntArray(0)
     private var swipeSelected = 0
     private var slideCursor = -1
+    private var displayedComposition = ""
+    private var predictionSuffix: String? = null
+    private var previousWord: String? = null
+    private var expectedCursor = -1
+    private var directWord = ""
+    private val learningEnabled get() = suggestionsEnabled && prefs.getBoolean(PREF_LEARNING, true)
+
+    private fun resetWordContext() {
+        previousWord = null
+        expectedCursor = -1
+        directWord = ""
+    }
+
+    private fun withinWordContext(ic: InputConnection): Boolean {
+        if (expectedCursor < 0) return false
+        val cursor = ic.snapshot() ?: return false
+        return cursor.start == expectedCursor && cursor.end == expectedCursor
+    }
+
+    private fun updateWordCursor(ic: InputConnection) {
+        expectedCursor = ic.snapshot()?.takeIf { it.start == it.end }?.start ?: -1
+    }
+    private var pendingUndo: VerifiedEdit? = null
+    private val rejectedCorrections = mutableSetOf<Pair<String, String>>()
+
+    private fun resetEditorEdits() {
+        resetWordContext()
+        pendingUndo = null
+        rejectedCorrections.clear()
+    }
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -65,13 +107,52 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onInputMethodSelected(id: String) = activate(id)
             override fun onCandidateSelected(index: Int) = pickCandidate(index)
             override fun onToggleIncognito() = toggleIncognito()
+            override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
+                val im = inputMethod ?: return false
+                return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
+                    Engine.preferAdjacentLetter(im.id, composing.toString(), primary.code, alternate.code)
+            }
         })
         applyPreferences()
-        return keyboardView
+        (inlineAutofill.view.parent as? ViewGroup)?.removeView(inlineAutofill.view)
+        return FrameLayout(this).apply {
+            addView(keyboardView)
+            addView(inlineAutofill.view, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest =
+        inlineAutofill.request()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        if (!::keyboardView.isInitialized) return false
+        inlineAutofill.show(response) { shown -> keyboardView.setInlineSuggestionsShown(shown) }
+        return true
+    }
+
+    /** A collapsed cursor that jumped over exactly the clipboard text, with nothing else changed. */
+    private fun detectPaste(from: Int, length: Int) {
+        if (!prefs.getBoolean(PREF_PASTE_UNDO, false) || incognitoRequired || length > 4096) return
+        val ic = currentInputConnection ?: return
+        val clip = getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount == 1 } ?: return
+        val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+        if (text.length != length) return
+        VerifiedEdit.insertion(from, ic.snapshot(), text)?.let { pendingUndo = it }
+    }
+
+    private fun clearInlineAutofill() {
+        if (!::keyboardView.isInitialized) return
+        inlineAutofill.clear()
+        keyboardView.setInlineSuggestionsShown(false)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        clearInlineAutofill()
+        resetEditorEdits()
         PackRepository.ensureLoaded(this)
         applyPreferences()
         composing.clear()
@@ -87,6 +168,10 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setEnterLabel(action?.let { it.customLabel ?: getString(it.label) })
         val temporaryLayout = EditorLayouts.forInputType(inputType)
         editorLayout = temporaryLayout
+        if (!suggestionsEnabled) {
+            personalWords = emptyList()
+            Engine.setPersonalWords("", emptyArray())
+        }
         if (temporaryLayout == null) {
             activate(prefs.getString(PREF_INPUT_METHOD, null) ?: legacyInputMethod(), remember = false)
         } else {
@@ -99,12 +184,16 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        resetWordContext()
+        pendingUndo = null
         finishComposing()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
+        clearInlineAutofill()
+        resetEditorEdits()
         composing.clear()
         setCandidates(emptyList())
     }
@@ -114,9 +203,21 @@ class UnsignedKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (pendingUndo?.atCursor(newSelStart, newSelEnd) == false) pendingUndo = null
+        if (oldSelStart == oldSelEnd && newSelStart == newSelEnd && newSelStart > oldSelStart &&
+            candidatesEnd < 0 && composing.isEmpty()) detectPaste(oldSelStart, newSelStart - oldSelStart)
+        if (predictionSuffix != null && (newSelStart != newSelEnd ||
+            currentInputConnection?.getTextBeforeCursor(predictionSuffix!!.length, 0)?.toString() != predictionSuffix)) {
+            setCandidates(emptyList())
+        }
         selectionStart = newSelStart
         selectionEnd = newSelEnd
+        if (expectedCursor >= 0 && (newSelStart != expectedCursor || newSelEnd != expectedCursor) &&
+            !currentInputConnection.let { it != null && withinWordContext(it) }) {
+            resetWordContext()
+        }
         if (composing.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
+            resetWordContext()
             finishComposing()
         }
         updateShiftState()
@@ -150,16 +251,22 @@ class UnsignedKeyboardService : InputMethodService() {
     private val hasEnglishSuggestions get() = english && (englishDictionary != null || personalWords.isNotEmpty())
 
     private fun toggleIncognito() {
+        resetWordContext()
+        pendingUndo = null
         if (incognitoRequired) return
         finishComposing()
         // Persist the user's switch, never their input or private-session language selection.
         prefs.edit().putBoolean(PREF_INCOGNITO, !manualIncognito).apply()
+        if (incognito) {
+            personalWords = emptyList()
+            Engine.setPersonalWords("", emptyArray())
+        } else activate(inputMethod?.id, remember = false)
         updateSuggestionUi()
     }
 
     private fun updateSuggestionUi() {
         keyboardView.setPrivacyState(incognito, incognitoRequired)
-        keyboardView.setSuggestionStripVisible(suggestionsEnabled && (hasEnglishSuggestions || alphabet.isNotEmpty()))
+        keyboardView.setSuggestionStripVisible(suggestionsEnabled)
     }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {
@@ -170,19 +277,27 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Switch to an input method, falling back to the first enabled one. */
     private fun activate(id: String?, remember: Boolean = true) {
+        pendingUndo = null
         if (editorLayout != null) return
+        resetWordContext()
         finishComposing()
         val enabled = enabledInputMethods()
         val im = enabled.firstOrNull { it.id == id } ?: enabled.firstOrNull() ?: return
         val imLayout = PackRepository.layout(im.layoutId) ?: return
 
         inputMethod = im
+        secondaryMethod = prefs.getString(PREF_SECONDARY_LANGUAGE, null)?.let { id ->
+            PackRepository.typingMethods().firstOrNull { it.id == id && it.language != im.language }
+        }
         layout = imLayout
         englishDictionary = im.dictionaryId?.takeIf { english }?.let { PackRepository.englishDictionary(this, it) }
-        personalWords = im.personalWordScope?.let { scope ->
+        personalWords = im.personalWordScope?.takeIf { suggestionsEnabled }?.let { scope ->
             runCatching { personalDictionary().words(scope) }.getOrDefault(emptyList())
         }.orEmpty()
-        Engine.setPersonalWords(im.transliterationId.orEmpty(), if (im.transliterationId == null) emptyArray() else personalWords.toTypedArray())
+        val learned = im.personalWordScope?.takeIf { learningEnabled && im.transliterationId != null }?.let { scope ->
+            runCatching { learnedWords().words(scope) }.getOrDefault(emptyList())
+        }.orEmpty()
+        Engine.setPersonalWords(im.transliterationId.orEmpty(), if (im.transliterationId == null) emptyArray() else (personalWords + learned).distinct().toTypedArray())
         alphabet = im.transliterationId
             ?.takeIf { imLayout.input == LayoutInput.LATIN }
             ?.let { Engine.inputAlphabet(it) }
@@ -247,6 +362,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun typeText(text: String, afterConsonant: String?) {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         if (punctuationTyped && editorLayout == null && prefs.getBoolean(PREF_AUTOSPACE, false)) {
@@ -258,35 +374,61 @@ class UnsignedKeyboardService : InputMethodService() {
             ic.commitText(text, 1)
             return
         }
+        if (expectedCursor >= 0 && !withinWordContext(ic)) resetWordContext()
         val transliteration = inputMethod?.transliterationId
 
         val hasComposition = composing.isNotEmpty()
         val canTransliterate = transliteration != null && acceptsTransliteration(text, alphabet, hasComposition)
-        val startsOrContinuesEnglish = hasEnglishSuggestions && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
+        val startsOrContinuesEnglish = (hasEnglishSuggestions || (english && secondaryMethod != null)) && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
         if (canTransliterate || startsOrContinuesEnglish) {
             composing.append(text)
             showComposing(ic)
+            if (previousWord != null) updateWordCursor(ic)
             return
         }
 
         punctuationTyped = endsWord(text)
+        if (punctuationTyped) resetWordContext()
         if (punctuationTyped) capitalizeEndedWord(ic)
         finishComposing()
         val current = layout
         if (afterConsonant != null && current != null && current.input == LayoutInput.DIRECT) {
             val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
             if (before.isNotEmpty() && before in current.consonants) {
-                ic.commitText(afterConsonant, 1)
+                commitDirect(ic, afterConsonant)
                 return
             }
         }
-        ic.commitText(text, 1)
+        commitDirect(ic, text)
+    }
+
+    private fun commitDirect(ic: InputConnection, text: String) {
+        if (!ic.commitText(text, 1)) { resetWordContext(); return }
+        if (!suggestionsEnabled || inputMethod?.transliterationId != null) return
+        val scope = inputMethod?.personalWordScope ?: return
+        val joined = directWord + text
+        if (learnedKey(scope, joined) == null) resetWordContext() else {
+            directWord = joined
+            updateWordCursor(ic)
+        }
     }
 
     private fun delete() {
+        resetWordContext()
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false
+        val undo = pendingUndo
+        pendingUndo = null
+        if (composing.isEmpty()) setCandidates(emptyList())
+        if (undo != null && undo.matches(ic.snapshot()) && ic.deleteSurroundingText(undo.insertedLength, 0)) {
+            if (undo.replacement.isEmpty()) return
+            ic.commitText(undo.replacement, 1)
+            inputMethod?.let {
+                if (rejectedCorrections.size < 128) rejectedCorrections.add(it.id to undo.replacement)
+            }
+            return
+        }
         if (composing.isNotEmpty()) {
             composing.deleteCharAt(composing.length - 1)
             if (composing.isEmpty()) {
@@ -323,6 +465,8 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Holding Backspace long enough deletes whole words. */
     private fun deleteWord() {
+        resetWordContext()
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false
@@ -338,6 +482,8 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun selectWordsBack(words: Int) {
+        resetWordContext()
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         if (swipeAnchor < 0) {
             finishComposing()
@@ -351,6 +497,8 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun moveCursor(graphemes: Int) {
+        resetWordContext()
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         finishComposing()
         if (slideCursor < 0) slideCursor = if (graphemes < 0) selectionStart else selectionEnd
@@ -380,11 +528,15 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun showComposing(ic: InputConnection) {
         val im = inputMethod ?: return
         val typed = composing.toString()
+        val scopedWords = im.personalWordScope
+        val learned = if (learningEnabled && scopedWords != null && english) {
+            runCatching { learnedWords().words(scopedWords) }.getOrDefault(emptyList())
+        } else emptyList()
         val list = when {
             !suggestionsEnabled -> emptyList()
             english -> mergePersonalCandidates(
                 englishDictionary?.compose(typed, CANDIDATE_LIMIT) ?: listOf(typed),
-                englishPersonalCandidates(typed, personalWords), CANDIDATE_LIMIT, ignoreCase = true
+                englishPersonalCandidates(typed, personalWords + learned), CANDIDATE_LIMIT, ignoreCase = true
             )
             else -> {
                 val json = JSONArray(Engine.candidates(im.id, typed, CANDIDATE_LIMIT))
@@ -396,28 +548,76 @@ class UnsignedKeyboardService : InputMethodService() {
                 }
             }
         }
-        val shown = if (english) typed else (list.firstOrNull()
+        val allowed = list.filterNot { blocked(im, it) }
+        val shown = if (english) typed else (list.firstOrNull()?.takeIf { it in allowed }
             ?: im.transliterationId?.let { Engine.transliterate(it, typed) }
             ?: typed)
-        setCandidates(list)
+        val secondary = secondaryMethod?.takeIf { suggestionsEnabled && typed.length in 2..24 }
+        val otherWords = secondary?.let { other ->
+            val phonetic = other.transliterationId != null
+            val json = JSONArray(if (phonetic) Engine.candidates(other.id, typed, 6) else Engine.latinPredictions(other.id, typed, 6))
+            (0 until json.length()).mapNotNull { index ->
+                if (!phonetic) json.getString(index) else json.getJSONObject(index).let {
+                    it.getString("text").takeUnless { _ -> it.getString("kind") == "latin" }
+                }
+            }.filter { it !in allowed && !blocked(other, it) }.distinct().take(2)
+        }.orEmpty()
+        setCandidates((allowed.take(2) + otherWords + allowed.drop(2)).take(CANDIDATE_LIMIT),
+            if (secondary == null) emptyMap() else otherWords.associateWith { secondary })
+        displayedComposition = shown
         ic.setComposingText(shown, 1)
     }
 
-    private fun setCandidates(list: List<String>) {
+    private fun setCandidates(list: List<String>, sources: Map<String, InputMethodInfo> = emptyMap()) {
+        predictionSuffix = null
+        candidateSources = sources
         candidates = list
         if (::keyboardView.isInitialized) keyboardView.setCandidates(list)
     }
 
     /** Commits a candidate from the strip, followed by a space. */
     private fun pickCandidate(index: Int) {
-        if (!suggestionsEnabled || composing.isEmpty()) return
+        pendingUndo = null
+        if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
         val text = candidates.getOrNull(index) ?: return
-        ic.setComposingText(text, 1)
-        ic.finishComposingText()
+        val method = candidateSources[text] ?: inputMethod ?: return
+        if (blocked(method, text)) return
+        if (composing.isEmpty()) {
+            val suffix = predictionSuffix ?: return
+            if (!ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) return
+        }
+        if (method.id != inputMethod?.id) resetWordContext()
         composing.clear()
         setCandidates(emptyList())
-        ic.commitText(" ", 1)
+        if (ic.commitText("$text ", 1)) wordCommitted(text, method = method)
+        if (method.id != inputMethod?.id) resetWordContext()
+    }
+
+    private fun blocked(im: InputMethodInfo, word: String, forLearning: Boolean = false): Boolean =
+        blockKey(word) in blockWords(prefs.getString(PREF_BLOCKED_WORDS, "").orEmpty()) ||
+            Engine.isBlockedWord(im.id, word, forLearning || prefs.getBoolean(PREF_BLOCK_OFFENSIVE, true))
+
+    private fun wordCommitted(word: String, learn: Boolean = true, method: InputMethodInfo? = inputMethod) {
+        val im = method ?: return
+        if (!suggestionsEnabled) return
+        val scope = im.personalWordScope ?: return
+        val key = learnedKey(scope, word)
+        if (key == null || blocked(im, word)) { resetWordContext(); return }
+        val store = learnedWords()
+        val record = learningEnabled && learn && !blocked(im, word, forLearning = true)
+        if (record) runCatching { store.record(scope, previousWord?.takeUnless { blocked(im, it, forLearning = true) }, key) }
+        previousWord = key.takeIf { record }
+        directWord = ""
+        currentInputConnection?.let(::updateWordCursor)
+        if (!prefs.getBoolean(PREF_NEXT_WORD, true)) return
+        val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
+        val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
+        val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
+        val predictions = (0 until json.length()).asSequence().map(json::getString)
+            .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList()
+        setCandidates(predictions, if (im.id == inputMethod?.id) emptyMap() else predictions.associateWith { im })
+        if (candidates.isNotEmpty()) predictionSuffix = "$word "
     }
 
     private fun finishComposing() {
@@ -430,6 +630,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
+        pendingUndo = null
         val ic = currentInputConnection ?: return
         punctuationTyped = false
         val now = SystemClock.uptimeMillis()
@@ -438,8 +639,31 @@ class UnsignedKeyboardService : InputMethodService() {
         if (doubled && editorLayout == null && prefs.getBoolean(PREF_DOUBLE_SPACE, true)) {
             val before = ic.getTextBeforeCursor(CAPS_CONTEXT, 0)?.toString()
             if (before != null && Engine.doubleSpaceFullStop(before) && ic.deleteSurroundingText(1, 0)) {
+                resetWordContext()
+                setCandidates(emptyList())
                 ic.commitText(inputMethod?.fullStop.orEmpty().ifEmpty { "." } + " ", 1)
                 lastSpaceAt = 0
+                return
+            }
+        }
+        if (expectedCursor >= 0 && !withinWordContext(ic)) resetWordContext()
+        val typed = composing.toString()
+        val im = inputMethod
+        if (suggestionsEnabled && typed.isNotEmpty() && im != null &&
+            prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
+            val correction = if (english) Engine.latinCorrection(im.id, typed)
+                else Engine.phoneticCorrection(im.id, typed)
+            if (correction != null && !blocked(im, correction) && !blocked(im, typed) &&
+                (im.id to displayedComposition) !in rejectedCorrections) {
+                val before = ic.snapshot()
+                val old = displayedComposition
+                val inserted = "$correction "
+                composing.clear()
+                setCandidates(emptyList())
+                if (ic.commitText(inserted, 1)) {
+                    pendingUndo = VerifiedEdit.create(before, ic.snapshot(), old, inserted, old)
+                    wordCommitted(correction, learn = false)
+                }
                 return
             }
         }
@@ -448,12 +672,17 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun commitWithSeparator(separator: String) {
         val ic = currentInputConnection ?: return
+        val word = displayedComposition.takeIf { composing.isNotEmpty() }
+            ?: directWord.takeIf { it.isNotEmpty() && withinWordContext(ic) &&
+                ic.getTextBeforeCursor(it.length, 0)?.toString() == it }
         capitalizeEndedWord(ic)
         finishComposing()
-        ic.commitText(separator, 1)
+        if (ic.commitText(separator, 1) && word != null) wordCommitted(word) else resetWordContext()
     }
 
     private fun enter() {
+        resetWordContext()
+        pendingUndo = null
         val ic: InputConnection = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false

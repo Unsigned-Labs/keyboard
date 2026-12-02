@@ -133,6 +133,49 @@
             android:summary="@string/settings_suggestions_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="secondary_prediction_language"
+            android:title="@string/pref_secondary_language"
+            android:defaultValue=""
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="smart_key_hit_bias"
+            android:title="@string/pref_smart_hit"
+            android:summary="@string/pref_smart_hit_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="block_offensive_words"
+            android:title="@string/pref_block_offensive"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="blocked_words"
+            android:title="@string/pref_block_words"
+            android:summary="@string/pref_block_words_summary"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="on_device_learning"
+            android:title="@string/pref_on_device_learning"
+            android:summary="@string/pref_on_device_learning_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="next_word_prediction"
+            android:title="@string/pref_next_word"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="autocorrect"
+            android:title="@string/pref_autocorrect"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="backspace_undoes_paste"
+            android:title="@string/pref_paste_undo"
+            android:summary="@string/pref_paste_undo_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:key="incognito_mode"
             android:title="@string/settings_incognito"

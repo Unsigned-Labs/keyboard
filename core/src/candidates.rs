@@ -292,6 +292,25 @@ impl CandidateModel {
         done
     }
 
+    pub(crate) fn word_readings(
+        &self,
+        input: &str,
+        exact: &str,
+        dict: &Dictionary,
+    ) -> Vec<(String, f64)> {
+        let mut readings = self.readings(input, Some(dict));
+        if !readings.iter().any(|(text, _)| text == exact) {
+            readings.push((exact.to_string(), 0));
+        }
+        readings
+            .into_iter()
+            .filter_map(|(text, cost)| {
+                dict.count(&text)?;
+                Some((text, f64::from(cost) * COST_WEIGHT))
+            })
+            .collect()
+    }
+
     /// Candidates for `input`, best first. The first candidate is what a space should commit: the
     /// best dictionary word if there is one, else the exact transliteration (`exact`).
     /// Completions follow, and the input as typed comes last.

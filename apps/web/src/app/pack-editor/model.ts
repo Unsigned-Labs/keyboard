@@ -34,7 +34,7 @@ export type MethodPack = Pack<"input_method"> & {
 };
 
 export type SchemePack = Pack<"transliteration"> & { language: Language; schema: unknown };
-export type DictionaryPack = Pack<"dictionary"> & { language: Language; dictionary: { words: Record<string, number> } };
+export type DictionaryPack = Pack<"dictionary"> & { language: Language; dictionary: { words: Record<string, number>; bigrams?: Record<string, Record<string, number>>; flags?: Record<string, ("offensive" | "no_suggest")[]> } };
 export type Draft = { layout: LayoutPack; method: MethodPack; dictionary?: DictionaryPack };
 type Resource = LayoutPack | MethodPack | SchemePack | DictionaryPack;
 

@@ -631,6 +631,18 @@ impl InputMethodModule {
 pub struct Dictionary {
     /// Word → how often it was seen in the source text. Only the ratios matter.
     pub words: HashMap<String, u64>,
+    /// Previous word → next word → frequency. Older dictionary packs omit it.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub bigrams: HashMap<String, HashMap<String, u64>>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub flags: HashMap<String, Vec<DictionaryFlag>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DictionaryFlag {
+    Offensive,
+    NoSuggest,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -671,6 +683,41 @@ impl DictionaryModule {
                 return Err(ValidationError::new(
                     format!("dictionary.words.{word}"),
                     "counts must be greater than zero",
+                ));
+            }
+        }
+        for (word, flags) in &self.dictionary.flags {
+            if !self.dictionary.words.contains_key(word)
+                || flags.is_empty()
+                || flags.len() > 2
+                || (flags.len() == 2 && flags[0] == flags[1])
+            {
+                return Err(ValidationError::new(
+                    "dictionary.flags",
+                    "use distinct flags for words in dictionary.words",
+                ));
+            }
+        }
+        let mut pairs = 0usize;
+        for (previous, next) in &self.dictionary.bigrams {
+            pairs = pairs.saturating_add(next.len());
+            if next.is_empty()
+                || next.len() > 512
+                || pairs > 250_000
+                || !self.dictionary.words.contains_key(previous)
+            {
+                return Err(ValidationError::new(
+                    "dictionary.bigrams",
+                    "invalid previous word or too many pairs",
+                ));
+            }
+            if next
+                .iter()
+                .any(|(word, count)| *count == 0 || !self.dictionary.words.contains_key(word))
+            {
+                return Err(ValidationError::new(
+                    "dictionary.bigrams",
+                    "pair endpoints must occur in words and counts must be positive",
                 ));
             }
         }

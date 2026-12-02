@@ -7,4 +7,19 @@
     <string name="keyboard_incognito_enable">Turn on incognito</string>
     <string name="keyboard_incognito_disable">Turn off incognito</string>
     <string name="keyboard_incognito_required">Incognito required for this field</string>
+    <string name="pref_autocorrect">Auto-correction</string>
+    <string name="pref_next_word">Next-word suggestions</string>
+    <string name="pref_on_device_learning">On-device learning</string>
+    <string name="pref_on_device_learning_summary">Learn words and word pairs in ordinary text fields. Never learns in incognito or private fields.</string>
+    <string name="learned_clear">Clear learned words and pairs</string>
+    <string name="learned_word_summary">Learned on this device. Tap to remove.</string>
+    <string name="pref_block_offensive">Block offensive suggestions</string>
+    <string name="pref_block_words">Blocked words</string>
+    <string name="pref_block_words_summary">Enter one word per line. You can still type these words.</string>
+    <string name="pref_smart_hit">Smart letter taps</string>
+    <string name="pref_smart_hit_summary">Use English dictionary evidence only near the boundary between two letter keys.</string>
+    <string name="pref_secondary_language">Secondary prediction language</string>
+    <string name="pref_secondary_off">Off</string>
+    <string name="pref_paste_undo">Backspace removes pasted text</string>
+    <string name="pref_paste_undo_summary">Right after pasting, one Backspace removes the whole pasted text.</string>
 </resources>

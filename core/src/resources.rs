@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use unsigned_resource_format::ValidationError;
 
+use crate::dictionary::word_lookup_key;
 use crate::{Candidate, CandidateModel, Dictionary, Transliterator};
 
 pub use unsigned_resource_format::{
@@ -25,6 +26,7 @@ pub struct PackStore {
     packs: HashMap<String, Pack>,
     transliterators: HashMap<String, (Transliterator, CandidateModel)>,
     dictionaries: HashMap<String, Dictionary>,
+    flagged: HashMap<String, HashMap<String, (bool, bool)>>,
 }
 
 impl PackStore {
@@ -60,6 +62,15 @@ impl PackStore {
             }
             // The words live in the sorted lookup table only; the kept pack is just its header.
             Pack::Dictionary(mut module) => {
+                use unsigned_resource_format::DictionaryFlag::{NoSuggest, Offensive};
+                let mut flags: HashMap<String, (bool, bool)> = HashMap::new();
+                for (word, kinds) in &module.dictionary.flags {
+                    let key = word_lookup_key(&module.language.tag, &word.to_lowercase());
+                    let entry = flags.entry(key).or_default();
+                    entry.0 |= kinds.contains(&NoSuggest);
+                    entry.1 |= kinds.contains(&Offensive);
+                }
+                self.flagged.insert(info.id.clone(), flags);
                 self.dictionaries
                     .insert(info.id.clone(), Dictionary::new(&module));
                 module.dictionary.words = HashMap::new();
@@ -75,6 +86,7 @@ impl PackStore {
         self.packs.remove(id);
         self.transliterators.remove(id);
         self.dictionaries.remove(id);
+        self.flagged.remove(id);
     }
 
     pub fn get(&self, id: &str) -> Option<&Pack> {
@@ -143,6 +155,7 @@ impl PackStore {
         self.packs.clear();
         self.transliterators.clear();
         self.dictionaries.clear();
+        self.flagged.clear();
     }
 
     /// Transliterate with a loaded transliteration pack. Unknown ids return the input unchanged.
@@ -219,6 +232,189 @@ impl PackStore {
         out
     }
 
+    /// Prefix predictions for a Latin dictionary, without correcting or switching styles.
+    pub fn latin_predictions(&self, method: &str, typed: &str, limit: usize) -> Vec<String> {
+        if !(2..=40).contains(&typed.len())
+            || !typed.bytes().all(|c| c.is_ascii_alphabetic() || c == 39)
+        {
+            return vec![];
+        }
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return vec![];
+        };
+        if im.input_method.transliteration.is_some()
+            || !im.language.script.eq_ignore_ascii_case("Latn")
+        {
+            return vec![];
+        }
+        let Some(dict) = im
+            .input_method
+            .dictionary
+            .as_deref()
+            .and_then(|id| self.dictionaries.get(id))
+        else {
+            return vec![];
+        };
+        let key = typed.to_ascii_lowercase();
+        let mut words: Vec<_> = dict.count(&key).map(|_| key.clone()).into_iter().collect();
+        words.extend(
+            dict.completions(&key, limit.saturating_sub(words.len()))
+                .into_iter()
+                .map(|(word, _)| word.to_string()),
+        );
+        words.truncate(limit);
+        words
+    }
+
+    pub fn prefer_adjacent_letter(
+        &self,
+        method: &str,
+        prefix: &str,
+        primary: char,
+        alternate: char,
+    ) -> bool {
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return false;
+        };
+        if im.input_method.transliteration.is_some()
+            || !im.language.script.eq_ignore_ascii_case("Latn")
+        {
+            return false;
+        }
+        im.input_method
+            .dictionary
+            .as_deref()
+            .and_then(|id| self.dictionaries.get(id))
+            .is_some_and(|dict| {
+                crate::correction::prefer_adjacent(dict, prefix, primary, alternate)
+            })
+    }
+
+    /// A high-confidence correction for a Latin input method, not a completion.
+    pub fn latin_correction(&self, method: &str, typed: &str) -> Option<String> {
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return None;
+        };
+        if im.input_method.transliteration.is_some() {
+            return None;
+        }
+        let dict = self
+            .dictionaries
+            .get(im.input_method.dictionary.as_deref()?)?;
+        crate::correction::latin(dict, typed)
+    }
+
+    /// Correct a probable repeated key or adjacent transposition without changing known readings.
+    pub fn phonetic_correction(&self, method: &str, typed: &str) -> Option<String> {
+        if !(4..=24).contains(&typed.len()) || !typed.bytes().all(|c| c.is_ascii_alphabetic()) {
+            return None;
+        }
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return None;
+        };
+        let (transliterator, model) = self
+            .transliterators
+            .get(im.input_method.transliteration.as_deref()?)?;
+        let dict = self
+            .dictionaries
+            .get(im.input_method.dictionary.as_deref()?)?;
+        let baseline = self.candidates(method, typed, 1).into_iter().next()?;
+        if dict.count(&baseline.text).is_some() {
+            return None;
+        }
+        let mut scores = HashMap::new();
+        for (i, pair) in typed.as_bytes().windows(2).enumerate() {
+            let mut changed = typed.as_bytes().to_vec();
+            let cost = if pair[0] == pair[1] {
+                changed.remove(i);
+                0.5
+            } else {
+                changed.swap(i, i + 1);
+                2.0
+            };
+            let edited = std::str::from_utf8(&changed).ok()?;
+            let exact = transliterator.transliterate(edited);
+            for (output, reading_cost) in model.word_readings(edited, &exact, dict) {
+                if output == baseline.text {
+                    continue;
+                }
+                if let Some(count) = dict.count(&output) {
+                    let score = (count as f64).ln() - cost - reading_cost;
+                    let old = scores.entry(output).or_insert(score);
+                    *old = f64::max(*old, score);
+                }
+            }
+        }
+        crate::correction::confident(scores, 5.0)
+    }
+
+    /// Policy affects suggestions, not conversion or typing. Unflagged legacy packs still load.
+    pub fn blocked_word(&self, method: &str, word: &str, block_offensive: bool) -> bool {
+        let Some(Pack::InputMethod(im)) = self.packs.get(method) else {
+            return false;
+        };
+        let key = word_lookup_key(
+            &im.language.tag,
+            &word.trim_matches(['\'', '’']).to_lowercase(),
+        );
+        // A small explicit baseline for unannotated English packs; other languages rely on pack flags.
+        if block_offensive
+            && im.language.tag.split('-').next() == Some("en")
+            && matches!(
+                key.as_str(),
+                "fuck" | "fucking" | "fucker" | "shit" | "bullshit" | "motherfucker"
+            )
+        {
+            return true;
+        }
+        im.input_method
+            .dictionary
+            .as_deref()
+            .and_then(|id| self.flagged.get(id))
+            .and_then(|flags| flags.get(&key))
+            .is_some_and(|&(never, offensive)| never || (block_offensive && offensive))
+    }
+
+    /// Rank pack and local pair counts without modifying either source.
+    pub fn next_words(
+        &self,
+        method: &str,
+        previous: &str,
+        learned: &[(String, u32)],
+        limit: usize,
+    ) -> Vec<String> {
+        let mut scores: HashMap<String, u64> = HashMap::new();
+        if let Some(Pack::InputMethod(im)) = self.packs.get(method) {
+            if let Some(Pack::Dictionary(dict)) = im
+                .input_method
+                .dictionary
+                .as_deref()
+                .and_then(|id| self.packs.get(id))
+            {
+                let key = word_lookup_key(&dict.language.tag, &previous.to_lowercase());
+                if let Some(pairs) = dict
+                    .dictionary
+                    .bigrams
+                    .get(previous)
+                    .or_else(|| dict.dictionary.bigrams.get(&key))
+                {
+                    scores.extend(pairs.iter().map(|(word, count)| (word.clone(), *count)));
+                }
+            }
+        }
+        for (word, count) in learned.iter().filter(|(_, count)| *count > 0) {
+            let score = scores.entry(word.clone()).or_default();
+            *score = score.saturating_add(u64::from(*count) * 3);
+        }
+        let mut ranked: Vec<_> = scores.into_iter().collect();
+        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        ranked
+            .into_iter()
+            .take(limit)
+            .map(|(word, _)| word)
+            .collect()
+    }
+
     /// Ranked candidates for what was typed with an input method: dictionary words, the exact
     /// transliteration, completions and the input itself. See [`CandidateModel::candidates`].
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> Vec<Candidate> {
@@ -268,6 +464,93 @@ impl PackStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn secondary_latin_completion_is_ranked_and_does_not_modify_primary_conversion() {
+        let mut store = PackStore::new();
+        store
+            .load(include_bytes!("../../modules/languages/en/input-en.json"))
+            .unwrap();
+        store
+            .load(include_bytes!("../../modules/languages/en/dictionary.json"))
+            .unwrap();
+        let method = "in.unsigned.input.en";
+        assert!(store
+            .latin_predictions(method, "heLL", 20)
+            .iter()
+            .any(|word| word == "hello"));
+        assert!(store.latin_predictions(method, "h", 20).is_empty());
+        assert_eq!(store.convert(method, "heLL"), "heLL");
+    }
+
+    #[test]
+    fn dictionary_flags_default_to_safe_and_do_not_change_literal_output() {
+        let mut store = PackStore::new();
+        store
+            .load(include_bytes!("../../modules/languages/en/input-en.json"))
+            .unwrap();
+        let mut pack: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../../modules/languages/en/dictionary.json"))
+                .unwrap();
+        pack["dictionary"] = serde_json::json!({"words":{"hello":50,"there":30,"world":20}, "flags":{"hello":["offensive"],"world":["no_suggest"]}});
+        store.load(pack.to_string().as_bytes()).unwrap();
+        let method = "in.unsigned.input.en";
+        assert!(store.blocked_word(method, "Hello", true));
+        assert!(!store.blocked_word(method, "Hello", false));
+        assert!(store.blocked_word(method, "World", false));
+        assert_eq!(store.convert(method, "Hello World"), "Hello World");
+        pack["dictionary"]["flags"]["there"] = serde_json::json!(["unrecognized"]);
+        assert!(store.load(pack.to_string().as_bytes()).is_err());
+    }
+
+    #[test]
+    fn optional_bigrams_rank_with_local_counts_and_round_trip() {
+        let mut store = PackStore::new();
+        store
+            .load(include_bytes!("../../modules/languages/en/input-en.json"))
+            .unwrap();
+        let mut pack: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../../modules/languages/en/dictionary.json"))
+                .unwrap();
+        let method = "in.unsigned.input.en";
+        store.load(pack.to_string().as_bytes()).unwrap();
+        assert!(store.next_words(method, "hello", &[], 3).is_empty());
+        pack["dictionary"] = serde_json::json!({"words":{"hello":50,"there":30,"world":20}, "bigrams":{"hello":{"there":8,"world":3}}});
+        store.load(pack.to_string().as_bytes()).unwrap();
+        assert_eq!(
+            store.next_words(method, "Hello", &[], 3),
+            ["there", "world"]
+        );
+        assert_eq!(
+            store.next_words(method, "hello", &[("world".into(), 3)], 3),
+            ["world", "there"]
+        );
+        let id = pack["resource"]["id"].as_str().unwrap();
+        let json: serde_json::Value = serde_json::from_str(&store.pack_json(id).unwrap()).unwrap();
+        assert_eq!(json["dictionary"]["bigrams"], pack["dictionary"]["bigrams"]);
+        pack["dictionary"]["bigrams"]["hello"]["missing"] = 1.into();
+        assert!(store.load(pack.to_string().as_bytes()).is_err());
+    }
+
+    #[test]
+    fn phonetic_typos_only_override_unknown_readings() {
+        let mut store = PackStore::new();
+        for bytes in [
+            include_bytes!("../../modules/languages/as/dictionary.json").as_slice(),
+            include_bytes!("../../modules/languages/as/input-phonetic.json").as_slice(),
+            include_bytes!("../../modules/languages/as/transliteration.json").as_slice(),
+        ] {
+            store.load(bytes).unwrap();
+        }
+        let method = "in.unsigned.input.as.phonetic";
+        assert_eq!(
+            store.phonetic_correction(method, "bhaxaa").as_deref(),
+            Some("ভাষা")
+        );
+        for raw in ["bhaxa", "mo.i", "qqqzz", "'bhaxa'"] {
+            assert_eq!(store.phonetic_correction(method, raw), None, "{raw}");
+        }
+    }
+
     use super::*;
 
     const ASSAMESE: &[u8] = include_bytes!("../../modules/languages/as/transliteration.json");

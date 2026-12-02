@@ -703,6 +703,110 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_inputAlphabet(
     java_string(&mut env, alphabet)
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_latinCorrection(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    typed: JString,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let typed = string(&mut env, &typed);
+    state()
+        .active
+        .latin_correction(&id, &typed)
+        .map_or(std::ptr::null_mut(), |word| java_string(&mut env, word))
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_phoneticCorrection(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    typed: JString,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let typed = string(&mut env, &typed);
+    state()
+        .active
+        .phonetic_correction(&id, &typed)
+        .map_or(std::ptr::null_mut(), |word| java_string(&mut env, word))
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_nextWords(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    previous: JString,
+    learned: JString,
+    limit: jint,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let previous = string(&mut env, &previous);
+    let raw = string(&mut env, &learned);
+    let learned: Vec<(String, u32)> = serde_json::from_str(&raw).unwrap_or_default();
+    let words = state()
+        .active
+        .next_words(&id, &previous, &learned, limit.clamp(0, 32) as usize);
+    java_string(&mut env, serde_json::to_string(&words).unwrap())
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_isBlockedWord(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    word: JString,
+    offensive: jboolean,
+) -> jboolean {
+    let id = string(&mut env, &id);
+    let word = string(&mut env, &word);
+    state()
+        .active
+        .blocked_word(&id, &word, offensive != 0)
+        .into()
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_preferAdjacentLetter(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    prefix: JString,
+    primary: jint,
+    alternate: jint,
+) -> jboolean {
+    let id = string(&mut env, &id);
+    let prefix = string(&mut env, &prefix);
+    let (Some(primary), Some(alternate)) = (
+        char::from_u32(primary as u32),
+        char::from_u32(alternate as u32),
+    ) else {
+        return 0;
+    };
+    state()
+        .active
+        .prefer_adjacent_letter(&id, &prefix, primary, alternate)
+        .into()
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_latinPredictions(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: JString,
+    typed: JString,
+    limit: jint,
+) -> jstring {
+    let id = string(&mut env, &id);
+    let typed = string(&mut env, &typed);
+    let words = state()
+        .active
+        .latin_predictions(&id, &typed, limit.clamp(0, 32) as usize);
+    java_string(&mut env, serde_json::to_string(&words).unwrap())
+}
+
 /// Ranked candidates for an input method's composing text, as a JSON array of {text, kind}.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_candidates(
