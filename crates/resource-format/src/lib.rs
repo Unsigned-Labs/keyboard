@@ -26,6 +26,7 @@ pub mod content;
 pub mod emoji;
 pub mod index;
 pub mod layout;
+pub mod literal;
 pub mod theme;
 
 use std::collections::{HashMap, HashSet};
@@ -649,7 +650,16 @@ impl Pack {
                     .collect();
                 Payload::CldrData(content::parse_numbering(required("numberingSystems.json"), &numbers)?)
             }
-            ResourceKind::Theme => Payload::Theme(theme::parse(required("tokens.json"))?),
+            ResourceKind::Theme => {
+                let theme = theme::parse(required("tokens.json"))?;
+                if let Some(background) = &theme.background {
+                    let bytes = file(&background.image).ok_or_else(|| ValidationError::new("theme.background", "image must be a hashed manifest file"))?;
+                    if bytes.len() > 8 * 1024 * 1024 || !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(b"\xff\xd8\xff")) {
+                        return Err(ValidationError::new("theme.background", "image must be PNG/JPEG and at most 8 MiB"));
+                    }
+                }
+                Payload::Theme(theme)
+            },
             ResourceKind::SpeechToText => unreachable!("refused by the manifest check"),
         })
     }

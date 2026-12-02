@@ -93,6 +93,19 @@ fn themes_resolve_to_argb_colours() {
 }
 
 #[test]
+fn theme_background_requires_a_hashed_raster_payload() {
+    let mut files = read_zip(&pack("in.unsigned.theme.light")).unwrap();
+    let manifest: Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
+    let mut tokens: serde_json::Value = serde_json::from_slice(&files.remove("tokens.json").unwrap()).unwrap();
+    tokens["$extensions"] = json!({"in.unsigned.keyboard":{"background":{"image":"background.png","brightness":0.6}}});
+    let token_bytes = serde_json::to_vec(&tokens).unwrap();
+    assert!(build_pack(manifest.clone(), vec![("tokens.json".into(), token_bytes.clone())]).is_err());
+    assert!(build_pack(manifest.clone(), vec![("tokens.json".into(), token_bytes.clone()), ("background.png".into(), b"not an image".to_vec())]).is_err());
+    tokens["$extensions"]["in.unsigned.keyboard"]["background"]["image"] = json!("../background.png");
+    assert!(build_pack(manifest, vec![("tokens.json".into(), serde_json::to_vec(&tokens).unwrap())]).is_err());
+}
+
+#[test]
 fn emoji_search_needs_the_emoji_pack_and_uses_every_annotation_language() {
     let mut store = store(&["in.unsigned.emoji.annotations.hi"]);
     assert!(store.emoji().is_none());

@@ -54,6 +54,7 @@ import kotlin.math.abs
 class UnsignedKeyboardService : InputMethodService() {
 
     private lateinit var keyboardView: UnsignedKeyboardView
+    private lateinit var modeFrame: `in`.unsigned.keyboard.layout.KeyboardModeFrame
     private lateinit var panelFrame: FrameLayout
     private var mediaPanel: MediaPanel? = null
     private var clipboardPanel: ClipboardPanel? = null
@@ -87,6 +88,15 @@ class UnsignedKeyboardService : InputMethodService() {
     private var previousWord: String? = null
     private var expectedCursor = -1
     private var directWord = ""
+    private var directContext = ""
+    private var directCursor = -1
+    private var searchDirectContext = ""
+
+    private fun resetDirectContext() {
+        directContext = ""
+        directCursor = -1
+        searchDirectContext = ""
+    }
     private val learningEnabled get() = suggestionsEnabled && prefs.getBoolean(PREF_LEARNING, true)
 
     private fun resetWordContext() {
@@ -108,12 +118,15 @@ class UnsignedKeyboardService : InputMethodService() {
     private val rejectedCorrections = mutableSetOf<Pair<String, String>>()
 
     private fun resetEditorEdits() {
+        resetDirectContext()
         resetWordContext()
         pendingUndo = null
         rejectedCorrections.clear()
     }
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
+
+    override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onCreateInputView(): View {
         PackRepository.ensureLoaded(this)
@@ -154,7 +167,9 @@ class UnsignedKeyboardService : InputMethodService() {
         val keysFrame = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 keys.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
+                val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) keys.measuredHeight
+                    else MeasureSpec.getSize(heightMeasureSpec)
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(minOf(keys.measuredHeight, available), MeasureSpec.EXACTLY))
             }
         }.apply {
             addView(keyboardView)
@@ -163,10 +178,21 @@ class UnsignedKeyboardService : InputMethodService() {
                 FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
         }
         searchFrame = FrameLayout(this).apply { visibility = View.GONE }
-        return LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(searchFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(keysFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        return `in`.unsigned.keyboard.layout.KeyboardModeFrame(this, content).also { modeFrame = it }
+    }
+
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (::modeFrame.isInitialized && modeFrame.mode == `in`.unsigned.keyboard.layout.KeyboardMode.FLOATING) {
+            outInsets.contentTopInsets = modeFrame.bottom
+            outInsets.visibleTopInsets = modeFrame.bottom
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.set(modeFrame.touchBounds())
         }
     }
 
@@ -205,6 +231,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val clipboardHistoryOn get() = prefs.getBoolean(PREF_CLIPBOARD_HISTORY, true)
 
     private fun showPanel(panel: View) {
+        resetDirectContext()
         endSearch()
         finishComposing()
         resetWordContext()
@@ -251,6 +278,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Text from a panel goes in as typed: no composing, learning or autocorrect around it. */
     private fun commitPanelText(text: String, recordEmoji: Boolean = false) {
+        resetDirectContext()
         val ic = currentInputConnection ?: return
         finishComposing()
         resetWordContext()
@@ -270,6 +298,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val searchTyped = StringBuilder()
 
     private fun startSearch(target: String) {
+        resetDirectContext()
         val bar = searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
         if (bar.parent == null) searchFrame.addView(bar)
         mediaPanel?.dismissPopups()
@@ -291,6 +320,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun endSearch() {
+        searchDirectContext = ""
         if (searchTarget == null) return
         searchTarget = null
         searchTyped.clear()
@@ -310,6 +340,15 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun searchType(text: String, afterConsonant: String?) {
         val current = layout
+        if (current?.hasTransforms == true && current.input == LayoutInput.DIRECT) {
+            val edit = runCatching { JSONObject(Engine.directEdit(current.id, searchTyped.toString(), searchDirectContext, text, false)) }.getOrElse { resetDirectContext(); return }
+            searchTyped.setLength(searchTyped.length - edit.getInt("delete_utf16"))
+            searchTyped.append(edit.getString("text"))
+            searchDirectContext = edit.getString("context")
+            if (searchTyped.length > 64) { searchTyped.setLength(64); searchDirectContext = "" }
+            updateSearch()
+            return
+        }
         val consonantBefore = searchTyped.isNotEmpty() && current?.input == LayoutInput.DIRECT &&
             searchTyped.last().toString() in current.consonants
         searchTyped.append(if (afterConsonant != null && consonantBefore) afterConsonant else text)
@@ -319,6 +358,16 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun searchDelete(word: Boolean) {
         if (searchTyped.isEmpty()) return
+        val current = layout
+        if (!word && current?.hasTransforms == true && current.input == LayoutInput.DIRECT) {
+            val edit = runCatching { JSONObject(Engine.directEdit(current.id, searchTyped.toString(), searchDirectContext, "", true)) }.getOrElse { resetDirectContext(); return }
+            searchTyped.setLength(searchTyped.length - edit.getInt("delete_utf16"))
+            searchTyped.append(edit.getString("text"))
+            searchDirectContext = edit.getString("context")
+            updateSearch()
+            return
+        }
+        searchDirectContext = ""
         if (word) {
             val trimmed = searchTyped.trimEnd()
             searchTyped.setLength(trimmed.lastIndexOf(' ').let { if (it < 0) 0 else it + 1 })
@@ -351,6 +400,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Editing-panel and arrow-key commands, sent the way a hardware keyboard would. */
     private fun editCommand(command: EditCommand, selecting: Boolean) {
+        resetDirectContext()
         val ic = currentInputConnection ?: return
         finishComposing()
         resetWordContext()
@@ -549,6 +599,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        resetDirectContext()
         hidePanel()
         resetWordContext()
         pendingUndo = null
@@ -571,6 +622,10 @@ class UnsignedKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (directContext.isNotEmpty() && (newSelStart != directCursor || newSelEnd != directCursor)) {
+            val now = currentInputConnection?.snapshot()
+            if (now?.start != directCursor || now.end != directCursor) resetDirectContext()
+        }
         if (pendingUndo?.atCursor(newSelStart, newSelEnd) == false) pendingUndo = null
         if (oldSelStart == oldSelEnd && newSelStart == newSelEnd && newSelStart > oldSelStart &&
             candidatesEnd < 0 && composing.isEmpty()) detectPaste(oldSelStart, newSelStart - oldSelStart)
@@ -601,7 +656,11 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun applyPreferences() {
-        keyboardView.setTheme(if (AppTheme.isDark(this)) KeyboardTheme.DEFAULT_DARK else KeyboardTheme.DEFAULT_LIGHT)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        keyboardView.setGeometry(prefs.getInt(if (landscape) "height_landscape" else "height_portrait", 100),
+            prefs.getString("keyboard_mode", "FULL") == "SPLIT")
+        if (::modeFrame.isInitialized) modeFrame.requestLayout()
+        keyboardView.setThemeData(PackRepository.themeData(this, prefs.getString("keyboard_theme", null), AppTheme.isDark(this)))
         keyboardView.setFeedbackPreferences(
             prefs.getBoolean("vibration", true), prefs.getBoolean("sound", true),
             prefs.getInt(PREF_VIBRATION_MS, 0), prefs.getInt(PREF_SOUND_VOLUME, 0)
@@ -623,6 +682,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val hasEnglishSuggestions get() = english && (inputMethod?.dictionaryId != null || personalWords.isNotEmpty())
 
     private fun toggleIncognito() {
+        resetDirectContext()
         resetWordContext()
         pendingUndo = null
         if (incognitoRequired) return
@@ -677,6 +737,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Switch to an input method, falling back to the first enabled one. */
     private fun activate(id: String?, remember: Boolean = true) {
+        resetDirectContext()
         pendingUndo = null
         if (editorLayout != null) return
         resetWordContext()
@@ -758,6 +819,12 @@ class UnsignedKeyboardService : InputMethodService() {
         pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
+        if (editorLayout == null && layout?.hasTransforms == true && layout?.input == LayoutInput.DIRECT) {
+            finishComposing()
+            punctuationTyped = false
+            transformDirect(ic, text, false)
+            return
+        }
         if (punctuationTyped && editorLayout == null && prefs.getBoolean(PREF_AUTOSPACE, false)) {
             val before = ic.getTextBeforeCursor(2, 0)?.toString()
             if (before != null && Engine.autospaceAfterPunctuation(inputMethod?.id.orEmpty(), before, text)) ic.commitText(" ", 1)
@@ -806,12 +873,45 @@ class UnsignedKeyboardService : InputMethodService() {
         }
     }
 
+    private fun transformDirect(ic: InputConnection, text: String, backspace: Boolean) {
+        val current = layout ?: return
+        val cursor = ic.snapshot()
+        val selected = cursor != null && cursor.start != cursor.end
+        if (selected || cursor == null || cursor.start != directCursor) resetDirectContext()
+        val before = if (selected) "" else ic.getTextBeforeCursor(512, 0)?.toString()
+        if (before == null) { resetDirectContext(); return }
+        val edit = runCatching { JSONObject(Engine.directEdit(current.id, before, directContext, text, backspace)) }.getOrElse { resetDirectContext(); return }
+        val deleted = edit.getInt("delete_utf16")
+        val inserted = edit.getString("text")
+        ic.beginBatchEdit()
+        val success = try {
+            (deleted == 0 || ic.deleteSurroundingText(deleted, 0)) && ic.commitText(inserted, 1)
+        } finally { ic.endBatchEdit() }
+        if (!success) { resetDirectContext(); resetWordContext(); return }
+        directContext = edit.getString("context")
+        directCursor = ic.snapshot()?.takeIf { it.start == it.end }?.start ?: -1
+        if (directCursor < 0) resetDirectContext()
+        if (suggestionsEnabled && !backspace) {
+            val joined = directWord.dropLast(deleted.coerceAtMost(directWord.length)) + inserted
+            val scope = inputMethod?.personalWordScope
+            if (scope != null && learnedKey(scope, joined) != null) {
+                directWord = joined
+                updateWordCursor(ic)
+            } else resetWordContext()
+        }
+    }
+
     private fun delete() {
         if (searchTarget != null) return searchDelete(word = false)
         resetWordContext()
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
         punctuationTyped = false
+        if (editorLayout == null && layout?.hasTransforms == true && layout?.input == LayoutInput.DIRECT) {
+            if (!ic.getSelectedText(0).isNullOrEmpty()) { resetDirectContext(); ic.commitText("", 1) }
+            else transformDirect(ic, "", true)
+            return
+        }
         val undo = pendingUndo
         pendingUndo = null
         if (composing.isEmpty()) setCandidates(emptyList())
@@ -859,6 +959,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Holding Backspace long enough deletes whole words. */
     private fun deleteWord() {
+        resetDirectContext()
         if (searchTarget != null) return searchDelete(word = true)
         resetWordContext()
         pendingUndo = null
@@ -877,6 +978,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun selectWordsBack(words: Int) {
+        resetDirectContext()
         if (searchTarget != null) return
         resetWordContext()
         pendingUndo = null
@@ -893,6 +995,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun moveCursor(graphemes: Int) {
+        resetDirectContext()
         if (searchTarget != null) return
         resetWordContext()
         pendingUndo = null
@@ -1053,6 +1156,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
+        resetDirectContext()
         if (searchTarget != null) return searchType(" ", null)
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -1105,6 +1209,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun enter() {
+        resetDirectContext()
         if (searchTarget != null) return closeSearch()
         resetWordContext()
         pendingUndo = null

@@ -114,6 +114,16 @@ impl PackStore {
     }
 
     #[napi]
+    pub fn direct_edit(&self, id: String, before: String, context: String, input: String, backspace: bool) -> napi::Result<String> {
+        self.inner.direct_edit(&id, &before, &context, &input, backspace).map_err(error)
+    }
+
+    #[napi]
+    pub fn layout(&self, id: String) -> Option<String> {
+        self.inner.layout(&id)
+    }
+
+    #[napi]
     pub fn missing_dependencies(&self, input_method_id: String) -> String {
         serde_json::to_string(&self.inner.store().missing_dependencies(&input_method_id)).unwrap()
     }

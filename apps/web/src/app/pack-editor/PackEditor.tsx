@@ -66,7 +66,14 @@ export default function PackEditor() {
   const [pageId, setPageId] = useState("base");
   const [selection, setSelection] = useState<Selection>({ row: 0, key: 0 });
   const [previewPageId, setPreviewPageId] = useState("base");
-  const [preview, setPreview] = useState("");
+  const [previewState, setPreviewState] = useState<{ text: string; context: string; store?: PackStore }>({ text: "", context: "" });
+  const preview = previewState.text;
+  function setPreview(next: string | ((text: string) => string)) {
+    setPreviewState((current) => ({ text: typeof next === "function" ? next(current.text) : next, context: "" }));
+  }
+  function resetPreviewContext() {
+    setPreviewState((current) => ({ text: current.text, context: "" }));
+  }
   const [shift, setShift] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   const [opening, setOpening] = useState(false);
@@ -128,7 +135,7 @@ export default function PackEditor() {
   }, [schemeChoice]);
 
   const languagePreview = useMemo(() => {
-    if (!draft || (!scheme && !words.trim())) return;
+    if (!draft || (!scheme && !words.trim() && !draft.layout.layout.composition?.transforms?.length)) return;
     try {
       return { draft: makeDraft(draft, scheme, rules, words) };
     } catch (error) {
@@ -248,6 +255,19 @@ export default function PackEditor() {
   }
 
   function press(key: Key, output: string) {
+    const direct = draft?.layout.layout.input === "direct" && Boolean(draft.layout.layout.composition?.transforms?.length);
+    if (direct && (!key.action || key.action === "delete")) {
+      const store = activePreview?.store;
+      if (!store || !draft) { setStatus({ text: "The direct-layout preview is not ready.", error: true }); return; }
+      try {
+        const context = previewState.store === store ? previewState.context : "";
+        const edit = JSON.parse(store.directEdit(draft.layout.manifest.id, preview, context, output, key.action === "delete")) as { delete_utf16: number; text: string; context: string };
+        if (edit.delete_utf16 < 0 || edit.delete_utf16 > preview.length) throw new Error("Invalid direct-layout suffix edit.");
+        setPreviewState({ text: preview.slice(0, preview.length - edit.delete_utf16) + edit.text, context: edit.context, store });
+        setShift(false);
+      } catch (error) { resetPreviewContext(); setStatus({ text: errorMessage(error), error: true }); }
+      return;
+    }
     switch (key.action) {
       case "shift": setShift((active) => !active); return;
       case "page": if (key.target) setPreviewPageId(key.target); setShift(false); return;
@@ -324,7 +344,7 @@ export default function PackEditor() {
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-8">
             <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-1">
-              <Field label="Preview input"><textarea className={`${field} min-h-20 font-mono`} value={preview} onChange={(event) => setPreview(event.target.value)} placeholder="Type here or use the preview keys" /></Field>
+              <Field label="Preview input"><textarea className={`${field} min-h-20 font-mono`} value={preview} onChange={(event) => setPreview(event.target.value)} onFocus={resetPreviewContext} onClick={resetPreviewContext} onKeyUp={resetPreviewContext} placeholder="Type here or use the preview keys" /></Field>
               {languagePreview && <div aria-label="Preview output" role="region" className="rounded-md border p-3">
                 <p className={secondary}>Converted output</p>
                 {conversionError ? <p role="alert" className="break-words text-sm">{conversionError}</p> :

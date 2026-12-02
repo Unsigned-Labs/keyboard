@@ -1,0 +1,217 @@
+<?xml version='1.0' encoding='utf-8'?>
+<keyboard3 xmlns="https://schemas.unicode.org/cldr/49/keyboard3" locale="hi" conformsTo="49">
+  <!-- Touch adaptation by Unsigned Labs, 2026-11-30; LGPL-2.1-or-later. See source.mim, COPYING and PROVENANCE.md. -->
+  <info name="Hindi InScript (m17n touch)" />
+  <displays>
+    <display keyId="shift-on" display="⇧" />
+    <display keyId="base-page" display="ABC" />
+    <display keyId="alt-page" display="AltGr" />
+    <display keyId="base-0-11" display="◌ृ" />
+    <display keyId="base-1-0" display="◌ौ" />
+    <display keyId="base-1-1" display="◌ै" />
+    <display keyId="base-1-2" display="◌ा" />
+    <display keyId="base-1-3" display="◌ी" />
+    <display keyId="base-1-4" display="◌ू" />
+    <display keyId="base-1-11" display="◌़" />
+    <display keyId="base-1-12" display="◌ॉ" />
+    <display keyId="base-2-0" display="◌ो" />
+    <display keyId="base-2-1" display="◌े" />
+    <display keyId="base-2-2" display="◌्" />
+    <display keyId="base-2-3" display="◌ि" />
+    <display keyId="base-2-4" display="◌ु" />
+    <display keyId="base-3-0" display="◌ॆ" />
+    <display keyId="base-3-1" display="◌ं" />
+    <display keyId="shift-0-1" display="◌ॅ" />
+    <display keyId="shift-0-10" display="◌ः" />
+    <display keyId="shift-3-1" display="◌ँ" />
+    <display keyId="altgr-0-11" display="◌ृ" />
+    <display keyId="altgr-1-0" display="◌ौ" />
+    <display keyId="altgr-1-1" display="◌ै" />
+    <display keyId="altgr-1-2" display="◌ा" />
+    <display keyId="altgr-1-3" display="◌ी" />
+    <display keyId="altgr-1-4" display="◌ू" />
+    <display keyId="altgr-1-11" display="◌़" />
+    <display keyId="altgr-1-12" display="◌ॉ" />
+    <display keyId="altgr-2-0" display="◌ो" />
+    <display keyId="altgr-2-1" display="◌े" />
+    <display keyId="altgr-2-2" display="◌्" />
+    <display keyId="altgr-2-3" display="◌ि" />
+    <display keyId="altgr-2-4" display="◌ु" />
+    <display keyId="altgr-3-0" display="◌ॆ" />
+    <display keyId="altgr-3-1" display="◌ं" />
+  </displays>
+  <keys>
+    <key id="shift-on" layerId="shift" />
+    <key id="base-page" layerId="base" />
+    <key id="alt-page" layerId="altgr" />
+    <key id="symbols" gap="true" />
+    <key id="globe" gap="true" />
+    <key id="space" output=" " width="3" />
+    <key id="grave" output="ॊ" />
+    <key id="tilde" output="ऒ" />
+    <key id="delete" gap="true" />
+    <key id="enter" gap="true" />
+    <key id="virama-zwnj" output="्‌" />
+    <key id="base-0-0" output="१" />
+    <key id="base-0-1" output="२" />
+    <key id="base-0-2" output="३" />
+    <key id="base-0-3" output="४" />
+    <key id="base-0-4" output="५" />
+    <key id="base-0-5" output="६" />
+    <key id="base-0-6" output="७" />
+    <key id="base-0-7" output="८" />
+    <key id="base-0-8" output="९" />
+    <key id="base-0-9" output="०" />
+    <key id="base-0-10" output="-" />
+    <key id="base-0-11" output="ृ" />
+    <key id="base-1-0" output="ौ" />
+    <key id="base-1-1" output="ै" />
+    <key id="base-1-2" output="ा" />
+    <key id="base-1-3" output="ी" />
+    <key id="base-1-4" output="ू" />
+    <key id="base-1-5" output="ब" />
+    <key id="base-1-6" output="ह" />
+    <key id="base-1-7" output="ग" />
+    <key id="base-1-8" output="द" />
+    <key id="base-1-9" output="ज" />
+    <key id="base-1-10" output="ड" />
+    <key id="base-1-11" output="़" />
+    <key id="base-1-12" output="ॉ" />
+    <key id="base-2-0" output="ो" />
+    <key id="base-2-1" output="े" />
+    <key id="base-2-2" output="्" longPressKeyIds="virama-zwnj" />
+    <key id="base-2-3" output="ि" />
+    <key id="base-2-4" output="ु" />
+    <key id="base-2-5" output="प" />
+    <key id="base-2-6" output="र" />
+    <key id="base-2-7" output="क" />
+    <key id="base-2-8" output="त" />
+    <key id="base-2-9" output="च" />
+    <key id="base-2-10" output="ट" />
+    <key id="base-3-0" output="ॆ" />
+    <key id="base-3-1" output="ं" />
+    <key id="base-3-2" output="म" />
+    <key id="base-3-3" output="न" />
+    <key id="base-3-4" output="व" />
+    <key id="base-3-5" output="ल" />
+    <key id="base-3-6" output="स" />
+    <key id="base-3-7" output="," />
+    <key id="base-3-8" output="." />
+    <key id="base-3-9" output="य" />
+    <key id="shift-0-0" output="ऍ" />
+    <key id="shift-0-1" output="ॅ" />
+    <key id="shift-0-2" output="#" />
+    <key id="shift-0-3" output="$" />
+    <key id="shift-0-4" output="ज्ञ" />
+    <key id="shift-0-5" output="त्र" />
+    <key id="shift-0-6" output="क्ष" />
+    <key id="shift-0-7" output="श्र" />
+    <key id="shift-0-8" output="(" />
+    <key id="shift-0-9" output=")" />
+    <key id="shift-0-10" output="ः" />
+    <key id="shift-0-11" output="ऋ" />
+    <key id="shift-1-0" output="औ" />
+    <key id="shift-1-1" output="ऐ" />
+    <key id="shift-1-2" output="आ" />
+    <key id="shift-1-3" output="ई" />
+    <key id="shift-1-4" output="ऊ" />
+    <key id="shift-1-5" output="भ" />
+    <key id="shift-1-6" output="ङ" />
+    <key id="shift-1-7" output="घ" />
+    <key id="shift-1-8" output="ध" />
+    <key id="shift-1-9" output="झ" />
+    <key id="shift-1-10" output="ढ" />
+    <key id="shift-1-11" output="ञ" />
+    <key id="shift-1-12" output="ऑ" />
+    <key id="shift-2-0" output="ओ" />
+    <key id="shift-2-1" output="ए" />
+    <key id="shift-2-2" output="अ" />
+    <key id="shift-2-3" output="इ" />
+    <key id="shift-2-4" output="उ" />
+    <key id="shift-2-5" output="फ" />
+    <key id="shift-2-6" output="ऱ" />
+    <key id="shift-2-7" output="ख" />
+    <key id="shift-2-8" output="थ" />
+    <key id="shift-2-9" output="छ" />
+    <key id="shift-2-10" output="ठ" />
+    <key id="shift-3-0" output="ऎ" />
+    <key id="shift-3-1" output="ँ" />
+    <key id="shift-3-2" output="ण" />
+    <key id="shift-3-3" output="ऩ" />
+    <key id="shift-3-4" output="ऴ" />
+    <key id="shift-3-5" output="ळ" />
+    <key id="shift-3-6" output="श" />
+    <key id="shift-3-7" output="ष" />
+    <key id="shift-3-8" output="।" />
+    <key id="shift-3-9" output="य़" />
+    <key id="altgr-0-0" output="१" />
+    <key id="altgr-0-1" output="२" />
+    <key id="altgr-0-2" output="३" />
+    <key id="altgr-0-3" output="₹" />
+    <key id="altgr-0-4" output="५" />
+    <key id="altgr-0-5" output="६" />
+    <key id="altgr-0-6" output="७" />
+    <key id="altgr-0-7" output="८" />
+    <key id="altgr-0-8" output="९" />
+    <key id="altgr-0-9" output="०" />
+    <key id="altgr-0-10" output="-" />
+    <key id="altgr-0-11" output="ृ" />
+    <key id="altgr-1-0" output="ौ" />
+    <key id="altgr-1-1" output="ै" />
+    <key id="altgr-1-2" output="ा" />
+    <key id="altgr-1-3" output="ी" />
+    <key id="altgr-1-4" output="ू" />
+    <key id="altgr-1-5" output="ब" />
+    <key id="altgr-1-6" output="ह" />
+    <key id="altgr-1-7" output="ग" />
+    <key id="altgr-1-8" output="द" />
+    <key id="altgr-1-9" output="ज" />
+    <key id="altgr-1-10" output="ड" />
+    <key id="altgr-1-11" output="़" />
+    <key id="altgr-1-12" output="ॉ" />
+    <key id="altgr-2-0" output="ो" />
+    <key id="altgr-2-1" output="े" />
+    <key id="altgr-2-2" output="्" />
+    <key id="altgr-2-3" output="ि" />
+    <key id="altgr-2-4" output="ु" />
+    <key id="altgr-2-5" output="प" />
+    <key id="altgr-2-6" output="र" />
+    <key id="altgr-2-7" output="क" />
+    <key id="altgr-2-8" output="त" />
+    <key id="altgr-2-9" output="च" />
+    <key id="altgr-2-10" output="ट" />
+    <key id="altgr-3-0" output="ॆ" />
+    <key id="altgr-3-1" output="ं" />
+    <key id="altgr-3-2" output="म" />
+    <key id="altgr-3-3" output="न" />
+    <key id="altgr-3-4" output="व" />
+    <key id="altgr-3-5" output="ल" />
+    <key id="altgr-3-6" output="स" />
+    <key id="altgr-3-7" output="," />
+    <key id="altgr-3-8" output="." />
+    <key id="altgr-3-9" output="य" />
+  </keys>
+  <layers formId="touch">
+    <layer id="base">
+      <row keys="base-0-0 base-0-1 base-0-2 base-0-3 base-0-4 base-0-5 base-0-6 base-0-7 base-0-8 base-0-9 base-0-10 base-0-11" />
+      <row keys="base-1-0 base-1-1 base-1-2 base-1-3 base-1-4 base-1-5 base-1-6 base-1-7 base-1-8 base-1-9 base-1-10 base-1-11 base-1-12" />
+      <row keys="base-2-0 base-2-1 base-2-2 base-2-3 base-2-4 base-2-5 base-2-6 base-2-7 base-2-8 base-2-9 base-2-10" />
+      <row keys="base-3-0 base-3-1 base-3-2 base-3-3 base-3-4 base-3-5 base-3-6 base-3-7 base-3-8 base-3-9" />
+      <row keys="shift-on base-page alt-page symbols globe space grave tilde delete enter" />
+    </layer>
+    <layer id="shift" modifiers="shift">
+      <row keys="shift-0-0 shift-0-1 shift-0-2 shift-0-3 shift-0-4 shift-0-5 shift-0-6 shift-0-7 shift-0-8 shift-0-9 shift-0-10 shift-0-11" />
+      <row keys="shift-1-0 shift-1-1 shift-1-2 shift-1-3 shift-1-4 shift-1-5 shift-1-6 shift-1-7 shift-1-8 shift-1-9 shift-1-10 shift-1-11 shift-1-12" />
+      <row keys="shift-2-0 shift-2-1 shift-2-2 shift-2-3 shift-2-4 shift-2-5 shift-2-6 shift-2-7 shift-2-8 shift-2-9 shift-2-10" />
+      <row keys="shift-3-0 shift-3-1 shift-3-2 shift-3-3 shift-3-4 shift-3-5 shift-3-6 shift-3-7 shift-3-8 shift-3-9" />
+      <row keys="shift-on base-page alt-page symbols globe space grave tilde delete enter" />
+    </layer>
+    <layer id="altgr">
+      <row keys="altgr-0-0 altgr-0-1 altgr-0-2 altgr-0-3 altgr-0-4 altgr-0-5 altgr-0-6 altgr-0-7 altgr-0-8 altgr-0-9 altgr-0-10 altgr-0-11" />
+      <row keys="altgr-1-0 altgr-1-1 altgr-1-2 altgr-1-3 altgr-1-4 altgr-1-5 altgr-1-6 altgr-1-7 altgr-1-8 altgr-1-9 altgr-1-10 altgr-1-11 altgr-1-12" />
+      <row keys="altgr-2-0 altgr-2-1 altgr-2-2 altgr-2-3 altgr-2-4 altgr-2-5 altgr-2-6 altgr-2-7 altgr-2-8 altgr-2-9 altgr-2-10" />
+      <row keys="altgr-3-0 altgr-3-1 altgr-3-2 altgr-3-3 altgr-3-4 altgr-3-5 altgr-3-6 altgr-3-7 altgr-3-8 altgr-3-9" />
+      <row keys="shift-on base-page alt-page symbols globe space grave tilde delete enter" />
+    </layer>
+  </layers>
+</keyboard3>

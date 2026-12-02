@@ -34,6 +34,60 @@ fn edited(id: &str, edit: impl FnOnce(&mut Manifest)) -> Vec<u8> {
 }
 
 #[test]
+fn backup_validation_is_isolated_and_refuses_missing_dependencies() {
+    let manager = bundled();
+    let before = manager.state_json();
+    let incoming = edited("in.unsigned.input.en", |m| {
+        m.id = "org.example.input.backup".into();
+        m.requires.push(Requirement { id: "org.example.missing".into(), version: "^1.0.0".into(), optional: false });
+    });
+    assert!(manager.validate_restore(vec![incoming], &before).unwrap_err().contains("org.example.missing"));
+    assert_eq!(manager.state_json(), before);
+    assert_eq!(manager.imported_ids(), Vec::<String>::new());
+}
+
+#[test]
+fn backup_restores_disabled_state_without_changing_live_state() {
+    let manager = bundled();
+    let incoming = edited("in.unsigned.theme.dark", |m| { m.id = "org.example.theme.backup".into(); });
+    let mut state = PackState::new();
+    state.disabled.insert("org.example.theme.backup".into());
+    let infos = manager.validate_restore(vec![incoming], &serde_json::to_string(&state).unwrap()).unwrap();
+    assert_eq!(infos.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), vec!["org.example.theme.backup"]);
+    assert_eq!(manager.state(), &PackState::new());
+    assert_eq!(manager.imported_ids(), Vec::<String>::new());
+}
+
+#[test]
+fn backup_refuses_duplicate_ids_and_protected_defaults() {
+    let manager = bundled();
+    let incoming = edited("in.unsigned.theme.dark", |m| { m.id = "org.example.theme.backup".into(); });
+    assert_eq!(manager.validate_restore(vec![incoming.clone(), incoming], &manager.state_json()).unwrap_err(), "duplicate imported pack id");
+    let mut state = PackState::new();
+    state.disabled.insert("in.unsigned.layout.qwerty".into());
+    assert_eq!(manager.validate_restore(vec![], &serde_json::to_string(&state).unwrap()).unwrap_err(), "in.unsigned.layout.qwerty is a protected default");
+    assert_eq!(manager.state(), &PackState::new());
+}
+
+#[test]
+fn backup_nested_pack_expansion_is_bounded_across_the_complete_set() {
+    let manager = bundled();
+    let mut files = read_zip(&pack("in.unsigned.theme.dark")).unwrap();
+    let manifest: Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
+    let mut payload: Vec<(String, Vec<u8>)> = files.into_iter().collect();
+    payload.push(("padding.txt".into(), vec![0; 27 * 1024 * 1024]));
+    let mut imports = Vec::new();
+    for index in 0..5 {
+        let mut m = manifest.clone();
+        m.id = format!("org.example.theme.backup{index}");
+        imports.push(build_pack(m, payload.clone()).unwrap().1);
+    }
+    assert_eq!(manager.validate_restore(imports, &manager.state_json()).unwrap_err(), "backup packs exceed 128 MiB expanded");
+    assert_eq!(manager.imported_ids(), Vec::<String>::new());
+    assert_eq!(manager.state(), &PackState::new());
+}
+
+#[test]
 fn every_bundled_pack_loads_without_problems() {
     let mut manager = bundled();
     let store = manager.build_store();

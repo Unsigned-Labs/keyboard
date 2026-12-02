@@ -39,6 +39,18 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.configure_preferences, rootKey)
+        findPreference<Preference>("backup_restore")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showBackupRestore()
+            true
+        }
+        findPreference<Preference>("keyboard_themes")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showThemes()
+            true
+        }
+        findPreference<Preference>("settings_search")?.setOnPreferenceClickListener {
+            (requireActivity() as SettingsActivity).showSettingsSearch()
+            true
+        }
         findPreference<Preference>("language_resources")?.setOnPreferenceClickListener {
             (requireActivity() as SettingsActivity).showLanguageResources()
             true
@@ -83,6 +95,9 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
                 val name = preference.entries[preference.findIndexOfValue(value)]
                 getString(R.string.settings_theme_summary, name)
             }
+        for (key in listOf("height_portrait", "height_landscape", "floating_width")) {
+            showSeekValue(key) { getString(R.string.settings_percent, it) }
+        }
         showSeekValue(PREF_LONG_PRESS_DELAY) { getString(R.string.settings_milliseconds, it * LONG_PRESS_DELAY_STEP_MS) }
         showSeekValue(PREF_VIBRATION_MS) {
             if (it == 0) getString(R.string.settings_system_default) else getString(R.string.settings_milliseconds, it)
@@ -111,6 +126,7 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
     override fun onResume() {
         super.onResume()
         refresh()
+        scrollToSearchTarget()
     }
 
     override fun refresh() {

@@ -23,6 +23,11 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
         refresh()
     }
 
+    override fun onResume() {
+        super.onResume()
+        scrollToSearchTarget()
+    }
+
     override fun refresh() {
         val context = context ?: return
         PackRepository.ensureLoaded(context)
@@ -38,6 +43,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                 isIconSpaceReserved = false
             })
             addPreference(Preference(context).apply {
+                key = "pack_import"
                 setTitle(R.string.settings_resource_import)
                 setSummary(R.string.settings_resource_import_summary)
                 isIconSpaceReserved = false
@@ -72,6 +78,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                     }
                 })
                 installedCategory.addPreference(Preference(context).apply {
+                    key = "pack:${pack.id}"
                     title = displayName(pack)
                     val source = if (pack.imported) R.string.settings_resource_source_imported
                         else R.string.settings_resource_source_included
@@ -97,6 +104,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                 addPreference(removedCategory)
                 for (pack in removed.sortedBy(::displayName)) {
                     removedCategory.addPreference(Preference(context).apply {
+                        key = "pack:${pack.id}"
                         title = displayName(pack)
                         summary = getString(R.string.settings_resource_tap_restore, getString(kindLabel(pack)))
                         isIconSpaceReserved = false
@@ -175,12 +183,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
         refresh()
     }
 
-    private fun displayName(pack: PackInfo): String {
-        if (pack.imported || pack.kind !in setOf("dictionary", "transliteration")) return pack.name
-        val tag = pack.language ?: return pack.name
-        val language = Locale.forLanguageTag(tag).getDisplayLanguage(resources.configuration.locales[0])
-        return getString(R.string.settings_resource_row_summary, language, getString(kindLabel(pack)))
-    }
+    private fun displayName(pack: PackInfo) = resourceDisplayName(requireContext(), pack)
 
     private fun kindLabel(pack: PackInfo): Int = when (pack.kind) {
         "input_method" -> R.string.settings_resource_kind_style

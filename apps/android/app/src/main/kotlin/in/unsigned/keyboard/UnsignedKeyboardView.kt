@@ -147,6 +147,20 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private var borderWidth = 0f
+    private var backgroundImage: android.graphics.Bitmap? = null
+    private var brightness = 1f
+
+    fun setThemeData(theme: `in`.unsigned.keyboard.theme.ThemeData) {
+        colorScheme = KeyboardColorScheme.fromTokens(theme.colors)
+        borderWidth = theme.border
+        brightness = theme.brightness
+        backgroundImage?.recycle()
+        backgroundImage = theme.image?.let { runCatching { `in`.unsigned.keyboard.theme.decodeThemeImage(it) }.getOrNull() }
+        applyColorScheme()
+        invalidate()
+    }
 
     private var longPressDelay = DEFAULT_LONG_PRESS_DELAY.toLong()
     private var vibrationEnabled = true
@@ -460,10 +474,20 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         preview.setColors(colorScheme)
     }
 
+    private var heightPercent = 100
+    private var splitMode = false
+
+    fun setGeometry(percent: Int, split: Boolean) {
+        heightPercent = percent
+        splitMode = split
+        requestLayout()
+        updateLayout()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val rowHeightDp = 52
+        val rowHeightDp = `in`.unsigned.keyboard.layout.KeyboardGeometry.rowHeight(heightPercent)
         val height = (rowCount * rowHeightDp * context.resources.displayMetrics.density + stripHeight).toInt()
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -476,7 +500,14 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val top = stripHeight
         val engine = LayoutEngine(width, (height - top).toInt().coerceAtLeast(0))
         computedKeys = engine.computeLayout(activeLayout.page(pageId), rowCount, isShifted || capsLock).map {
-            it.copy(bounds = RectF(it.bounds).apply { offset(0f, top) })
+            it.copy(bounds = RectF(it.bounds).apply {
+                if (splitMode) {
+                    val span = `in`.unsigned.keyboard.layout.KeyboardGeometry.splitSpan(left, right, width.toFloat(), width * .14f)
+                    left = span.left
+                    right = span.right
+                }
+                offset(0f, top)
+            })
         }
         updateCandidateCells()
         accessibility.invalidateRoot()
@@ -486,6 +517,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
+        backgroundImage?.let { image ->
+            val source = Rect(0, 0, image.width, image.height)
+            canvas.drawBitmap(image, source, RectF(0f, stripHeight, width.toFloat(), height.toFloat()), null)
+            canvas.drawRect(0f, stripHeight, width.toFloat(), height.toFloat(), Paint().apply { color = android.graphics.Color.argb(((1 - brightness) * 255).toInt(), 0, 0, 0) })
+        }
         drawCandidates(canvas)
         for (key in computedKeys) {
             val shadow = RectF(key.bounds).apply { top += 4f; bottom += 4f }
@@ -502,6 +538,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             KeyVisualStyle.ACTION -> keyActionPaint
         }
         canvas.drawRoundRect(key.bounds, 12f, 12f, background)
+        if (borderWidth > 0f) {
+            borderPaint.color = colorScheme.border
+            borderPaint.strokeWidth = borderWidth
+            canvas.drawRoundRect(RectF(key.bounds).apply { inset(borderWidth / 2, borderWidth / 2) }, 12f, 12f, borderPaint)
+        }
 
         val label = displayLabel(key)
         if (key.key.action == KeyAction.EMOJI) return drawIcon(canvas, key.bounds, R.drawable.ic_kb_emoji, false, true)

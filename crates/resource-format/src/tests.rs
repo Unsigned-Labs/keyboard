@@ -2,6 +2,13 @@ use super::container::{build_pack, read_zip, split_packs, write_zip};
 use super::layout::{parse_cldr, write_cldr};
 use super::*;
 
+#[test]
+fn backup_envelopes_cannot_be_mistaken_for_content_pack_bundles() {
+    let bytes = write_zip(&[("backup.json".into(), br#"{"format":"unsigned-keyboard-backup","version":1}"#.to_vec()),
+        ("packs/org.example.theme.zip".into(), vec![1, 2, 3])]).unwrap();
+    assert!(split_packs(&bytes).unwrap_err().to_string().contains("use Backup and restore"));
+}
+
 fn manifest(kind: ResourceKind) -> Manifest {
     Manifest {
         format_version: 2,
@@ -57,7 +64,7 @@ fn sample_layout() -> KeyboardLayout {
         name: "Sample".into(),
         input: LayoutInput::Direct,
         role: LayoutRole::Letters,
-        composition: Composition { consonants: vec!["ক".into(), "য়".into()] },
+        composition: Composition { consonants: vec!["ক".into(), "য়".into()], ..Default::default() },
         pages: vec![
             LayoutPage {
                 id: "main".into(),
@@ -107,6 +114,20 @@ fn cldr_layout_round_trips_to_the_same_projection() {
     expected.pages[0].id = "base".into();
     expected.pages[1].rows[0].keys[0].target = Some("base".into());
     assert_eq!(back, expected);
+}
+
+#[test]
+fn literal_marker_transforms_survive_projection_and_authoring() {
+    let (xml, options) = write_cldr(&sample_layout(), "bn").unwrap();
+    let start = xml.find("  <transforms").unwrap();
+    let end = xml.find("</keyboard3>").unwrap();
+    let xml = format!("{}<settings normalization=\"disabled\"/><transforms type=\"simple\"><transformGroup><transform from=\"\\u{{9cd}}\\m{{dead}}\\u{{9be}}\" to=\"আ\"/></transformGroup></transforms>{}", &xml[..start], &xml[end..]);
+    let xml = xml.replace(r#"output="\u{9cd}""#, r#"output="\u{9cd}\m{dead}""#);
+    let layout = parse_cldr(&xml, &options).expect("standard literal replacement with marker");
+    let (written, options) = write_cldr(&layout, "bn").unwrap();
+    assert!(written.contains("normalization=\"disabled\""));
+    assert!(written.contains(r#"output="\u{9cd}\m{dead}""#), "marker remains syntax: {written}");
+    assert_eq!(parse_cldr(&written, &options).unwrap(), layout);
 }
 
 #[test]

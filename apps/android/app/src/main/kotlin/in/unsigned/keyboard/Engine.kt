@@ -6,6 +6,7 @@ object Engine {
         System.loadLibrary("transliterator")
     }
 
+    external fun validateRestore(packs: Array<ByteArray>, state: String): String
     external fun reset()
     external fun addBundled(bytes: ByteArray, removable: Boolean): String
     external fun addImported(bytes: ByteArray): String
@@ -21,6 +22,8 @@ object Engine {
     external fun importedBytes(id: String): ByteArray?
     external fun inputMethodJson(id: String): String?
     external fun layout(id: String): String?
+    /** UTF-16 suffix replacement + opaque editor-local context; discard context on caret/editor changes. */
+    external fun directEdit(id: String, before: String, context: String, input: String, backspace: Boolean): String
     external fun layoutForRole(role: String): String?
     external fun theme(appearance: String): String?
     external fun acceptsLatinComposition(text: String, composing: Boolean): Boolean

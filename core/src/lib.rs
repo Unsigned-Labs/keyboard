@@ -4,6 +4,7 @@ mod correction;
 pub mod authoring;
 pub mod dictionary;
 pub mod engine;
+pub mod direct;
 pub mod latin;
 pub mod emoji;
 pub mod manager;

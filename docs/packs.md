@@ -73,7 +73,7 @@ cargo run --manifest-path crates/packtool/Cargo.toml -- build packs out/packs --
 
 ## Layouts
 
-Use the bundled `packs/in.unsigned.layout.*` directories as working examples. The loader supports a validated CLDR Keyboard 3.0 subset: touch layers, keys, display labels, widths, gaps, long-press alternatives, layer switching and the supported consonant-following vowel transform. Unsupported transform syntax is refused, not silently ignored.
+Use the bundled `packs/in.unsigned.layout.*` directories as working examples. The loader supports a validated CLDR Keyboard 3.0 subset: touch layers, keys, display labels, widths, gaps, long-press alternatives, layer switching and the supported consonant-following vowel transform. With explicit standard `<settings normalization="disabled"/>`, it also supports ordered simple-transform groups of literal Unicode/escaped literals and named markers (`\m{dead}`), including suffix deletion/replacement. Regex/captures, reordering, imports and explicit backspace transforms remain unsupported and are refused. Literal programs are bounded to 16 groups/4096 rules/128 atoms per rule. The shared direct-edit runtime implements the standard default backspace (one scalar and adjacent markers, whole emoji clusters), not an invented undo stack. The projection retains these groups and marker outputs through CLDR authoring roundtrips; clients must call the shared edit operation rather than commit marker-bearing key output directly.
 
 Manifest `layout` has `input` (`latin` or `direct`), `role`, optional `numbering`, and a `frame` map. CLDR gap keys reserve positions for frame IDs; the manifest maps those IDs to platform actions (`shift`, `delete`, `enter`, `next_input_method`, `symbols`, `emoji`, `arrow`). Normal characters, space, long-press alternatives and layer switches stay in XML. The core projects the XML into the JSON layout renderers consume; clients must use returned page IDs/targets rather than assume names like `main` or `numbers`.
 
@@ -107,6 +107,34 @@ The supplement cannot introduce a word, pair or flag: each count must be positiv
 Theme manifests declare light/dark appearance. DTCG color tokens use sRGB components/alpha and may alias other tokens. Android maps `md.sys.color.*` and `keyboard.*` roles to the view; see bundled light/dark packs for the full set. Cyclic/unresolved aliases are errors. Emoji groups use Unicode group IDs (for example `smileys_emotion` and `people_body`); group labels are Android UI strings. Annotation packs add language-specific names/search keywords. Emoji-test keycap `#` is content, not a comment.
 
 Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
+
+### Authored themes
+
+Android Settings → Keyboard themes lists active theme packs, selects a specific pack independently of app appearance, exports the exact standard ZIP, and creates an editable copy. The editor starts from the selected pack's resolved colors, accepts AARRGGBB values, crops a local PNG/JPEG, adjusts background brightness, and writes a new pack through the same shared validator/import transaction. It requires explicit image redistribution permission, an SPDX license and attribution. Re-encoding strips source image metadata; no gallery path or content URI is stored in the pack. Imported themes use Language resources → Import from file. Only the existing light/dark packs remain in the default catalog.
+
+Borders use the standard DTCG dimension token `keyboard.border.width`, with a value of 0–8 and unit `px`. Border color is the existing `md.sys.color.outline` role. An image is not a DTCG token type, so the tokens document uses the standard namespaced `$extensions` mechanism:
+
+```json
+{"$extensions":{"in.unsigned.keyboard":{"background":{"image":"background.png","brightness":0.6}}}}
+```
+
+`image` must name a hashed manifest file, have a safe relative PNG/JPEG path and a raster signature, and be at most 8 MiB. `brightness` is a finite number from 0 (black) to 1 (unaltered). All platforms validate and project this metadata through the core; Android renders it. The Android decoder additionally limits dimensions to 16,384 per side / 40 million source pixels and downsamples to at most 2,048 per side. The editor exports a metadata-free 1,280×720 crop. Disabled/removed selected themes fall back to the mandatory appearance pack without hardcoded colors.
+
+Optional authored themes live in `extras/packs`, outside every default build input. Build them individually with `packtool zip`; they are not a registry or network feature.
+
+### Optional native touch layouts
+
+`extras/packs` also contains separately importable Assamese/Bangla/Hindi InScript and Bangla Probhat touch adaptations of pinned, LGPL-2.1-or-later m17n source maps, each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. `extras/native-layouts.md` specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
+
+Modern Bangla Jatiyo and Unijoy are separate optional layout+method pairs under `extras/packs`. `extras/bangla-deadkeys.md` supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
+
+## Backups are a separate format
+
+Settings → Backup and restore uses a local, selectable Android backup ZIP with
+`backup.json`, typed settings and explicitly selected private data. It is **not**
+a `pack.json` content pack or ZIP-of-packs. Imported packs inside a backup retain
+this standard unchanged. See [backup.md](backup.md) for selection/privacy defaults,
+strict validation limits, replacement semantics and rollback/startup recovery.
 
 ## Installed state and removal
 

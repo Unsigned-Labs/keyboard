@@ -63,6 +63,9 @@ pub fn split_packs(bytes: &[u8]) -> Result<Vec<Vec<u8>>, ResourceError> {
     if files.contains_key(MANIFEST) {
         return Ok(vec![bytes.to_vec()]);
     }
+    if files.contains_key("backup.json") {
+        return Err(archive("this is a keyboard backup; use Backup and restore, not content-pack import"));
+    }
     let mut nested: Vec<(String, Vec<u8>)> = files.into_iter().filter(|(name, _)| name.ends_with(".zip")).collect();
     if nested.is_empty() {
         return Err(archive("no pack.json and no packs inside"));

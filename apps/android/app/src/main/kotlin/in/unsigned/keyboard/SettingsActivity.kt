@@ -138,6 +138,28 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    internal fun showBackupRestore() = openSettingsPage(`in`.unsigned.keyboard.settings.BackupRestoreFragment(), "backup_restore")
+
+    internal fun showThemes() = openSettingsPage(`in`.unsigned.keyboard.settings.ThemesFragment(), "themes")
+
+    internal fun showThemeEditor(base: String?) {
+        openSettingsPage(`in`.unsigned.keyboard.settings.ThemeEditorFragment().apply {
+            arguments = Bundle().apply { putString("base", base) }
+        }, "theme_editor")
+    }
+
+    internal fun showSettingsSearch() = openSettingsPage(`in`.unsigned.keyboard.settings.SettingsSearchFragment(), "search")
+
+    internal fun showSearchTarget(page: String, key: String) {
+        val fragment = when (page) {
+            "resources" -> LanguageResourcesFragment()
+            "toolbar" -> ToolbarActionsFragment()
+            else -> ConfigureFragment()
+        }
+        fragment.arguments = Bundle().apply { putString("search_key", key) }
+        openSettingsPage(fragment, page)
+    }
+
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
 
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
@@ -154,6 +176,10 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateTitle() {
         val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
+            is `in`.unsigned.keyboard.settings.BackupRestoreFragment -> R.string.settings_backup_restore
+            is `in`.unsigned.keyboard.settings.ThemesFragment -> R.string.settings_themes
+            is `in`.unsigned.keyboard.settings.ThemeEditorFragment -> R.string.theme_create
+            is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search
             is LanguageResourcesFragment -> R.string.settings_resources
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
             is ToolbarActionsFragment -> R.string.settings_toolbar_actions

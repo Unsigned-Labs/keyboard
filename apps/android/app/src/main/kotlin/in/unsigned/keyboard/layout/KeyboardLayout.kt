@@ -70,7 +70,9 @@ data class KeyboardLayout(
     val pages: List<LayoutPage>,
     /** The script's digits 0 to 9, or empty for Latin digits. */
     val digits: List<String> = emptyList(),
-    val role: LayoutRole = LayoutRole.LETTERS
+    val role: LayoutRole = LayoutRole.LETTERS,
+    /** Marker output must pass through the shared direct-edit runtime. */
+    val hasTransforms: Boolean = false
 ) {
     fun page(id: String?): LayoutPage = pages.firstOrNull { it.id == id } ?: pages.first()
 
@@ -86,6 +88,7 @@ data class KeyboardLayout(
                 input = if (layout.getString("input") == "direct") LayoutInput.DIRECT else LayoutInput.LATIN,
                 role = LayoutRole.of(layout.str("role")),
                 consonants = consonants.strings().toSet(),
+                hasTransforms = (layout.optJSONObject("composition")?.optJSONArray("transforms")?.length() ?: 0) > 0,
                 digits = layout.optJSONArray("digits").strings(),
                 pages = layout.getJSONArray("pages").objects().map { page ->
                     LayoutPage(
