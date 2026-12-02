@@ -11,6 +11,7 @@ import `in`.unsigned.keyboard.BuildConfig
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.registry.RegistryClient
 import `in`.unsigned.keyboard.registry.RegistryPack
+import `in`.unsigned.keyboard.translate.TranslationModels
 import `in`.unsigned.keyboard.voice.VoiceModels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
     private var status = "Offline until you choose to connect. No automatic checks."
     private val enabled get() = prefs.getBoolean(CONSENT, false)
     private val origin get() = BuildConfig.REGISTRY_TEST_URL.ifEmpty { RegistryClient.DEFAULT_BASE }
-    /** Voice settings opens this page for voice models only. */
+    /** Voice and translation settings open this page for their model kind only. */
     private val kindFilter get() = arguments?.getString(ARG_KIND)
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -79,16 +80,16 @@ class RegistryFragment : PreferenceFragmentCompat() {
             setOnPreferenceChangeListener { _, value -> filter = value.toString().take(128); render(); true }
         })
         val installed = PackRepository.packs().associateBy { it.id }
-        val voices = VoiceModels.installed(requireContext()).associateBy { it.id }
+        val models = installedModels()
         for (pack in packs.filter { (kindFilter == null || it.kind == kindFilter) && (filter.isBlank() || (it.id + it.name + it.languages.joinToString()).contains(filter, true)) }) {
-            if (pack.voiceModel) {
-                val voice = voices[pack.id]
+            if (pack.modelPack) {
+                val version = models[pack.id]
                 val state = when {
-                    voice == null -> "Available"
-                    voice.version == pack.version -> "Current version ${pack.version}"
-                    else -> "Installed ${voice.version} · registry ${pack.version}"
+                    version == null -> "Available"
+                    version == pack.version -> "Current version ${pack.version}"
+                    else -> "Installed $version · registry ${pack.version}"
                 }
-                preferenceScreen.addPreference(row(pack.name, "$state · voice model · ${pack.languages.joinToString()}\n${pack.license} · ${pack.size / (1024 * 1024)} MiB") { details(pack) })
+                preferenceScreen.addPreference(row(pack.name, "$state · ${modelLabel(pack)} · ${pack.languages.joinToString()}\n${pack.license} · ${pack.size / (1024 * 1024)} MiB") { details(pack) })
                 continue
             }
             val current = installed[pack.id]
@@ -151,7 +152,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
 
     private fun updates() {
         val installed = PackRepository.packs().filterNot { it.removed }.map { Installed(it.id, it.version) } +
-            VoiceModels.installed(requireContext()).map { Installed(it.id, it.version) }
+            installedModels().map { (id, version) -> Installed(id, version) }
         request({ transport ->
             val found = mutableListOf<RegistryPack>()
             val statuses = mutableMapOf<String, Int>()
@@ -174,7 +175,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
 
     private data class Installed(val id: String, val version: String)
 
-    private fun details(pack: RegistryPack): Unit = if (pack.voiceModel) voiceDetails(pack) else request({ transport ->
+    private fun details(pack: RegistryPack): Unit = if (pack.modelPack) modelDetails(pack) else request({ transport ->
         RegistryPack.parse(JSONObject(transport.packDetails(pack.id, pack.version))).also {
             require(it.id == pack.id && it.version == pack.version) { "Registry detail identity mismatch" }
         }
@@ -240,30 +241,45 @@ class RegistryFragment : PreferenceFragmentCompat() {
         render()
     }, { download(plan) })
 
-    private fun voiceDetails(pack: RegistryPack): Unit = request({ transport ->
+    /** Installed voice and translation models: id -> version. */
+    private fun installedModels(): Map<String, String> {
+        val context = requireContext()
+        return VoiceModels.installed(context).associate { it.id to it.version } +
+            TranslationModels.installed(context).associate { it.id to it.version }
+    }
+
+    private fun modelLabel(pack: RegistryPack) = if (pack.voiceModel) "voice model" else "translation model"
+
+    private fun modelDetails(pack: RegistryPack): Unit = request({ transport ->
         RegistryPack.parse(JSONObject(transport.packDetails(pack.id, pack.version))).also {
-            require(it.id == pack.id && it.version == pack.version && it.voiceModel) { "Registry detail identity mismatch" }
-            require(it.install == listOf(it.id to it.version)) { "Voice models cannot depend on other packs" }
+            require(it.id == pack.id && it.version == pack.version && it.kind == pack.kind && it.modelPack) { "Registry detail identity mismatch" }
+            require(it.install == listOf(it.id to it.version)) { "Models cannot depend on other packs" }
         }
     }, { detail ->
         render()
-        val current = VoiceModels.installed(requireContext()).firstOrNull { it.id == detail.id }
+        val current = installedModels()[detail.id]
+        val privacy = if (detail.voiceModel) "Speech is recognised on this device; audio is never uploaded."
+            else "Text is translated on this device; it is never uploaded."
         val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(detail.name)
-            .setMessage("${detail.id}\nVersion ${detail.version} · voice model\nLanguages: ${detail.languages.joinToString()}\n${detail.size / (1024 * 1024)} MiB (${detail.size} bytes)\nSHA-256: ${detail.hash}\n\nLicence: ${detail.license}\n${detail.attribution}\n\nInstalled: ${current?.version ?: "not installed"}. Speech is recognised on this device; audio is never uploaded.")
+            .setMessage("${detail.id}\nVersion ${detail.version} · ${modelLabel(detail)}\nLanguages: ${detail.languages.joinToString()}\n${detail.size / (1024 * 1024)} MiB (${detail.size} bytes)\nSHA-256: ${detail.hash}\n\nLicence: ${detail.license}\n${detail.attribution}\n\nInstalled: ${current ?: "not installed"}. $privacy")
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Download ${detail.size / (1024 * 1024)} MiB") { _, _ -> downloadVoice(detail) }
-        if (current != null) dialog.setNeutralButton("Remove") { _, _ -> VoiceModels.remove(requireContext(), detail.id); render() }
+            .setPositiveButton("Download ${detail.size / (1024 * 1024)} MiB") { _, _ -> downloadModel(detail) }
+        if (current != null) dialog.setNeutralButton("Remove") { _, _ ->
+            if (detail.voiceModel) VoiceModels.remove(requireContext(), detail.id) else TranslationModels.remove(requireContext(), detail.id)
+            render()
+        }
         dialog.show()
-    }, { voiceDetails(pack) })
+    }, { modelDetails(pack) })
 
     /** Streams the model to app-private storage, then the Rust verifier checks it before it is used. */
-    private fun downloadVoice(pack: RegistryPack) {
+    private fun downloadModel(pack: RegistryPack) {
         val context = requireContext().applicationContext
+        val voice = pack.voiceModel
         request({ transport ->
-            VoiceModels.clearTemp(context)
-            val target = VoiceModels.tempFile(context)
+            if (voice) VoiceModels.clearTemp(context) else TranslationModels.clearTemp(context)
+            val target = if (voice) VoiceModels.tempFile(context) else TranslationModels.tempFile(context)
             var percent = -1
-            transport.downloadToFile(pack.id, pack.version, pack.size, pack.hash, VoiceModels.MAX_PACK_BYTES, target) { done ->
+            transport.downloadToFile(pack.id, pack.version, pack.size, pack.hash, RegistryPack.maxBytes(pack.kind), target) { done ->
                 val next = (done.toLong() * 100 / pack.size).toInt()
                 if (next != percent) {
                     percent = next
@@ -271,12 +287,16 @@ class RegistryFragment : PreferenceFragmentCompat() {
                 }
             }
             check(enabled) { "Registry access is off" }
-            VoiceModels.install(context, target, pack.id, pack.version)
-        }, { model ->
-            if (prefs.getString(VoiceModels.PREF_MODEL, null) == null) prefs.edit().putString(VoiceModels.PREF_MODEL, model.id).apply()
-            status = "Installed voice model ${model.name} ${model.version}. Works offline."
+            if (voice) {
+                VoiceModels.install(context, target, pack.id, pack.version).let { it.id to "${it.name} ${it.version}" }
+            } else {
+                TranslationModels.install(context, target, pack.id, pack.version).let { it.id to "${it.name} ${it.version}" }
+            }
+        }, { (id, label) ->
+            if (voice && prefs.getString(VoiceModels.PREF_MODEL, null) == null) prefs.edit().putString(VoiceModels.PREF_MODEL, id).apply()
+            status = "Installed ${modelLabel(pack)} $label. Works offline."
             render()
-        }, { downloadVoice(pack) })
+        }, { downloadModel(pack) })
     }
 
     companion object {

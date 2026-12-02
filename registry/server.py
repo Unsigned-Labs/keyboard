@@ -15,6 +15,9 @@ ResourceId = Annotated[str, Field(min_length=3, max_length=128, pattern=ID_PATTE
 MAX_PACK = 32 * 1024 * 1024
 # speech_to_text packs carry an upstream whisper.cpp GGML model (packtool/resource-format limit).
 MAX_SPEECH_PACK = 192 * 1024 * 1024
+# translation packs carry a CTranslate2 model and SentencePiece models (resource-format limit).
+MAX_TRANSLATION_PACK = 256 * 1024 * 1024
+MAX_KIND_SIZE = {"speech_to_text": MAX_SPEECH_PACK, "translation": MAX_TRANSLATION_PACK}
 MAX_INDEX = 4 * 1024 * 1024
 
 
@@ -36,11 +39,11 @@ class Reference(StrictModel):
 class Pack(StrictModel):
     id: ResourceId
     version: str = Field(min_length=5, max_length=128)
-    kind: Literal["keyboard_layout", "transliteration", "input_method", "dictionary", "emoji", "emoji_annotations", "kaomoji", "cldr_data", "theme", "speech_to_text"]
+    kind: Literal["keyboard_layout", "transliteration", "input_method", "dictionary", "emoji", "emoji_annotations", "kaomoji", "cldr_data", "theme", "speech_to_text", "translation"]
     name: str = Field(min_length=1, max_length=256)
     languages: list[str] = Field(max_length=100)
     dependencies: list[Dependency] = Field(max_length=64)
-    size: int = Field(ge=1, le=MAX_SPEECH_PACK)
+    size: int = Field(ge=1, le=MAX_TRANSLATION_PACK)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     license: str = Field(min_length=1, max_length=1024)
     attribution: str = Field(max_length=65536)
@@ -54,7 +57,7 @@ class Pack(StrictModel):
 
     @model_validator(mode="after")
     def kind_size(self):
-        if self.size > (MAX_SPEECH_PACK if self.kind == "speech_to_text" else MAX_PACK):
+        if self.size > MAX_KIND_SIZE.get(self.kind, MAX_PACK):
             raise ValueError("pack exceeds its kind's size limit")
         return self
 

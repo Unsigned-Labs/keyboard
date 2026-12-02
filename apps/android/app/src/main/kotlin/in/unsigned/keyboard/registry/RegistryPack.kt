@@ -10,18 +10,25 @@ internal data class RegistryPack(
     val install: List<Pair<String, String>>
 ) {
     val voiceModel get() = kind == SPEECH
+    val translationModel get() = kind == TRANSLATION
+    /** Model packs are kept out of the typing pack store and streamed to disk. */
+    val modelPack get() = voiceModel || translationModel
 
     companion object {
-        /** Voice model packs: kept out of the typing pack store, streamed to disk. */
         const val SPEECH = "speech_to_text"
-        fun maxBytes(kind: String) = if (kind == SPEECH) `in`.unsigned.keyboard.voice.VoiceModels.MAX_PACK_BYTES else RegistryClient.MAX_BYTES
+        const val TRANSLATION = "translation"
+        fun maxBytes(kind: String) = when (kind) {
+            SPEECH -> `in`.unsigned.keyboard.voice.VoiceModels.MAX_PACK_BYTES
+            TRANSLATION -> `in`.unsigned.keyboard.translate.TranslationModels.MAX_PACK_BYTES
+            else -> RegistryClient.MAX_BYTES
+        }
 
         fun parse(json: JSONObject): RegistryPack {
             val id = json.getString("id")
             val version = json.getString("version")
             require(RegistryClient.validId(id) && RegistryClient.validVersion(version)) { "Invalid resource id/version" }
             val kind = json.getString("kind")
-            require(kind in setOf("theme", "keyboard_layout", "input_method", "dictionary", "transliteration", "emoji", "emoji_annotations", "cldr_data", "kaomoji", SPEECH))
+            require(kind in setOf("theme", "keyboard_layout", "input_method", "dictionary", "transliteration", "emoji", "emoji_annotations", "cldr_data", "kaomoji", SPEECH, TRANSLATION))
             val size = json.getLong("size")
             require(size in 1..maxBytes(kind).toLong()) { "Invalid resource size" }
             val hash = json.getString("sha256")

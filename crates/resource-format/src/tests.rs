@@ -28,6 +28,7 @@ fn manifest(kind: ResourceKind) -> Manifest {
         dictionary: None,
         theme: None,
         speech_to_text: None,
+        translation: None,
     }
 }
 
@@ -331,4 +332,134 @@ fn speech_manifests_need_bare_unique_languages_and_their_section() {
     assert!(check(&|m| m.speech_to_text.as_mut().unwrap().format = "onnx".into()).contains("whisper.cpp-ggml"));
     assert!(check(&|m| m.speech_to_text = None).contains("speech_to_text section"));
     assert!(check(&|m| { m.language = Some("hi".into()); m.script = Some("Deva".into()); }).contains("speech_to_text.languages"));
+}
+
+/// The start of a CTranslate2 model.bin as CTranslate2 4.x writes it, plus filler: a format
+/// fixture, not model weights.
+fn ct2_model(version: u32, spec: &str) -> Vec<u8> {
+    let mut bytes = version.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&((spec.len() + 1) as u16).to_le_bytes());
+    bytes.extend_from_slice(spec.as_bytes());
+    bytes.push(0);
+    bytes.extend((0..8192u32).map(|i| (i * 13) as u8));
+    bytes
+}
+
+const CT2_CONFIG: &[u8] = br#"{"add_source_bos": false, "add_source_eos": true, "bos_token": "<s>", "decoder_start_token": "</s>", "eos_token": "</s>", "unk_token": "<unk>"}"#;
+
+fn vocabulary(extra: &[&str]) -> Vec<u8> {
+    let mut tokens = vec!["<s>", "<blank>", "</s>", "<unk>"];
+    tokens.extend_from_slice(extra);
+    serde_json::to_vec(&tokens).unwrap()
+}
+
+/// Files of a translation pack in pack order, with the given replacements.
+fn translation_files(replace: &[(&str, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
+    let mut files = vec![
+        ("model.bin".to_string(), ct2_model(6, "TransformerSpec")),
+        ("config.json".to_string(), CT2_CONFIG.to_vec()),
+        ("source_vocabulary.json".to_string(), vocabulary(&["eng_Latn", "hin_Deva", "asm_Beng", "▁the"])),
+        ("target_vocabulary.json".to_string(), vocabulary(&["▁का"])),
+        ("source.spm".to_string(), b"spm-source".to_vec()),
+        ("target.spm".to_string(), b"spm-target".to_vec()),
+        ("LICENSE".to_string(), b"MIT".to_vec()),
+    ];
+    for (name, data) in replace {
+        files.iter_mut().find(|(n, _)| n == name).unwrap().1 = data.clone();
+    }
+    files
+}
+
+fn translation_manifest(files: &[(String, Vec<u8>)], targets: &[&str]) -> Manifest {
+    let mut m = manifest(ResourceKind::Translation);
+    m.translation = Some(TranslationOptions {
+        format: "ctranslate2".into(),
+        preprocessing: "indictrans2".into(),
+        source_languages: vec!["en".into()],
+        target_languages: targets.iter().map(|s| s.to_string()).collect(),
+    });
+    m.files = files.iter().map(|(path, data)| PackFile { path: path.clone(), sha256: container::sha256_hex(data), size: data.len() as u64 }).collect();
+    m
+}
+
+fn translation_zip(m: &Manifest, files: &[(String, Vec<u8>)], stored: &[&str], extra: Option<(&str, &[u8])>) -> Vec<u8> {
+    let mut all = vec![("pack.json".to_string(), container::manifest_json(m).into_bytes())];
+    all.extend(files.iter().cloned());
+    if let Some((name, data)) = extra {
+        all.push((name.to_string(), data.to_vec()));
+    }
+    container::write_zip_storing(&all, stored).unwrap()
+}
+
+#[test]
+fn translation_packs_are_verified_in_place_and_locate_every_engine_file() {
+    let files = translation_files(&[]);
+    let m = translation_manifest(&files, &["hi", "as"]);
+    let bytes = translation_zip(&m, &files, &translation::ENGINE_FILES, None);
+    let pack = translation::open_translation_pack(std::io::Cursor::new(&bytes)).unwrap();
+    for (name, data) in files.iter().filter(|(n, _)| n != "LICENSE") {
+        let region = pack.regions[name];
+        assert_eq!(&bytes[region.offset as usize..(region.offset + region.size) as usize], data.as_slice(), "{name}");
+    }
+    assert_eq!(pack.regions.len(), 6);
+    assert_eq!(pack.header, Ct2Header { binary_version: 6, spec: "TransformerSpec".into() });
+    assert_eq!(pack.sha256, container::sha256_hex(&bytes));
+    assert_eq!(pack.manifest.translation.unwrap().directions(), vec![("en".to_string(), "hi".to_string()), ("en".to_string(), "as".to_string())]);
+    // The ordinary loader accepts small translation packs too, keeping only the header.
+    assert!(matches!(Pack::from_zip(&bytes).unwrap().payload, Payload::Translation(h) if h.binary_version == 6));
+}
+
+#[test]
+fn translation_packs_refuse_compressed_tampered_unlisted_and_mismatched_models() {
+    let open = |bytes: Vec<u8>| translation::open_translation_pack(std::io::Cursor::new(bytes)).unwrap_err().to_string();
+    let files = translation_files(&[]);
+    let m = translation_manifest(&files, &["hi"]);
+    let all = &translation::ENGINE_FILES;
+    let some: Vec<&str> = all.iter().copied().filter(|n| *n != "source_vocabulary.json").collect();
+    assert_eq!(open(translation_zip(&m, &files, &some, None)), "source_vocabulary.json: must be stored uncompressed in the ZIP");
+    let mut tampered = translation_zip(&m, &files, all, None);
+    let at = tampered.windows(15).position(|w| w == b"TransformerSpec").unwrap() + 400;
+    tampered[at] ^= 1;
+    // The ZIP CRC or our SHA-256 check catches it, whichever reads the bytes first.
+    let damaged = open(tampered);
+    assert!(damaged == "not a pack file: Invalid checksum" || damaged.starts_with("model.bin: content doesn't match pack.json"), "{damaged}");
+    assert_eq!(open(translation_zip(&m, &files, all, Some(("extra.so", b"x")))), "not a pack file: \"extra.so\" isn't listed in pack.json");
+    // Bengali is offered but the vocabulary has no ben_Beng tag.
+    let m = translation_manifest(&files, &["bn"]);
+    assert_eq!(open(translation_zip(&m, &files, all, None)), "source_vocabulary.json: has no ben_Beng tag, so the model can't handle \"bn\"");
+    let check = |replace: (&str, Vec<u8>)| {
+        let files = translation_files(&[replace]);
+        open(translation_zip(&translation_manifest(&files, &["hi"]), &files, all, None))
+    };
+    assert_eq!(check(("model.bin", ct2_model(6, "WhisperSpec"))), "model.bin: is a WhisperSpec, not a TransformerSpec translation model");
+    assert_eq!(check(("model.bin", ct2_model(7, "TransformerSpec"))), "model.bin: has CTranslate2 binary version 7, which this app can't read");
+    assert_eq!(check(("model.bin", b"PK\x03\x04 not a model".to_vec())), "model.bin: has CTranslate2 binary version 67324752, which this app can't read");
+    let start_bos = br#"{"add_source_eos": true, "decoder_start_token": "<s>"}"#.to_vec();
+    assert_eq!(check(("config.json", start_bos)), "config.json: doesn't match IndicTrans2 (add_source_eos, decoder_start_token </s>)");
+    assert_eq!(check(("target_vocabulary.json", b"{}".to_vec())), "target_vocabulary.json: must be a JSON array of tokens");
+    let not_translation = write_zip(&[("pack.json".into(), container::manifest_json(&layout_pack().0).into_bytes())]).unwrap();
+    assert_eq!(open(not_translation), "kind: not a translation pack");
+}
+
+#[test]
+fn translation_manifests_need_supported_bare_languages_a_direction_and_their_section() {
+    let files = translation_files(&[]);
+    let check = |edit: &dyn Fn(&mut Manifest)| {
+        let mut m = translation_manifest(&files, &["hi"]);
+        edit(&mut m);
+        m.validate().map(|_| String::new()).unwrap_or_else(|e| e.to_string())
+    };
+    assert_eq!(check(&|_| {}), "");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().target_languages = vec!["hi-IN".into()]),
+        "translation.target_languages[0]: must be a unique bare language subtag such as \"hi\"");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().target_languages = vec!["ta".into()]),
+        "translation.target_languages[0]: isn't a language this app's IndicTrans2 processing supports");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().target_languages = vec!["en".into()]),
+        "translation: needs at least one direction between different languages");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().source_languages.clear()), "translation.source_languages: must list 1–50 languages");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().format = "onnx".into()), "translation.format: must be \"ctranslate2\"");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().preprocessing = "marian".into()), "translation.preprocessing: must be \"indictrans2\"");
+    assert!(check(&|m| m.translation = None).starts_with("translation: the translation section belongs to Translation packs only"));
+    assert_eq!(check(&|m| { m.language = Some("hi".into()); m.script = Some("Deva".into()); }),
+        "language: translation packs list languages in the translation section");
 }

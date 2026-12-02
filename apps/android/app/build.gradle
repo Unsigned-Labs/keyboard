@@ -16,8 +16,9 @@ android {
 
     externalNativeBuild {
         cmake {
-            path file('../../../bindings/voice/CMakeLists.txt')
-            version '3.22.1'
+            path file('../../../bindings/native/CMakeLists.txt')
+            // CTranslate2 needs CMake 3.24+ (sdkmanager "cmake;3.31.6").
+            version '3.31.6'
         }
     }
 
@@ -30,7 +31,7 @@ android {
         buildConfigField 'String', 'REGISTRY_TEST_URL', '""'
         externalNativeBuild {
             cmake {
-                targets 'voice_whisper'
+                targets 'voice_whisper', 'translate_ct2'
                 arguments '-DANDROID_STL=c++_shared'
             }
         }

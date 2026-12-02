@@ -9,8 +9,25 @@ use std::{
 use unsigned_resource_format::{
     container::{sha256_hex, write_zip, write_zip_storing, MAX_PACK_BYTES},
     speech::{open_speech_pack, MAX_SPEECH_PACK_BYTES, MODEL_FILE},
+    translation::{open_translation_pack, ENGINE_FILES, MAX_TRANSLATION_PACK_BYTES},
     Pack, Payload, Requirement, ResourceKind, MANIFEST,
 };
+
+/// Largest file any kind may have (translation models).
+const MAX_MODEL_PACK_BYTES: u64 = if MAX_TRANSLATION_PACK_BYTES > MAX_SPEECH_PACK_BYTES {
+    MAX_TRANSLATION_PACK_BYTES
+} else {
+    MAX_SPEECH_PACK_BYTES
+};
+
+/// Size limit of a kind: model packs have their own, typing packs 32 MiB.
+fn limit(kind: ResourceKind) -> u64 {
+    match kind {
+        ResourceKind::SpeechToText => MAX_SPEECH_PACK_BYTES,
+        ResourceKind::Translation => MAX_TRANSLATION_PACK_BYTES,
+        _ => MAX_PACK_BYTES,
+    }
+}
 
 #[derive(Serialize)]
 struct Entry {
@@ -36,20 +53,20 @@ struct Source {
     bytes: Vec<u8>,
 }
 
-/// Reads at most the speech-model limit; [`source`] applies the 32 MiB limit to other kinds.
+/// Reads at most the largest model-pack limit; [`source`] applies each kind's own limit.
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if !metadata.is_file() || metadata.len() > MAX_SPEECH_PACK_BYTES {
+    if !metadata.is_file() || metadata.len() > MAX_MODEL_PACK_BYTES {
         return Err(format!("unsafe or oversized file {}", path.display()));
     }
     let mut bytes = Vec::new();
     File::open(path)
         .map_err(|e| e.to_string())?
-        .take(MAX_SPEECH_PACK_BYTES + 1)
+        .take(MAX_MODEL_PACK_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_SPEECH_PACK_BYTES {
-        return Err("file exceeds the speech model limit".into());
+    if bytes.len() as u64 > MAX_MODEL_PACK_BYTES {
+        return Err("file exceeds the model pack limit".into());
     }
     Ok(bytes)
 }
@@ -64,7 +81,7 @@ fn source(path: &Path) -> Result<Source, String> {
     let bytes = if path.is_dir() {
         let manifest = unsigned_resource_format::Manifest::parse(&read(&path.join(MANIFEST))?)
             .map_err(|e| e.to_string())?;
-        let limit = if manifest.kind == ResourceKind::SpeechToText { MAX_SPEECH_PACK_BYTES } else { MAX_PACK_BYTES };
+        let limit = limit(manifest.kind);
         if manifest.files.len() >= 64
             || manifest
                 .files
@@ -100,6 +117,8 @@ fn source(path: &Path) -> Result<Source, String> {
         if manifest.kind == ResourceKind::SpeechToText {
             // Stored, so clients read the model in place instead of extracting a copy.
             write_zip_storing(&files, &[MODEL_FILE]).map_err(|e| e.to_string())?
+        } else if manifest.kind == ResourceKind::Translation {
+            write_zip_storing(&files, &ENGINE_FILES).map_err(|e| e.to_string())?
         } else {
             write_zip(&files).map_err(|e| e.to_string())?
         }
@@ -114,6 +133,14 @@ fn source(path: &Path) -> Result<Source, String> {
             return Err(format!("{}: speech models cannot require other packs", path.display()));
         }
         let pack = Pack { manifest: speech.manifest, payload: Payload::SpeechToText(speech.header) };
+        return Ok(Source { pack, bytes });
+    }
+    if peeked.kind == ResourceKind::Translation {
+        let model = open_translation_pack(std::io::Cursor::new(&bytes)).map_err(|e| format!("{}: {e}", path.display()))?;
+        if !model.manifest.requires.is_empty() {
+            return Err(format!("{}: translation models cannot require other packs", path.display()));
+        }
+        let pack = Pack { manifest: model.manifest, payload: Payload::Translation(model.header) };
         return Ok(Source { pack, bytes });
     }
     if bytes.len() as u64 > MAX_PACK_BYTES {
@@ -171,13 +198,18 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
         return Err("catalog needs 1–512 packs".into());
     }
     let mut sources = Vec::new();
-    let mut total = 0usize;
-    // Sources are held in memory while the closure is checked; keep the whole run bounded.
+    let (mut typing, mut models) = (0usize, 0usize);
+    // Sources are held in memory while the closure is checked; keep the whole run bounded:
+    // 256 MiB of typing packs and, separately, 1 GiB of model packs (each up to its kind's limit).
     for path in paths {
         let item = source(&path)?;
-        total = total.saturating_add(item.bytes.len());
-        if total > 256 * 1024 * 1024 {
-            return Err("catalog source ZIPs exceed 256 MiB".into());
+        let total = if limit(item.pack.manifest.kind) > MAX_PACK_BYTES { &mut models } else { &mut typing };
+        *total = total.saturating_add(item.bytes.len());
+        if typing > 256 * 1024 * 1024 {
+            return Err("catalog typing pack ZIPs exceed 256 MiB".into());
+        }
+        if models > 1024 * 1024 * 1024 {
+            return Err("catalog model pack ZIPs exceed 1 GiB".into());
         }
         sources.push(item);
     }
@@ -209,8 +241,8 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
         if chosen.len() > 64 {
             return Err("install closure exceeds 64 packs".into());
         }
-        if m.kind == ResourceKind::SpeechToText {
-            continue; // verified by open_speech_pack; no dependencies, not a typing-store pack
+        if matches!(m.kind, ResourceKind::SpeechToText | ResourceKind::Translation) {
+            continue; // verified by the streamed model check; no dependencies, not a typing-store pack
         }
         // The exact shared resolver checks payload/dependency kinds, scripts and cross-references too.
         let mut manager = transliterator::manager::PackManager::new();
@@ -262,9 +294,18 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
                 version: m.version.clone(),
                 kind: m.kind,
                 name: m.name.clone(),
-                languages: match &m.speech_to_text {
-                    Some(speech) => speech.languages.clone(),
-                    None => m.language.clone().into_iter().collect(),
+                languages: match (&m.speech_to_text, &m.translation) {
+                    (Some(speech), _) => speech.languages.clone(),
+                    (_, Some(translation)) => {
+                        let mut all = translation.source_languages.clone();
+                        for language in &translation.target_languages {
+                            if !all.contains(language) {
+                                all.push(language.clone());
+                            }
+                        }
+                        all
+                    }
+                    _ => m.language.clone().into_iter().collect(),
                 },
                 dependencies: m.requires.clone(),
                 size: item.bytes.len(),

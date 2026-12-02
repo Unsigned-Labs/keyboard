@@ -33,6 +33,17 @@
     <string name="voice_stop">Stop</string>
     <string name="voice_allow_microphone">Allow microphone</string>
     <string name="toolbar_translate">Translate</string>
+    <string name="settings_translate_summary">Offline translation with downloaded models</string>
+    <string name="translate_close">Close translation</string>
+    <string name="translate_swap">Swap languages</string>
+    <string name="translate_from">Translate from %1$s</string>
+    <string name="translate_to">Translate to %1$s</string>
+    <string name="translate_hint">Type in %1$s</string>
+    <string name="translate_input">%1$s text: %2$s</string>
+    <string name="translate_get_models">Get models</string>
+    <string name="translate_loading">Loading the model…</string>
+    <string name="translate_working">Translating on this device…</string>
+    <string name="translate_ready">Translated on this device · %1$s</string>
     <string name="toolbar_show">Show toolbar</string>
     <string name="toolbar_show_suggestions">Show suggestions</string>
     <string name="settings_toolbar_category">Toolbar &amp; panels</string>

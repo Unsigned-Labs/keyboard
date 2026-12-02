@@ -49,7 +49,7 @@ class SettingsActivity : AppCompatActivity() {
                 .replace(R.id.settings_container, ConfigureFragment())
                 .commit()
             importFromIntent(intent)
-            if (intent?.getStringExtra(EXTRA_PAGE) == PAGE_VOICE) showVoice()
+            openPage(intent)
         }
     }
 
@@ -72,7 +72,13 @@ class SettingsActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         importFromIntent(intent)
-        if (intent.getStringExtra(EXTRA_PAGE) == PAGE_VOICE) showVoice()
+        openPage(intent)
+    }
+
+    private fun openPage(intent: Intent?) = when (intent?.getStringExtra(EXTRA_PAGE)) {
+        PAGE_VOICE -> showVoice()
+        PAGE_TRANSLATE -> showTranslate()
+        else -> {}
     }
 
     private fun importFromIntent(intent: Intent?) {
@@ -168,6 +174,7 @@ class SettingsActivity : AppCompatActivity() {
         arguments = Bundle().apply { putString(`in`.unsigned.keyboard.settings.RegistryFragment.ARG_KIND, kind) }
     }, "registry")
     internal fun showVoice() = openSettingsPage(`in`.unsigned.keyboard.settings.VoiceSettingsFragment(), "voice")
+    internal fun showTranslate() = openSettingsPage(`in`.unsigned.keyboard.settings.TranslateSettingsFragment(), "translate")
 
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
 
@@ -190,6 +197,7 @@ class SettingsActivity : AppCompatActivity() {
             is LanguageResourcesFragment -> R.string.settings_resources
             is `in`.unsigned.keyboard.settings.RegistryFragment -> R.string.settings_registry
             is `in`.unsigned.keyboard.settings.VoiceSettingsFragment -> R.string.toolbar_voice
+            is `in`.unsigned.keyboard.settings.TranslateSettingsFragment -> R.string.toolbar_translate
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
             is ToolbarActionsFragment -> R.string.settings_toolbar_actions
             else -> R.string.settings_configure
@@ -205,5 +213,6 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PAGE = "in.unsigned.keyboard.extra.PAGE"
         const val PAGE_VOICE = "voice"
+        const val PAGE_TRANSLATE = "translate"
     }
 }
