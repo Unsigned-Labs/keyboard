@@ -9,19 +9,24 @@ Releases to [Zapstore](https://zapstore.dev) using `zsp` and the Unsigned Labs N
 
 ## One-time setup (maintainer)
 
-### 1. Host the pack sources archive for CI
+### 1. Publish the static pack registry on Cloudflare R2
 
-Pack sources live outside git (`docs/packs.md`). Create a reproducible archive and upload it to a
-stable URL (for example Cloudflare R2 or a static host):
+Pack sources live outside git (`docs/packs.md`). Both the Android app and GitHub Actions CI
+fetch verified packs directly from `https://registry.keyboard.unsigned.in` (`/catalog.json` +
+`/objects/<sha256>.zip`) — no separate CI tarball or repository variables are required.
+
+Build and upload the static registry (`docs/registry.md`):
 
 ```sh
-tools/archive-pack-sources.sh /path/to/keyboard-pack-sources unsigned-pack-sources-1.1.0.tar.gz
+cargo build --release --manifest-path crates/packtool/Cargo.toml
+crates/packtool/target/release/packtool registry /path/to/keyboard-registry \
+  "$UNSIGNED_PACK_SOURCES/default" \
+  "$UNSIGNED_PACK_SOURCES/extras"
 ```
 
-In `Unsigned-Labs/keyboard` → **Settings → Secrets and variables → Actions → Variables**, set:
-
-- `UNSIGNED_PACK_SOURCES_URL`: download URL of that `.tar.gz`
-- `UNSIGNED_PACK_SOURCES_SHA256`: SHA-256 printed by `archive-pack-sources.sh`
+Upload `objects/*.zip` first, then `catalog.json` to your Cloudflare R2 bucket connected to
+`registry.keyboard.unsigned.in`. (Optional: you can still override CI with `UNSIGNED_PACK_SOURCES_URL`
+and `UNSIGNED_PACK_SOURCES_SHA256` if you ever want to build from a private `.tar.gz` archive.)
 
 ### 2. Create the one-time Zapstore NIP-C1 certificate proof (locally)
 

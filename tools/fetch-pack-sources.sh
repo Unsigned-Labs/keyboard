@@ -1,16 +1,30 @@
 #!/bin/sh
-# Download a pack sources archive (made by tools/archive-pack-sources.sh), check its SHA-256 and
-# unpack it, for builds that can't see the local directory (CI). Prints the directory to use as
-# UNSIGNED_PACK_SOURCES.
-# Usage: tools/fetch-pack-sources.sh <url> <sha256> <dest-dir>
+# Prepare UNSIGNED_PACK_SOURCES for builds that can't see a local pack-sources directory (CI).
+#
+# By default, fetches and SHA-256-verifies the default packs directly from the static pack
+# registry (https://registry.keyboard.unsigned.in, or $UNSIGNED_REGISTRY_URL) using
+# tools/fetch-packs-from-registry.py.
+#
+# If an explicit archive URL and SHA-256 are provided (from tools/archive-pack-sources.sh),
+# downloads, verifies, and unpacks that archive instead.
+#
+# Usage:
+#   tools/fetch-pack-sources.sh "" "" <dest-dir>                # fetch from static registry
+#   tools/fetch-pack-sources.sh <url> <sha256> <dest-dir>       # fetch explicit .tar.gz archive
 set -eu
 url=${1:-} sha=${2:-} dest=${3:-}
-if [ -z "$url" ] || [ -z "$sha" ] || [ -z "$dest" ]; then
-    echo "No pack sources: give the URL and SHA-256 of an archive made with tools/archive-pack-sources.sh" >&2
-    echo "(CI: the pack_sources_url/pack_sources_sha256 inputs or the UNSIGNED_PACK_SOURCES_URL/_SHA256" >&2
-    echo "repository variables); see docs/packs.md" >&2
+[ -n "$dest" ] || { echo "usage: $0 [<url> <sha256>] <dest-dir>" >&2; exit 2; }
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+if [ -z "$url" ] && [ -z "$sha" ]; then
+    exec python3 "$script_dir/fetch-packs-from-registry.py" "$dest"
+fi
+
+if [ -z "$url" ] || [ -z "$sha" ]; then
+    echo "Provide both pack_sources_url and pack_sources_sha256, or leave both blank to fetch from the registry." >&2
     exit 1
 fi
+
 mkdir -p "$dest"
 archive="$dest.tar.gz"
 curl -fsSL --retry 3 -o "$archive" "$url"
