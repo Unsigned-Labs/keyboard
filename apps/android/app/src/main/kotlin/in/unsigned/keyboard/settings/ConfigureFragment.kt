@@ -8,8 +8,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SeekBarPreference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.BuildConfig
+import `in`.unsigned.keyboard.LONG_PRESS_DELAY_STEP_MS
+import `in`.unsigned.keyboard.PREF_LONG_PRESS_DELAY
+import `in`.unsigned.keyboard.PREF_SOUND_VOLUME
+import `in`.unsigned.keyboard.PREF_VIBRATION_MS
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.SettingsActivity
 import `in`.unsigned.keyboard.packs.InputMethodInfo
@@ -49,6 +54,13 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
                 val name = preference.entries[preference.findIndexOfValue(value)]
                 getString(R.string.settings_theme_summary, name)
             }
+        showSeekValue(PREF_LONG_PRESS_DELAY) { getString(R.string.settings_milliseconds, it * LONG_PRESS_DELAY_STEP_MS) }
+        showSeekValue(PREF_VIBRATION_MS) {
+            if (it == 0) getString(R.string.settings_system_default) else getString(R.string.settings_milliseconds, it)
+        }
+        showSeekValue(PREF_SOUND_VOLUME) {
+            if (it == 0) getString(R.string.settings_system_default) else getString(R.string.settings_percent, it)
+        }
         findPreference<Preference>("version")?.summary = getString(
             R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE
         )
@@ -129,6 +141,15 @@ class ConfigureFragment : PreferenceFragmentCompat(), RefreshableSettings {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun showSeekValue(key: String, label: (Int) -> String) {
+        val preference = findPreference<SeekBarPreference>(key) ?: return
+        preference.summary = label(preference.value)
+        preference.setOnPreferenceChangeListener { _, value ->
+            preference.summary = label(value as Int)
+            true
+        }
     }
 
     private fun methodLabels(methods: List<InputMethodInfo>): Map<String, String> {

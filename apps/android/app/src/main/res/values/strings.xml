@@ -27,6 +27,8 @@
     <string name="key_caps_lock_on">Caps lock on</string>
     <string name="key_delete">Backspace</string>
     <string name="key_space">Space</string>
+    <string name="key_space_style">Space, %1$s</string>
+    <string name="key_choose_style">Choose typing style</string>
     <string name="key_letters">Letters</string>
     <string name="key_symbols">Symbols</string>
     <string name="key_more_symbols">More symbols</string>
@@ -35,4 +37,29 @@
     <string name="key_options">Keyboard options</string>
     <string name="key_alternate">Type %1$s</string>
     <string name="key_suggestion">Suggestion: %1$s</string>
+
+    <string name="settings_text_correction">Text correction</string>
+    <string name="settings_keys">Keys</string>
+    <string name="settings_number_row">Number row</string>
+    <string name="settings_number_row_summary">Show a row of digits above the letters</string>
+    <string name="settings_digit_hints">Long-press for digits</string>
+    <string name="settings_digit_hints_summary">Long-press the top letter row to type digits when the number row is off</string>
+    <string name="settings_gesture_delete">Delete gesture</string>
+    <string name="settings_gesture_delete_summary">Swipe left from Backspace to select words, release to delete them</string>
+    <string name="settings_space_cursor">Space bar cursor control</string>
+    <string name="settings_space_cursor_summary">Slide along the space bar to move the cursor</string>
+    <string name="settings_key_preview">Pop-up on keypress</string>
+    <string name="settings_key_preview_summary">Show a larger copy of the key you press</string>
+    <string name="settings_long_press_delay">Key long-press delay</string>
+    <string name="settings_milliseconds">%1$d ms</string>
+    <string name="settings_percent">%1$d%%</string>
+    <string name="settings_system_default">System default</string>
+    <string name="settings_vibration_strength">Vibration strength on keypress</string>
+    <string name="settings_sound_volume">Sound volume on keypress</string>
+    <string name="settings_auto_caps">Auto-capitalization</string>
+    <string name="settings_auto_caps_summary">Capitalize the first word of each sentence, and “I” in English</string>
+    <string name="settings_double_space">Double-space full stop</string>
+    <string name="settings_autospace">Autospace after punctuation</string>
+    <string name="settings_autospace_summary">Add a space after , . ? ! : ; when you start the next word</string>
+    <string name="settings_double_space_summary">Two taps on the space bar type a full stop and a space (। in Indic scripts)</string>
 </resources>

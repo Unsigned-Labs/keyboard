@@ -395,6 +395,9 @@ pub struct KeyboardLayout {
     pub composition: Composition,
     /// The first page is shown first.
     pub pages: Vec<LayoutPage>,
+    /// The script's digits 0 to 9, for the number row and the top-row digit hints.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub digits: Vec<String>,
 }
 
 impl KeyboardLayout {
@@ -405,6 +408,17 @@ impl KeyboardLayout {
                 format!("{path}.pages"),
                 "must have at least one page",
             ));
+        }
+        if !self.digits.is_empty() {
+            if self.digits.len() != 10 {
+                return Err(ValidationError::new(
+                    format!("{path}.digits"),
+                    "must list ten digits, 0 to 9",
+                ));
+            }
+            for (i, digit) in self.digits.iter().enumerate() {
+                validate_non_empty(digit, &format!("{path}.digits[{i}]"))?;
+            }
         }
         let ids: HashSet<&str> = self.pages.iter().map(|p| p.id.as_str()).collect();
         if ids.len() != self.pages.len() {
@@ -533,6 +547,13 @@ pub struct InputMethod {
     /// Resource id of a dictionary used to suggest and rank words.
     #[serde(default)]
     pub dictionary: Option<String>,
+    /// Words always written with capitals (English `I`); a lower-case spelling is fixed when the
+    /// word ends.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capitalized_words: Vec<String>,
+    /// What ends a sentence in this style (`।` for Assamese, Bangla and Hindi); `.` if absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_stop: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -563,6 +584,28 @@ impl InputMethodModule {
         }
         if let Some(d) = &self.input_method.dictionary {
             validate_identifier(d, "input_method.dictionary")?;
+        }
+        if self.input_method.capitalized_words.len() > 64 {
+            return Err(ValidationError::new(
+                "input_method.capitalized_words",
+                "can list at most 64 words",
+            ));
+        }
+        for (i, word) in self.input_method.capitalized_words.iter().enumerate() {
+            let path = format!("input_method.capitalized_words[{i}]");
+            validate_non_empty(word, &path)?;
+            if word.chars().any(char::is_whitespace) || word.chars().count() > 32 {
+                return Err(ValidationError::new(path, "must be one word of at most 32 characters"));
+            }
+        }
+        if let Some(stop) = &self.input_method.full_stop {
+            validate_non_empty(stop, "input_method.full_stop")?;
+            if stop.chars().any(char::is_whitespace) || stop.chars().count() > 4 {
+                return Err(ValidationError::new(
+                    "input_method.full_stop",
+                    "must be at most 4 characters without spaces",
+                ));
+            }
         }
         Ok(())
     }
@@ -869,6 +912,19 @@ mod tests {
     }
 
     #[test]
+    fn layout_digits_list_zero_to_nine() {
+        let digits = r#""digits": ["০","১","২","৩","৪","৫","৬","৭","৮","৯"], "pages""#;
+        let ok = LAYOUT.replace("\"pages\"", digits);
+        let Pack::KeyboardLayout(layout) = Pack::from_json_slice(ok.as_bytes()).unwrap() else {
+            panic!("expected a layout")
+        };
+        assert_eq!(layout.layout.digits[1], "১");
+        let short = ok.replace(r#","৯""#, "");
+        let err = Pack::from_json_slice(short.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("layout.digits"), "{err}");
+    }
+
+    #[test]
     fn rejects_key_that_types_nothing() {
         let bad = LAYOUT.replace("{\"output\": \"b\"}", "{\"label\": \"b\"}");
         assert!(Pack::from_json_slice(bad.as_bytes()).is_err());
@@ -886,6 +942,25 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("ABI"));
+    }
+
+    #[test]
+    fn input_method_capitalized_words_are_single_words() {
+        let json = r#"{"format_version": 1,
+          "language": {"tag": "en", "script": "Latn", "name": "English", "native_name": "English"},
+          "resource": {"id": "test.im", "kind": "input_method", "version": "1.0.0",
+                       "engine": {"abi": 1, "minimum_runtime_version": "0.1.0"}, "license": "MIT"},
+          "input_method": {"name": "Test", "layout": "test.layout", "capitalized_words": ["I", "I'm"]}}"#;
+        let Pack::InputMethod(im) = Pack::from_json_slice(json.as_bytes()).unwrap() else {
+            panic!("expected an input method")
+        };
+        assert_eq!(im.input_method.capitalized_words, ["I", "I'm"]);
+        let bad = json.replace("\"I'm\"", "\"I am\"");
+        let err = Pack::from_json_slice(bad.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("capitalized_words[1]"), "{err}");
+        let stop = json.replace("\"layout\": \"test.layout\"", "\"layout\": \"test.layout\", \"full_stop\": \"। \"");
+        let err = Pack::from_json_slice(stop.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("full_stop"), "{err}");
     }
 
     #[test]

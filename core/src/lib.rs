@@ -2,6 +2,7 @@ pub mod candidates;
 pub mod dictionary;
 pub mod resources;
 pub mod schemas;
+pub mod text;
 pub mod transliterator;
 pub mod types;
 

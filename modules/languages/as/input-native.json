@@ -20,6 +20,7 @@
   "input_method": {
     "name": "অসমীয়া (বৰ্ণমালা)",
     "short_label": "ক",
-    "layout": "in.unsigned.layout.as.native"
+    "layout": "in.unsigned.layout.as.native",
+    "full_stop": "।"
   }
 }

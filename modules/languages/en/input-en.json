@@ -21,6 +21,13 @@
     "name": "English",
     "short_label": "EN",
     "layout": "in.unsigned.layout.qwerty",
-    "dictionary": "in.unsigned.dictionary.en"
+    "dictionary": "in.unsigned.dictionary.en",
+    "capitalized_words": [
+      "I",
+      "I'm",
+      "I'd",
+      "I'll",
+      "I've"
+    ]
   }
 }

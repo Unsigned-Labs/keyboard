@@ -30,6 +30,19 @@ object Engine {
 
     external fun backspaceLength(before: String, complete: Boolean): Int
 
+    /** [mode]: 0 none, 1 characters, 2 words, 3 sentences. */
+    external fun autoCapitalize(before: String, mode: Int): Boolean
+    /** JSON {length, text} replacing the word that ends [before], or null. */
+    external fun capitalizedWord(before: String, complete: Boolean, words: Array<String>): String?
+    /** Whether a second space after [before] becomes a full stop. */
+    external fun doubleSpaceFullStop(before: String): Boolean
+    /** Whether [next] should be typed after a space because [before] ends with punctuation. */
+    external fun autospaceAfterPunctuation(before: String, next: String): Boolean
+    /** UTF-16 lengths of up to [limit] successive word deletions back from the end of [before]. */
+    external fun wordDeleteLengths(before: String, limit: Int): IntArray
+    /** UTF-16 units of [count] grapheme clusters at the start of [text] ([forward]) or at its end. */
+    external fun graphemeLength(text: String, forward: Boolean, count: Int): Int
+
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
 

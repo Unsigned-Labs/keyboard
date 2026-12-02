@@ -22,6 +22,7 @@
     "short_label": "বা",
     "layout": "in.unsigned.layout.qwerty",
     "transliteration": "in.unsigned.transliteration.bn",
-    "dictionary": "in.unsigned.dictionary.bn"
+    "dictionary": "in.unsigned.dictionary.bn",
+    "full_stop": "।"
   }
 }

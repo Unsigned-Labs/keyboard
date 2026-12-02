@@ -27,7 +27,16 @@
                 "output": "w"
               },
               {
-                "output": "e"
+                "output": "e",
+                "long_press": [
+                  "è",
+                  "é",
+                  "ê",
+                  "ë",
+                  "ē",
+                  "ę",
+                  "ė"
+                ]
               },
               {
                 "output": "r"
@@ -36,16 +45,45 @@
                 "output": "t"
               },
               {
-                "output": "y"
+                "output": "y",
+                "long_press": [
+                  "ý",
+                  "ÿ"
+                ]
               },
               {
-                "output": "u"
+                "output": "u",
+                "long_press": [
+                  "ù",
+                  "ú",
+                  "û",
+                  "ü",
+                  "ū"
+                ]
               },
               {
-                "output": "i"
+                "output": "i",
+                "long_press": [
+                  "ì",
+                  "í",
+                  "î",
+                  "ï",
+                  "ī",
+                  "į"
+                ]
               },
               {
-                "output": "o"
+                "output": "o",
+                "long_press": [
+                  "ò",
+                  "ó",
+                  "ô",
+                  "ö",
+                  "õ",
+                  "ø",
+                  "ō",
+                  "œ"
+                ]
               },
               {
                 "output": "p"
@@ -55,10 +93,25 @@
           {
             "keys": [
               {
-                "output": "a"
+                "output": "a",
+                "long_press": [
+                  "à",
+                  "á",
+                  "â",
+                  "ä",
+                  "æ",
+                  "ã",
+                  "å",
+                  "ā"
+                ]
               },
               {
-                "output": "s"
+                "output": "s",
+                "long_press": [
+                  "ß",
+                  "ś",
+                  "š"
+                ]
               },
               {
                 "output": "d"
@@ -79,7 +132,10 @@
                 "output": "k"
               },
               {
-                "output": "l"
+                "output": "l",
+                "long_press": [
+                  "ł"
+                ]
               }
             ]
           },
@@ -91,13 +147,23 @@
                 "width": 1.5
               },
               {
-                "output": "z"
+                "output": "z",
+                "long_press": [
+                  "ž",
+                  "ź",
+                  "ż"
+                ]
               },
               {
                 "output": "x"
               },
               {
-                "output": "c"
+                "output": "c",
+                "long_press": [
+                  "ç",
+                  "ć",
+                  "č"
+                ]
               },
               {
                 "output": "v"
@@ -106,7 +172,11 @@
                 "output": "b"
               },
               {
-                "output": "n"
+                "output": "n",
+                "long_press": [
+                  "ñ",
+                  "ń"
+                ]
               },
               {
                 "output": "m"
@@ -137,7 +207,19 @@
                 "width": 4
               },
               {
-                "output": "."
+                "output": ".",
+                "long_press": [
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ]
               },
               {
                 "label": "↵",

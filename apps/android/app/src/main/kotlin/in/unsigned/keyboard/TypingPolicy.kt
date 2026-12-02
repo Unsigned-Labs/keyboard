@@ -50,6 +50,40 @@ internal fun editorKeyAction(options: Int, actionId: Int = 0, actionLabel: CharS
     return EditorKeyAction(id, label)
 }
 
+internal const val PREF_AUTO_CAPS = "auto_capitalization"
+internal const val PREF_DOUBLE_SPACE = "double_space_period"
+internal const val PREF_AUTOSPACE = "autospace_punctuation"
+internal const val PREF_LONG_PRESS_DELAY = "long_press_delay_steps"
+internal const val LONG_PRESS_DELAY_STEP_MS = 50
+internal const val PREF_NUMBER_ROW = "number_row"
+internal const val PREF_KEY_PREVIEW = "key_preview"
+internal const val PREF_GESTURE_DELETE = "gesture_delete"
+internal const val PREF_SPACE_CURSOR = "space_cursor"
+internal const val PREF_VIBRATION_MS = "vibration_strength"
+internal const val PREF_SOUND_VOLUME = "sound_volume"
+internal const val PREF_DIGIT_HINTS = "digit_hints"
+
+/** The caps mode the editor asked for, as [Engine.autoCapitalize] takes it. */
+internal fun editorCapsMode(inputType: Int): Int {
+    if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return 0
+    when (inputType and InputType.TYPE_MASK_VARIATION) {
+        InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI -> return 0
+    }
+    return when {
+        inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0 -> 1
+        inputType and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0 -> 2
+        inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 -> 3
+        else -> 0
+    }
+}
+
+internal fun endsWord(typed: String): Boolean = typed.none { it.isLetterOrDigit() || it == '\'' || it == '’' }
+
+/** Phonetic styles read capitals as different letters, and native scripts have no case. */
+internal fun styleUsesAutoCaps(latinLayout: Boolean, transliterates: Boolean): Boolean = latinLayout && !transliterates
+
 internal fun acceptsTransliteration(text: String, alphabet: String, hasComposition: Boolean): Boolean =
     text.isNotEmpty() && text.all { it in alphabet } &&
         (hasComposition || (text.first() != '\'' && text.first() != '’'))

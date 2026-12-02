@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use jni::objects::{JByteArray, JClass, JObjectArray, JString};
+use jni::objects::{JByteArray, JClass, JIntArray, JObjectArray, JString};
 use jni::sys::{jboolean, jint, jstring};
 use jni::JNIEnv;
 use serde::de::{Error, IgnoredAny, SeqAccess, Visitor};
@@ -15,6 +15,7 @@ use transliterator::dictionary::word_lookup_key;
 use transliterator::resources::{
     bundle::bundle_report, compare_versions, InputMethodModule, LanguageIdentity,
 };
+use transliterator::text::{self, CapsMode};
 use transliterator::{CandidateKind, CandidateModel, Dictionary, Pack, PackStore};
 use unicode_segmentation::GraphemeCursor;
 use unsigned_resource_format::LayoutInput;
@@ -70,6 +71,122 @@ mod backspace_tests {
         assert_eq!(backspace_utf16_len("x🇮🇮🇮", true), 2);
         assert_eq!(backspace_utf16_len("x🇮🇮", true), 4);
     }
+}
+
+fn string_array(env: &mut JNIEnv, array: &JObjectArray) -> Vec<String> {
+    let count = env.get_array_length(array).unwrap_or(0);
+    let mut items = Vec::with_capacity(count as usize);
+    for index in 0..count {
+        let Ok(item) = env.get_object_array_element(array, index) else {
+            break;
+        };
+        let item = JString::from(item);
+        items.push(string(env, &item));
+        let _ = env.delete_local_ref(item);
+    }
+    items
+}
+
+fn utf16_len(text: &str) -> jint {
+    text.encode_utf16().count() as jint
+}
+
+fn caps_mode(mode: jint) -> CapsMode {
+    match mode {
+        1 => CapsMode::Characters,
+        2 => CapsMode::Words,
+        3 => CapsMode::Sentences,
+        _ => CapsMode::None,
+    }
+}
+
+/// Mode: 0 none, 1 characters, 2 words, 3 sentences.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_autoCapitalize(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    mode: jint,
+) -> jboolean {
+    let before = string(&mut env, &before);
+    text::auto_capitalize(&before, caps_mode(mode)).into()
+}
+
+/// `{"length": <UTF-16 units to replace>, "text": <replacement>}`, or null.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_capitalizedWord(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    complete: jboolean,
+    words: JObjectArray,
+) -> jstring {
+    let before = string(&mut env, &before);
+    let words = string_array(&mut env, &words);
+    match text::capitalized_word(&before, complete != 0, &words) {
+        Some((start, fixed)) => java_string(
+            &mut env,
+            json!({"length": utf16_len(&before[start..]), "text": fixed}).to_string(),
+        ),
+        None => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_doubleSpaceFullStop(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+) -> jboolean {
+    let before = string(&mut env, &before);
+    text::double_space_full_stop(&before).into()
+}
+
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_autospaceAfterPunctuation(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    next: JString,
+) -> jboolean {
+    let before = string(&mut env, &before);
+    let next = string(&mut env, &next);
+    text::autospace_after_punctuation(&before, &next).into()
+}
+
+/// UTF-16 lengths from the starts of up to `limit` word deletions to the end of `before`.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_wordDeleteLengths<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    before: JString,
+    limit: jint,
+) -> JIntArray<'local> {
+    let before = string(&mut env, &before);
+    let lengths: Vec<jint> = text::previous_word_starts(&before, limit.max(0) as usize)
+        .into_iter()
+        .map(|start| utf16_len(&before[start..]))
+        .collect();
+    let Ok(array) = env.new_int_array(lengths.len() as jint) else {
+        return JIntArray::default();
+    };
+    let _ = env.set_int_array_region(&array, 0, &lengths);
+    array
+}
+
+/// UTF-16 units of `count` grapheme clusters at the start of `text` (`forward`) or at its end.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_graphemeLength(
+    mut env: JNIEnv,
+    _class: JClass,
+    text: JString,
+    forward: jboolean,
+    count: jint,
+) -> jint {
+    let text = string(&mut env, &text);
+    let forward = forward != 0;
+    let bytes = text::grapheme_steps(&text, forward, count.max(0) as usize);
+    utf16_len(if forward { &text[..bytes] } else { &text[text.len() - bytes..] })
 }
 
 #[derive(Default)]

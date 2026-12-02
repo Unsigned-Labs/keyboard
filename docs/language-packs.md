@@ -69,8 +69,11 @@ A custom scheme is just another transliteration pack plus an input method that p
   `input: direct` keys type their output as is.
 - Key fields: `label` (defaults to `output`), `output`, `shift` (`{label, output}`; Latin keys
   default to upper case), `after_consonant` (typed instead of `output` right after one of
-  `composition.consonants`, so `আ` becomes the sign `া`), `long_press` (the first entry is typed on
-  a long press), `width` in key units, `action` and `target`.
+  `composition.consonants`, so `আ` becomes the sign `া`), `long_press` (alternatives offered in
+  a popup on a long press: slide to one and release; the first is preselected and, unless it is a
+  letter on a Latin layout, drawn as the key's hint), `width` in key units, `action` and `target`.
+- `digits` (optional): the script's ten digits, 0 to 9. The number row and the digit hints on
+  the top letter row use them, with the Latin digit on long press; without it they are 0–9.
 - Actions: `shift`, `delete`, `enter`, `space`, `page` (to `target`), `symbols` (the app's own
   numbers and symbols pages) and `next_input_method`.
 - Rows are centred; every key on a page shares one key unit, sized so the widest row fits.
@@ -88,6 +91,13 @@ A custom scheme is just another transliteration pack plus an input method that p
 
 Keys whose characters all appear in the transliteration's inputs are composed and transliterated;
 anything else (punctuation the scheme doesn't use) is typed directly.
+
+Optional typing rules:
+
+- `capitalized_words`: words always written with capitals, such as English `["I", "I'm"]`. When
+  auto-capitalisation is on, a word typed in lower case (`i`) is replaced as it ends.
+- `full_stop`: what ends a sentence, `.` if absent. The bundled Assamese, Bangla and Hindi
+  phonetic and native styles use `।`; typing two spaces after a word types it and a space.
 
 ## Dictionaries
 
