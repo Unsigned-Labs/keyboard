@@ -20,6 +20,9 @@
       "ঁ": "the chandrabindu is rarely typed: pao for পাওঁ"
     },
     "exclude": {
+      "শ": {"spellings": ["s"], "why": "Assamese শ is pronounced x, not Sanskrit s; the scheme already accepts x through repeat collapse"},
+      "ষ": {"spellings": ["s"], "why": "Assamese ষ is pronounced x, not Sanskrit s; preserve the scheme's x spellings"},
+      "স": {"spellings": ["s"], "why": "Assamese স is pronounced x; s is the scheme's চ/ছ series, not a CLDR Sanskrit reading"},
       "ৱ": {
         "spellings": [
           "r"

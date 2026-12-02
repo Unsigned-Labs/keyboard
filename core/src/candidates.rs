@@ -312,14 +312,26 @@ impl CandidateModel {
                     let next_is_consonant = self.consonant_at(&raw, &lower, next);
                     for (piece, extra, consonant) in self.emit(e, prev_consonant, next_is_consonant)
                     {
-                        push(next, &piece, e.cost + extra, consonant);
+                        // Consuming a typed terminal vowel as an empty inherent sign discards
+                        // audible input, just like dropping an inherent vowel between consonants.
+                        // In particular, lowercase vowel spellings must still be able to reach
+                        // their written mark instead of always losing to the zero-output path.
+                        let discarded_final_vowel = if next == n && prev_consonant && piece.is_empty()
+                            && matches!(e.category, Category::Vowel | Category::VowelMark) {
+                            POINT
+                        } else { 0 };
+                        push(next, &piece, e.cost + extra + discarded_final_vowel, consonant);
                         // An optional sign left out after a written vowel or vowel sign (not the
                         // inherent vowel: `jo` stays জো, not জঁ); the dictionary decides whether
                         // the word has it.
                         let after_vowel = matches!(e.category, Category::Vowel | Category::VowelMark) && !piece.is_empty();
                         if after_vowel {
                             for sign in &self.optional_signs {
-                                push(next, &format!("{piece}{sign}"), e.cost + extra + HALF_POINT, false);
+                                // A missing terminal nasal is common in informal typing. Inside
+                                // a word it changes the following syllable and is substantially
+                                // less certain; don't give it the terminal-sign discount.
+                                let sign_cost = if next == n { HALF_POINT } else { 2 * POINT };
+                                push(next, &format!("{piece}{sign}"), e.cost + extra + sign_cost, false);
                             }
                         }
                     }
@@ -475,6 +487,20 @@ mod scheme_rule_tests {
         let schema = toy(&[("इ", &["e"]), ("ि", &["e"])], &[]);
         assert_eq!(first(&schema, "dem", &[("दिम", 10)])[0], "दिम");
         assert_eq!(first(&schema, "em", &[("इम", 10)])[0], "इम");
+    }
+
+    #[test]
+    fn a_typed_final_vowel_is_not_silently_cheaper_than_its_written_mark() {
+        let schema = toy(&[], &[]);
+        // A single `a` can read the long sign by repeat collapse. Discarding a typed
+        // terminal vowel into the empty inherent sign is not a more exact reading.
+        assert_eq!(first(&schema, "ma", &[("मा", 50), ("म", 10)])[0], "मा");
+    }
+
+    #[test]
+    fn an_omitted_medial_sign_does_not_outvote_a_plain_reading() {
+        let schema = toy(&[], &["ँ"]);
+        assert_eq!(first(&schema, "aad", &[("आँद", 100), ("आद", 10)])[0], "आद");
     }
 
     #[test]
