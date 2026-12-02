@@ -37,13 +37,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download and verify pinned zsp binary
+      - name: Build pinned zsp v2.1.0 with Signet reconnect fix
         run: |
-          url="https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/zsp" "$url"
-          echo "${ZSP_SHA256}  ${RUNNER_TEMP}/zsp" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/zsp"
-          "$RUNNER_TEMP/zsp" --version
+           git init "$RUNNER_TEMP/zsp-src"
+           git -C "$RUNNER_TEMP/zsp-src" fetch --depth 1 https://github.com/zapstore/zsp.git 6c6f8f8e51a54da7bbc1716d16bd1909a6a73339
+           git -C "$RUNNER_TEMP/zsp-src" checkout --detach FETCH_HEAD
+           sed -i '239i\    if bunkerURLSecret(bunkerURL) != "" {' "$RUNNER_TEMP/zsp-src/internal/nostr/signer.go"
+           sed -i '246a\    }' "$RUNNER_TEMP/zsp-src/internal/nostr/signer.go"
+           sed -i 's/"already connected")/"already connected") \&\& !replyContains(err, "Not authorized")/' "$RUNNER_TEMP/zsp-src/internal/nostr/signer.go"
+           (cd "$RUNNER_TEMP/zsp-src" && go build -o "$RUNNER_TEMP/zsp" ./cmd/zsp)
+           "$RUNNER_TEMP/zsp" --version
 
       - name: Configure NIP-46 bunker client key
         env:
