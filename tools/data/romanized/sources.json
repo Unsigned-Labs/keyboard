@@ -1,0 +1,33 @@
+{
+  "description": "Pinned inputs of tools/build-romanized-dictionary.py (romanized Assamese, Bangla and Hindi word lists). Nothing here is committed data: the generator downloads these files (or takes local copies), checks size and SHA-256, and writes the packs into $UNSIGNED_PACK_SOURCES. The native-script dictionary packs it also reads are recorded by hash in each pack's PROVENANCE.md.",
+  "aksharantar": {
+    "name": "AI4Bharat Aksharantar",
+    "repository": "https://huggingface.co/datasets/ai4bharat/Aksharantar",
+    "revision": "e418c1fc928d9f5393af33268472cf20c1891be8",
+    "citation": "Yash Madhani, Sushane Parthan, Priyanka Bedekar, Ruchi Khapra, Anoop Kunchukuttan, Pratyush Kumar and Mitesh Shantadevi Khapra. Aksharantar: Towards Building Open Transliteration Tools for the Next Billion Users. 2022, arXiv:2205.03018 (citation as given in the dataset card).",
+    "license": "Manually collected pairs (AK-Freq, AK-Uni, AK-NEI, AK-NEF): CC-BY-4.0. Mined pairs (IndicCorp, Samanantar) and existing sources: released under CC0-1.0 by AI4Bharat.",
+    "license_source": "https://huggingface.co/datasets/ai4bharat/Aksharantar/blob/e418c1fc928d9f5393af33268472cf20c1891be8/README.md#licensing-information",
+    "sources_used": ["IndicCorp", "Samanantar", "Wikidata", "AK-Freq", "AK-Uni", "AK-NEI", "AK-NEF"],
+    "sources_excluded": {
+      "Dakshina": "Google Dakshina pairs are CC-BY-SA-4.0 upstream (github.com/google-research-datasets/dakshina README, License); AI4Bharat's CC0 statement cannot remove the share-alike term, so they are left out.",
+      "Existing": "Pairs taken from older datasets that Aksharantar does not name one by one; their upstream licences cannot be checked, so they are left out."
+    },
+    "splits_used": ["train", "valid"],
+    "held_out": "The test split is never read by the generator; tools/eval-romanized.py scores the built packs on it.",
+    "files": {
+      "as": {"path": "asm.zip", "size": 4963374, "sha256": "5ecd0dbbffdfa4026c0624106bbf3f95df3d79bbcdbb653a76fc74a759b909de"},
+      "bn": {"path": "ben.zip", "size": 33167377, "sha256": "4ab6edcc6ab556040d8f43ee75eec73cc25af0cf72d09e4650dab26b196d5fe7"},
+      "hi": {"path": "hin.zip", "size": 33100386, "sha256": "208c2d1b128234e6dc777b750779b4f5e6214ab43244039349b530bf9868bdaf"}
+    }
+  },
+  "wikipedia": {
+    "name": "Wikipedia pages-articles dumps (word pairs for next-word prediction)",
+    "license": "CC-BY-SA-4.0",
+    "license_source": "https://dumps.wikimedia.org/legal.html",
+    "files": {
+      "as": {"url": "https://dumps.wikimedia.org/aswiki/20261101/aswiki-20261101-pages-articles.xml.bz2", "size": 75347135, "sha256": "13cb4437794bfe30f9fe29953f5476a4c1394f879c94ac1d1d21a09b66e35f75", "sha1": "404e6f38e2cecd4ae7c645df543806a966787814"},
+      "bn": {"url": "https://dumps.wikimedia.org/bnwiki/20261101/bnwiki-20261101-pages-articles.xml.bz2", "size": 550211600, "sha256": "23287838fb9559b05a4ddb03421fe040366b74a58b6c973838c77ac2b711d1fd", "sha1": "887ceac621fdd796b69b46ab0e200eeac2ef8684"},
+      "hi": {"url": "https://dumps.wikimedia.org/hiwiki/20261101/hiwiki-20261101-pages-articles.xml.bz2", "size": 242509785, "sha256": "3517d4360cada6114a848d06b72aeb16e0449a7c2db9680bd90276eb5ba2b7cb", "sha1": "a794b88a2e33727b889f33e476e4cf818479bb32"}
+    }
+  }
+}

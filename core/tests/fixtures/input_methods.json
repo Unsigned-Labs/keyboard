@@ -1,9 +1,10 @@
 {
   "in.unsigned.input.as.latin": {
     "input_method": {
-      "dictionary": null,
+      "dictionary": "in.unsigned.dictionary.as.latin",
       "layout": "in.unsigned.layout.qwerty",
       "name": "অসমীয়া (Latin)",
+      "secondary_dictionaries": ["in.unsigned.dictionary.en"],
       "short_label": "AS",
       "transliteration": null
     },
@@ -36,9 +37,10 @@
   },
   "in.unsigned.input.bn.latin": {
     "input_method": {
-      "dictionary": null,
+      "dictionary": "in.unsigned.dictionary.bn.latin",
       "layout": "in.unsigned.layout.qwerty",
       "name": "বাংলা (Latin)",
+      "secondary_dictionaries": ["in.unsigned.dictionary.en"],
       "short_label": "BN",
       "transliteration": null
     },
@@ -89,9 +91,10 @@
   },
   "in.unsigned.input.hi.latin": {
     "input_method": {
-      "dictionary": null,
+      "dictionary": "in.unsigned.dictionary.hi.latin",
       "layout": "in.unsigned.layout.qwerty",
       "name": "हिन्दी (Latin)",
+      "secondary_dictionaries": ["in.unsigned.dictionary.en"],
       "short_label": "HI",
       "transliteration": null
     },

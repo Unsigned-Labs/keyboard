@@ -1,0 +1,15 @@
+{
+  "description": "Spelling keys written into each romanized dictionary pack (manifest dictionary.spelling_key, see docs/packs.md). Two Latin spellings with the same key count as the same word for suggestions and autocorrect, so the rules only merge spellings people use for the same sound (vowel length written doubled, ph/f, w/v, z/j, the Assamese x/s/ch sound) and keep apart what tells words apart (aspiration, a/o, e/i). Rules apply in order to the lower-cased word; repeated letters collapse after each rule. Checked on the Aksharantar validation split and the review sheets, never on the test split.",
+  "as": {
+    "collapse_repeats": true,
+    "rules": [["ee", "i"], ["oo", "u"], ["ph", "f"], ["z", "j"], ["chh", "s"], ["ch", "s"], ["sh", "s"], ["x", "s"]]
+  },
+  "bn": {
+    "collapse_repeats": true,
+    "rules": [["ee", "i"], ["oo", "u"], ["ph", "f"], ["z", "j"], ["bh", "v"], ["sh", "s"]]
+  },
+  "hi": {
+    "collapse_repeats": true,
+    "rules": [["ee", "i"], ["oo", "u"], ["ph", "f"], ["z", "j"], ["w", "v"]]
+  }
+}

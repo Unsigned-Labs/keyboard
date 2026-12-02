@@ -41,7 +41,7 @@ use std::fmt::{Display, Formatter};
 
 use serde::{Deserialize, Serialize};
 
-pub use combined::{Dictionary, DictionaryFlag, DictionaryOptions, WordApostrophe};
+pub use combined::{Dictionary, DictionaryFlag, DictionaryOptions, SpellingKey, WordApostrophe};
 pub use content::{KaomojiCategory, KaomojiList, NumberingData};
 pub use emoji::{EmojiAnnotations, EmojiCatalog, EmojiEntry, EmojiGroup};
 pub use layout::{
@@ -159,6 +159,11 @@ pub struct InputMethod {
     /// Word list for suggestions and ranking. Optional at run time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dictionary: Option<String>,
+    /// Word lists of other languages in the same script that people mix in (English words in
+    /// romanized Hindi). Their words are accepted as typed, never autocorrected, and complete
+    /// after the style's own words. Optional at run time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secondary_dictionaries: Vec<String>,
     /// Words always written with capitals (English `I`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub capitalized_words: Vec<String>,
@@ -395,6 +400,17 @@ impl Manifest {
         }
         if let Some(d) = &method.dictionary {
             parts.push(("dictionary", d, true));
+        }
+        if method.secondary_dictionaries.len() > 4 {
+            return Err(ValidationError::new("input_method.secondary_dictionaries", "can list at most 4 word lists"));
+        }
+        let secondary: Vec<String> =
+            (0..method.secondary_dictionaries.len()).map(|i| format!("secondary_dictionaries[{i}]")).collect();
+        for (i, id) in method.secondary_dictionaries.iter().enumerate() {
+            if method.dictionary.as_deref() == Some(id.as_str()) || method.secondary_dictionaries[..i].contains(id) {
+                return Err(ValidationError::new(format!("input_method.{}", secondary[i]), "lists a word list twice"));
+            }
+            parts.push((secondary[i].as_str(), id, true));
         }
         for (field, id, optional) in parts {
             let path = format!("input_method.{field}");

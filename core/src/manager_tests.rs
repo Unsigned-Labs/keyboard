@@ -284,6 +284,29 @@ fn a_required_version_out_of_range_is_refused() {
 }
 
 #[test]
+fn a_secondary_word_list_must_be_a_word_list_in_the_same_script() {
+    let manager = bundled();
+    let other_script = edited("org.example.input.roman", |m| {
+        m.id = "org.example.input.roman.bad".into();
+        m.requires.push(Requirement { id: "org.example.dictionary.toy".into(), version: "^1.0.0".into(), optional: true });
+        m.input_method.as_mut().unwrap().secondary_dictionaries = vec!["org.example.dictionary.toy".into()];
+    });
+    assert_eq!(
+        manager.plan_import(&other_script).unwrap_err(),
+        "Romanized (fixture) can't be used: the secondary word list org.example.dictionary.toy is in another script"
+    );
+    let not_a_list = edited("org.example.input.roman", |m| {
+        m.id = "org.example.input.roman.bad".into();
+        m.requires.push(Requirement { id: "org.example.kaomoji".into(), version: "^1.0.0".into(), optional: true });
+        m.input_method.as_mut().unwrap().secondary_dictionaries = vec!["org.example.kaomoji".into()];
+    });
+    assert_eq!(
+        manager.plan_import(&not_a_list).unwrap_err(),
+        "Romanized (fixture) can't be used: org.example.kaomoji isn't a word list"
+    );
+}
+
+#[test]
 fn an_input_method_whose_parts_do_not_fit_is_refused() {
     let manager = bundled();
     let bytes = edited("org.example.input.toy", |m| {

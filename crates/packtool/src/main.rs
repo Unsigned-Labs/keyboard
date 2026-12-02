@@ -282,7 +282,7 @@ mod tests {
         let out_arg = out.to_string_lossy().into_owned();
         run(&args(&["build", &out_arg, "--platform", "linux", "--packs", &fixtures])).unwrap();
         let index: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
-        assert_eq!((index.platform.as_str(), index.packs.len()), ("linux", 6));
+        assert_eq!((index.platform.as_str(), index.packs.len()), ("linux", 8));
         run(&args(&["check", &fixtures])).unwrap();
         // The old positional form is not accepted.
         assert!(run(&args(&["build", &fixtures, &out_arg, "--platform", "linux"])).unwrap_err().starts_with("usage: "));

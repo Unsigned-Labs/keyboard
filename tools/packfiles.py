@@ -64,14 +64,20 @@ def update_pack(pack_dir: Path, files: dict, **sections) -> None:
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def combined(words: dict, tag: str, description: str, offensive=frozenset()) -> tuple:
+def combined(words: dict, tag: str, description: str, offensive=frozenset(), bigrams=None) -> tuple:
     """An AOSP combined word list for {word: count}, most frequent first, and the manifest's
-    frequency_scale (natural-log units per f step; the largest count gets f=255)."""
+    frequency_scale (natural-log units per f step; the largest count gets f=255). Optional
+    `bigrams` ({word: {next word: count}}) are written under their first word, most frequent first."""
     scale = math.log(max(max(words.values()), 2)) / 255.0
+
+    def f(count):
+        return min(255, math.floor(math.log(max(count, 1)) / scale + 0.5))
+
     lines = [f"dictionary=main:{tag},locale={tag},description={description.replace(',', ' ')},version=1"]
     for word, count in sorted(words.items(), key=lambda item: (-item[1], item[0])):
-        f = min(255, math.floor(math.log(max(count, 1)) / scale + 0.5))
-        lines.append(f" word={word},f={f}" + (",possibly_offensive=true" if word in offensive else ""))
+        lines.append(f" word={word},f={f(count)}" + (",possibly_offensive=true" if word in offensive else ""))
+        for following, pair in sorted((bigrams or {}).get(word, {}).items(), key=lambda item: (-item[1], item[0])):
+            lines.append(f"  bigram={following},f={f(pair)}")
     return ("\n".join(lines) + "\n").encode("utf-8"), scale
 
 
