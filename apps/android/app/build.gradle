@@ -4,8 +4,10 @@ plugins {
 }
 
 def keystorePropertiesFile = rootProject.file("keystore.properties")
+def forceUnsigned = providers.gradleProperty('unsignedRelease').isPresent()
+def useReleaseKeystore = keystorePropertiesFile.exists() && !forceUnsigned
 def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
+if (useReleaseKeystore) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
@@ -50,7 +52,7 @@ android {
             storePassword "android"
         }
         release {
-            if (keystorePropertiesFile.exists()) {
+            if (useReleaseKeystore) {
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']
                 storeFile file(keystoreProperties['storeFile'])
@@ -64,8 +66,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Without keystore.properties the release APK is left unsigned, to be signed elsewhere.
-            if (keystorePropertiesFile.exists()) {
+            // Without keystore.properties (or with -PunsignedRelease), the release APK is left unsigned, to be signed elsewhere.
+            if (useReleaseKeystore) {
                 signingConfig signingConfigs.release
             }
         }
