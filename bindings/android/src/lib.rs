@@ -438,6 +438,16 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_directEdit(
     }
 }
 
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_gesture(mut env: JNIEnv, _class: JClass, id: JString, request: JString) -> jstring {
+    let id = string(&mut env, &id);
+    let request = string(&mut env, &request);
+    match state().engine.gesture(&id, &request) {
+        Ok(json) => java_string(&mut env, &json),
+        Err(message) => { let _ = env.throw_new("java/lang/IllegalArgumentException", message); std::ptr::null_mut() }
+    }
+}
+
 /// The layout projection with CLDR digits, or null.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_layout(mut env: JNIEnv, _class: JClass, id: JString) -> jstring {

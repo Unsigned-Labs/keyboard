@@ -106,7 +106,7 @@ The supplement cannot introduce a word, pair or flag: each count must be positiv
 
 Theme manifests declare light/dark appearance. DTCG color tokens use sRGB components/alpha and may alias other tokens. Android maps `md.sys.color.*` and `keyboard.*` roles to the view; see bundled light/dark packs for the full set. Cyclic/unresolved aliases are errors. Emoji groups use Unicode group IDs (for example `smileys_emotion` and `people_body`); group labels are Android UI strings. Annotation packs add language-specific names/search keywords. Emoji-test keycap `#` is content, not a comment.
 
-Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
+Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
 
 ### Authored themes
 

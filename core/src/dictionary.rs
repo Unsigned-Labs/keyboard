@@ -73,6 +73,10 @@ impl Dictionary {
         self.words.len()
     }
 
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (&str, u64)> {
+        self.words.iter().map(|(word, count)| (word.as_str(), *count))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.words.is_empty()
     }

@@ -123,6 +123,11 @@ impl PackStore {
         self.inner.layout(id)
     }
 
+    #[wasm_bindgen(js_name = gesture)]
+    pub fn gesture(&self, id: &str, request: &str) -> Result<String, JsValue> {
+        self.inner.gesture(id, request).map_err(error)
+    }
+
     #[wasm_bindgen(js_name = directEdit)]
     pub fn direct_edit(&self, id: &str, before: &str, context: &str, input: &str, backspace: bool) -> Result<String, JsValue> {
         self.inner.direct_edit(id, before, context, input, backspace).map_err(error)

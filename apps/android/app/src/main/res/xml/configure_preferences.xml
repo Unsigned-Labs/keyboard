@@ -113,6 +113,16 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/swipe_title" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat android:key="swipe_typing" android:title="@string/swipe_enable"
+            android:summary="@string/swipe_summary" android:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="swipe_trail" android:title="@string/swipe_trail"
+            android:defaultValue="true" android:dependency="swipe_typing" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="swipe_sensitivity" android:title="@string/swipe_sensitivity"
+            android:defaultValue="100" android:max="150" app:min="50" app:seekBarIncrement="10" app:showSeekBarValue="true"
+            android:dependency="swipe_typing" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/settings_keys" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             android:key="number_row"

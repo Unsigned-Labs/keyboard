@@ -76,6 +76,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         fun onEmojiKey()
         fun onArrowKey(direction: String)
         fun onClipChip()
+        fun onGesture(request: String)
     }
 
     /** A toolbar button: [icon] is a drawable resource tinted with the key text colour. */
@@ -128,6 +129,43 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val preview = KeyPopup(this)
     private var keyPreview = true
     private var gestureDelete = true
+    private var swipeTyping = false
+    private var swipeTrail = true
+    private var swipeSensitivity = 1f
+    private var stroke: GestureStroke? = null
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    fun setSwipeTyping(enabled: Boolean, trail: Boolean, sensitivity: Int) {
+        cancelPress()
+        swipeTyping = enabled
+        swipeTrail = trail
+        swipeSensitivity = sensitivity.coerceIn(50, 150) / 100f
+    }
+
+    fun cancelGesture() { cancelPress(); invalidate() }
+
+    private fun letter(key: ComputedKey): Boolean = key.key.action == null &&
+        gestureLetter(key.key.outputFor(isShifted || capsLock)) != null
+
+    private fun finishGesture(gesture: GestureStroke) {
+        val keys = org.json.JSONArray()
+        computedKeys.filter(::letter).forEach { key ->
+            keys.put(org.json.JSONObject().put("text", gestureLetter(key.key.outputFor(isShifted || capsLock))).put("x", key.bounds.left)
+                .put("y", key.bounds.top).put("width", key.bounds.width()).put("height", key.bounds.height()))
+        }
+        val points = org.json.JSONArray()
+        gesture.points.forEach { p -> points.put(org.json.JSONObject().put("x", p.x).put("y", p.y)
+            .put("time_ms", p.time - gesture.points.first().time)) }
+        val casing = when { capsLock -> "upper"; isShifted -> "title"; else -> "lower" }
+        stroke = null
+        listener?.onGesture(org.json.JSONObject().put("keys", keys).put("points", points).put("limit", 8)
+            .put("sensitivity", swipeSensitivity).put("case", casing).put("block_offensive", true).toString())
+        if (isShifted) { isShifted = false; autoShifted = false; updateLayout() }
+    }
     private var spaceCursor = true
     private var cursorSteps: Int? = null
     private val cursorStep = 12 * context.resources.displayMetrics.density
@@ -478,6 +516,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var splitMode = false
 
     fun setGeometry(percent: Int, split: Boolean) {
+        cancelPress()
         heightPercent = percent
         splitMode = split
         requestLayout()
@@ -492,6 +531,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        cancelPress()
         updateLayout()
     }
 
@@ -527,6 +567,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             val shadow = RectF(key.bounds).apply { top += 4f; bottom += 4f }
             canvas.drawRoundRect(shadow, 12f, 12f, shadowPaint)
             drawKey(canvas, key, key == pressedKey)
+        }
+        stroke?.takeIf { it.active && swipeTrail }?.points?.let { points ->
+            trailPaint.color = colorScheme.textPrimary
+            trailPaint.strokeWidth = 3f * resources.displayMetrics.density
+            for (i in 1 until points.size) canvas.drawLine(points[i-1].x, points[i-1].y, points[i].x, points[i].y, trailPaint)
         }
     }
 
@@ -859,6 +904,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                cancelPress()
                 if (event.y < stripHeight) {
                     when {
                         toggleCell?.contains(event.x, event.y) == true -> activateStripCell(TOGGLE_ID)
@@ -870,6 +916,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 }
                 val key = computedKeys.find { it.bounds.contains(event.x, event.y) } ?: return true
                 pressedKey = key
+                if (swipeTyping && !showingSymbols && activeLayout.role == LayoutRole.LETTERS &&
+                    activeLayout.input == LayoutInput.LATIN && letter(key) &&
+                    !(context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled) {
+                    stroke = GestureStroke(event.x, event.y, event.eventTime, key.bounds.width(), swipeSensitivity, longPressDelay)
+                }
                 longPressFired = false
                 downX = event.x
                 deleteRepeats = 0
@@ -895,6 +946,16 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 val key = pressedKey ?: return true
+                val gesture = stroke
+                if (gesture != null && !longPressFired && !popup.isShowing) {
+                    for (i in 0 until event.historySize) gesture.add(event.getHistoricalX(i), event.getHistoricalY(i), event.getHistoricalEventTime(i))
+                    if (gesture.add(event.x, event.y, event.eventTime)) {
+                        handler.removeCallbacks(longPress)
+                        preview.dismiss()
+                        invalidate()
+                        return true
+                    }
+                }
                 if (popup.isShowing) popup.select(event.x, event.y, key.bounds.bottom + key.bounds.height())
                 else if (key.key.action == KeyAction.DELETE && gestureDelete && deleteRepeats == 0) trackDeleteSwipe(event.x)
                 else if (key.key.action == KeyAction.SPACE && spaceCursor && !longPressFired) trackCursorSlide(event.x)
@@ -906,6 +967,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val key = pressedKey
                 pressedKey = null
                 preview.dismiss()
+                val gesture = stroke
+                stroke = null
+                if (gesture?.cancelled == true) { invalidate(); return true }
+                if (gesture != null && !longPressFired && gesture.add(event.x, event.y, event.eventTime)) {
+                    if (event.x in 0f..width.toFloat() && event.y in stripHeight..height.toFloat()) finishGesture(gesture)
+                    invalidate()
+                    return true
+                }
+                if (gesture?.cancelled == true) { invalidate(); return true }
                 if (cursorSteps != null) {
                     cursorSteps = null
                     listener?.onCursorMoveEnd()
@@ -937,6 +1007,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 cancelPress()
                 invalidate()
             }
+            MotionEvent.ACTION_POINTER_DOWN -> { cancelPress(); invalidate() }
         }
         return true
     }
@@ -1033,6 +1104,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
 
     private fun cancelPress() {
+        stroke = null
         if (cursorSteps != null) listener?.onCursorMoveEnd()
         cursorSteps = null
         if (swipeWords >= 0) listener?.onDeleteSwipeEnd(false)
