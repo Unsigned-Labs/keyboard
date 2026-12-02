@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use jni::objects::{JByteArray, JClass, JObjectArray, JString};
-use jni::sys::{jint, jstring};
+use jni::sys::{jboolean, jint, jstring};
 use jni::JNIEnv;
 use serde::de::{Error, IgnoredAny, SeqAccess, Visitor};
 use serde::Deserialize;
@@ -16,7 +16,61 @@ use transliterator::resources::{
     bundle::bundle_report, compare_versions, InputMethodModule, LanguageIdentity,
 };
 use transliterator::{CandidateKind, CandidateModel, Dictionary, Pack, PackStore};
+use unicode_segmentation::GraphemeCursor;
 use unsigned_resource_format::LayoutInput;
+
+/// Return UTF-16 units for InputConnection, or -1 if more left context is needed.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_backspaceLength(
+    mut env: JNIEnv,
+    _class: JClass,
+    before: JString,
+    complete: jboolean,
+) -> jint {
+    let text = string(&mut env, &before);
+    backspace_utf16_len(&text, complete != 0)
+}
+
+fn backspace_utf16_len(text: &str, complete: bool) -> i32 {
+    if text.is_empty() {
+        return 0;
+    }
+    // Offset the chunk by one imaginary byte if the real prefix is unknown.
+    // GraphemeCursor then refuses boundaries it cannot prove from this suffix.
+    let start = usize::from(!complete);
+    let end = text.len() + start;
+    match GraphemeCursor::new(end, end, true).prev_boundary(text, start) {
+        Ok(Some(boundary)) => text[boundary - start..].encode_utf16().count() as jint,
+        _ => -1,
+    }
+}
+
+#[cfg(test)]
+mod backspace_tests {
+    use super::backspace_utf16_len;
+
+    #[test]
+    fn removes_one_extended_grapheme_in_utf16_units() {
+        for cluster in ["👍🏽", "👩‍💻", "🇮🇳", "1️⃣", "e\u{301}", "ক্ষা", "क्ष", "क्‍ष"]
+        {
+            let text = format!("x{cluster}");
+            assert_eq!(
+                backspace_utf16_len(&text, true),
+                cluster.encode_utf16().count() as i32
+            );
+        }
+        assert_eq!(backspace_utf16_len("", true), 0);
+    }
+
+    #[test]
+    fn requests_more_context_only_when_the_boundary_is_uncertain() {
+        assert_eq!(backspace_utf16_len("x👍🏽", false), 4);
+        assert_eq!(backspace_utf16_len("👍🏽", false), -1);
+        assert_eq!(backspace_utf16_len("🇮🇮🇮", false), -1);
+        assert_eq!(backspace_utf16_len("x🇮🇮🇮", true), 2);
+        assert_eq!(backspace_utf16_len("x🇮🇮", true), 4);
+    }
+}
 
 #[derive(Default)]
 struct EngineState {

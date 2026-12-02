@@ -30,6 +30,26 @@ internal fun editorAllowsSuggestions(inputType: Int): Boolean {
     }
 }
 
+internal data class EditorKeyAction(val id: Int, val label: Int, val customLabel: String? = null)
+
+internal fun editorKeyAction(options: Int, actionId: Int = 0, actionLabel: CharSequence? = null): EditorKeyAction? {
+    if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+    if (actionId != 0 && !actionLabel.isNullOrBlank()) {
+        return EditorKeyAction(actionId, R.string.key_enter, actionLabel.toString())
+    }
+    val id = options and EditorInfo.IME_MASK_ACTION
+    val label = when (id) {
+        EditorInfo.IME_ACTION_GO -> R.string.key_go
+        EditorInfo.IME_ACTION_SEARCH -> R.string.key_search
+        EditorInfo.IME_ACTION_SEND -> R.string.key_send
+        EditorInfo.IME_ACTION_NEXT -> R.string.key_next
+        EditorInfo.IME_ACTION_DONE -> R.string.key_done
+        EditorInfo.IME_ACTION_PREVIOUS -> R.string.key_previous
+        else -> return null
+    }
+    return EditorKeyAction(id, label)
+}
+
 internal fun acceptsTransliteration(text: String, alphabet: String, hasComposition: Boolean): Boolean =
     text.isNotEmpty() && text.all { it in alphabet } &&
         (hasComposition || (text.first() != '\'' && text.first() != '’'))

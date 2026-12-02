@@ -16,6 +16,7 @@ unsigned-resource-format = { path = "../../crates/resource-format" }
 jni = "0.21"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["raw_value"] }
+unicode-segmentation = "=1.13.3"
 
 [profile.release]
 opt-level = "z"

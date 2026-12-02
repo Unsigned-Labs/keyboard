@@ -28,6 +28,8 @@ object Engine {
 
     external fun inputAlphabet(transliterationId: String): String
 
+    external fun backspaceLength(before: String, complete: Boolean): Int
+
     /** Ranked candidates as a JSON array of {text, kind}; the first is what space commits. */
     external fun candidates(inputMethodId: String, input: String, limit: Int): String
 

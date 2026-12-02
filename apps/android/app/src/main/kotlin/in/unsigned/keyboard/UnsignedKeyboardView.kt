@@ -1,15 +1,18 @@
 package `in`.unsigned.keyboard
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -19,9 +22,14 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import `in`.unsigned.keyboard.layout.ComputedKey
 import `in`.unsigned.keyboard.layout.KeyAction
 import `in`.unsigned.keyboard.layout.KeyboardLayout
@@ -61,6 +69,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var inputMethodLabel = "🌐"
     private var inputMethods: List<InputMethodInfo> = emptyList()
     private var currentInputMethodId: String? = null
+    private var enterLabel: String? = null
 
     private var candidates: List<String> = emptyList()
     private var candidateCells: List<Pair<RectF, Int>> = emptyList()
@@ -73,7 +82,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var computedKeys = listOf<ComputedKey>()
-    private var layoutEngine: LayoutEngine? = null
+
     private var pressedKey: ComputedKey? = null
     private var longPressFired = false
 
@@ -117,22 +126,69 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
     private val longPress = Runnable {
         val key = pressedKey ?: return@Runnable
-        when {
-            key.key.action == KeyAction.NEXT_INPUT_METHOD -> {
-                longPressFired = true
-                performHapticFeedback()
-                showInputMethodPicker()
+        longPressFired = performKeyLongClick(key)
+    }
+
+    private val accessibility = object : ExploreByTouchHelper(this) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            candidateAt(x, y)?.let { return CANDIDATE_ID_START + it }
+            return computedKeys.indexOfFirst { it.bounds.contains(x, y) }.takeIf { it >= 0 } ?: INVALID_ID
+        }
+
+        override fun getVisibleVirtualViews(ids: MutableList<Int>) {
+            for ((_, index) in candidateCells) ids.add(CANDIDATE_ID_START + index)
+            ids.addAll(computedKeys.indices)
+        }
+
+        override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
+            val candidate = id - CANDIDATE_ID_START
+            val key = computedKeys.getOrNull(id)
+            val bounds = key?.bounds ?: candidateCells.firstOrNull { it.second == candidate }?.first
+            if (bounds == null) {
+                // The framework may still query a removed target.
+                node.contentDescription = ""
+                node.setBoundsInParent(Rect())
+                node.isEnabled = false
+                node.isFocusable = false
+                return
             }
-            key.key.action == null && key.key.longPress.isNotEmpty() -> {
-                longPressFired = true
-                performHapticFeedback()
-                listener?.onText(key.key.longPress.first(), null)
+            node.contentDescription = if (key != null) accessibleLabel(key) else {
+                context.getString(R.string.key_suggestion, candidates[candidate])
+            }
+            node.className = "android.widget.Button"
+            node.setBoundsInParent(Rect().also(bounds::roundOut))
+            node.isClickable = true
+            node.addAction(AccessibilityActionCompat.ACTION_CLICK)
+            key?.let(::longClickLabel)?.let { label ->
+                node.isLongClickable = true
+                node.addAction(AccessibilityActionCompat(AccessibilityNodeInfo.ACTION_LONG_CLICK, label))
+            }
+        }
+
+        override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
+            if (action == AccessibilityNodeInfo.ACTION_CLICK && id >= CANDIDATE_ID_START) {
+                val index = id - CANDIDATE_ID_START
+                if (candidateCells.none { it.second == index }) return false
+                selectCandidate(index)
+                return true
+            }
+            val key = computedKeys.getOrNull(id) ?: return false
+            return when (action) {
+                AccessibilityNodeInfo.ACTION_CLICK -> {
+                    performHapticFeedback()
+                    playSoundEffect()
+                    activateKey(key)
+                    true
+                }
+                AccessibilityNodeInfo.ACTION_LONG_CLICK -> performKeyLongClick(key)
+                else -> false
             }
         }
     }
 
     init {
         applyColorScheme()
+        ViewCompat.setAccessibilityDelegate(this, accessibility)
     }
 
     fun setOnKeyboardActionListener(listener: Listener) {
@@ -141,6 +197,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     /** Show a layout pack's first page. */
     fun setLayout(layout: KeyboardLayout, inputMethodLabel: String) {
+        clearVirtualFocus()
+        cancelPress()
         val heightChanged = layout.maxRows != this.layout.maxRows
         this.layout = layout
         this.inputMethodLabel = inputMethodLabel
@@ -157,28 +215,38 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         currentInputMethodId = currentId
     }
 
+    fun setEnterLabel(label: String?) {
+        enterLabel = label
+        accessibility.invalidateRoot()
+        invalidate()
+    }
+
     /** Suggestions for the word being typed. */
     fun setCandidates(list: List<String>) {
+        if (list == candidates) return
+        clearVirtualFocus(candidatesOnly = true)
         candidates = list
-        candidateCells = emptyList()
+        updateCandidateCells()
+        accessibility.invalidateRoot()
         invalidate()
     }
 
     fun setSuggestionStripVisible(visible: Boolean) {
         if (visible == showStrip) return
+        if (!visible) clearVirtualFocus(candidatesOnly = true)
         showStrip = visible
-        candidateCells = emptyList()
         requestLayout()
-        invalidate()
+        updateLayout()
     }
 
     fun setPrivacyState(active: Boolean, required: Boolean) {
+        if (active == incognito && required == incognitoRequired) return
+        if (active) clearVirtualFocus(candidatesOnly = true)
         val previousHeight = stripHeight
         incognito = active
         incognitoRequired = required
-        if (active) candidateCells = emptyList()
         if (stripHeight != previousHeight) requestLayout()
-        invalidate()
+        updateLayout()
     }
 
     fun setTheme(theme: KeyboardTheme) {
@@ -238,17 +306,18 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        layoutEngine = LayoutEngine(w, (h - stripHeight).toInt())
         updateLayout()
     }
 
     private fun updateLayout() {
-        val engine = layoutEngine ?: return
-        val page = activeLayout.page(pageId)
+        if (width == 0 || height == 0) return
         val top = stripHeight
-        computedKeys = engine.computeLayout(page, rowCount, isShifted || capsLock).map {
+        val engine = LayoutEngine(width, (height - top).toInt().coerceAtLeast(0))
+        computedKeys = engine.computeLayout(activeLayout.page(pageId), rowCount, isShifted || capsLock).map {
             it.copy(bounds = RectF(it.bounds).apply { offset(0f, top) })
         }
+        updateCandidateCells()
+        accessibility.invalidateRoot()
         invalidate()
     }
 
@@ -291,29 +360,40 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         }
     }
 
-    /** Lays candidates out left to right at their natural width, as many as fit. */
+    /** The strip and key geometry are computed before drawing or hit-testing either. */
+    private fun updateCandidateCells() {
+        if (incognito || !showStrip || width == 0) {
+            candidateCells = emptyList()
+            return
+        }
+        var x = 0f
+        candidateCells = buildList {
+            for ((index, text) in candidates.withIndex()) {
+                val paint = if (index == 0) candidateBoldPaint else candidatePaint
+                val w = maxOf(paint.measureText(text) + 64f, width / 4f)
+                if (x + w > width && isNotEmpty()) continue
+                add(RectF(x, 0f, minOf(x + w, width.toFloat()), stripHeight) to index)
+                x += w
+            }
+        }
+    }
+
     private fun drawCandidates(canvas: Canvas) {
         if (incognito) {
             val y = stripHeight / 2f - (candidatePaint.descent() + candidatePaint.ascent()) / 2f
             canvas.drawText(context.getString(R.string.keyboard_incognito), width / 2f, y, candidatePaint)
             return
         }
-        if (!showStrip || candidates.isEmpty()) return
-        val cells = mutableListOf<Pair<RectF, Int>>()
-        var x = 0f
         val h = stripHeight
-        candidates.forEachIndexed { i, text ->
+        for ((cell, i) in candidateCells) {
             val paint = if (i == 0) candidateBoldPaint else candidatePaint
-            val w = maxOf(paint.measureText(text) + 64f, width / 4f)
-            if (x + w > width && cells.isNotEmpty()) return@forEachIndexed
-            val cell = RectF(x, 0f, minOf(x + w, width.toFloat()), h)
-            cells += cell to i
             val y = cell.centerY() - (paint.descent() + paint.ascent()) / 2
-            canvas.drawText(text, cell.centerX(), y, paint)
+            val save = canvas.save()
+            canvas.clipRect(cell)
+            canvas.drawText(candidates[i], cell.centerX(), y, paint)
+            canvas.restoreToCount(save)
             if (i > 0) canvas.drawRect(cell.left, h * 0.25f, cell.left + 2f, h * 0.75f, separatorPaint)
-            x += w
         }
-        candidateCells = cells
     }
 
     private fun pressedPaint(style: KeyVisualStyle): Paint {
@@ -328,17 +408,77 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private fun displayLabel(key: ComputedKey): String = when (key.key.action) {
         KeyAction.SHIFT -> if (capsLock) "⇪" else "⇧"
         KeyAction.NEXT_INPUT_METHOD -> inputMethodLabel
+        KeyAction.ENTER -> enterLabel ?: key.label
         else -> key.label
     }
 
+    private fun accessibleLabel(key: ComputedKey): String = when (key.key.action) {
+        KeyAction.SHIFT -> context.getString(when {
+            capsLock -> R.string.key_caps_lock_on
+            isShifted -> R.string.key_shift_on
+            else -> R.string.key_shift
+        })
+        KeyAction.DELETE -> context.getString(R.string.key_delete)
+        KeyAction.SPACE -> context.getString(R.string.key_space)
+        KeyAction.ENTER -> enterLabel ?: context.getString(R.string.key_enter)
+        KeyAction.SYMBOLS -> context.getString(if (showingSymbols) R.string.key_letters else R.string.key_symbols)
+        KeyAction.PAGE -> when (key.key.target) {
+            "symbols" -> context.getString(R.string.key_more_symbols)
+            "numbers" -> context.getString(R.string.key_numbers_and_symbols)
+            else -> key.label.ifBlank { context.getString(R.string.key_more_symbols) }
+        }
+        KeyAction.NEXT_INPUT_METHOD -> inputMethods.firstOrNull { it.id == currentInputMethodId }?.let {
+            context.getString(R.string.key_switch_style, it.name)
+        } ?: context.getString(R.string.key_options)
+        null -> key.label.ifBlank { key.key.outputFor(isShifted || capsLock).orEmpty() }
+    }
+
+    private fun longClickLabel(key: ComputedKey): String? = when (key.key.action) {
+        KeyAction.NEXT_INPUT_METHOD -> context.getString(R.string.key_options)
+        null -> key.key.longPress.firstOrNull()?.let { context.getString(R.string.key_alternate, it) }
+        else -> null
+    }
+
+    private fun clearVirtualFocus(candidatesOnly: Boolean = false) {
+        val id = accessibility.accessibilityFocusedVirtualViewId
+        if (id != ExploreByTouchHelper.INVALID_ID && (!candidatesOnly || id >= CANDIDATE_ID_START)) {
+            accessibility.getAccessibilityNodeProvider(this)?.performAction(
+                id, AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null
+            )
+        }
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+        accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+
+    private fun candidateAt(x: Float, y: Float): Int? =
+        candidateCells.firstOrNull { it.first.contains(x, y) }?.second
+
+    private fun selectCandidate(index: Int) {
+        performHapticFeedback()
+        listener?.onCandidateSelected(index)
+    }
+
+    private fun performKeyLongClick(key: ComputedKey): Boolean {
+        if (longClickLabel(key) == null) return false
+        performHapticFeedback()
+        if (key.key.action == KeyAction.NEXT_INPUT_METHOD) showInputMethodPicker()
+        else listener?.onText(key.key.longPress.first(), null)
+        return true
+    }
+
+    private fun activatesOnDown(key: ComputedKey) = when (key.key.action) {
+        KeyAction.DELETE, KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> true
+        else -> false
+    }
+
+    // The clickable targets are the virtual buttons, not the canvas view itself.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (event.y < stripHeight) {
-                    candidateCells.firstOrNull { it.first.contains(event.x, event.y) }?.let { (_, index) ->
-                        performHapticFeedback()
-                        listener?.onCandidateSelected(index)
-                    }
+                    candidateAt(event.x, event.y)?.let(::selectCandidate)
                     return true
                 }
                 val key = computedKeys.find { it.bounds.contains(event.x, event.y) } ?: return true
@@ -348,10 +488,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 playSoundEffect()
                 when (key.key.action) {
                     KeyAction.DELETE -> {
-                        listener?.onDelete()
+                        activateKey(key)
                         handler.postDelayed(repeatDelete, 400)
                     }
-                    KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> handleModifier(key)
+                    KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> activateKey(key)
                     else -> handler.postDelayed(longPress, 350)
                 }
                 invalidate()
@@ -361,15 +501,13 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 handler.removeCallbacks(longPress)
                 val key = pressedKey
                 pressedKey = null
-                if (key != null && !longPressFired && key.bounds.contains(event.x, event.y)) {
-                    handleTap(key)
+                if (key != null && !longPressFired && !activatesOnDown(key) && key.bounds.contains(event.x, event.y)) {
+                    activateKey(key)
                 }
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
-                handler.removeCallbacks(repeatDelete)
-                handler.removeCallbacks(longPress)
-                pressedKey = null
+                cancelPress()
                 invalidate()
             }
         }
@@ -383,8 +521,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 isShifted -> { capsLock = true; isShifted = false }
                 else -> isShifted = true
             }
-            KeyAction.PAGE -> pageId = key.key.target
+            KeyAction.PAGE -> {
+                clearVirtualFocus()
+                pageId = key.key.target
+            }
             KeyAction.SYMBOLS -> {
+                clearVirtualFocus()
                 showingSymbols = !showingSymbols
                 pageId = null
             }
@@ -393,7 +535,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         updateLayout()
     }
 
-    private fun handleTap(key: ComputedKey) {
+    private fun activateKey(key: ComputedKey) {
         val l = listener ?: return
         when (key.key.action) {
             null -> {
@@ -407,9 +549,21 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             }
             KeyAction.SPACE -> l.onSpace()
             KeyAction.ENTER -> l.onEnter()
-            KeyAction.NEXT_INPUT_METHOD -> l.onNextInputMethod()
-            else -> {}
+            KeyAction.NEXT_INPUT_METHOD -> if (inputMethods.isEmpty()) showInputMethodPicker() else l.onNextInputMethod()
+            KeyAction.DELETE -> l.onDelete()
+            KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> handleModifier(key)
         }
+    }
+
+    private fun cancelPress() {
+        handler.removeCallbacks(repeatDelete)
+        handler.removeCallbacks(longPress)
+        pressedKey = null
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelPress()
+        super.onDetachedFromWindow()
     }
 
     private fun showInputMethodPicker() {
@@ -477,5 +631,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         } catch (e: Exception) {
             // Same as vibration.
         }
+    }
+    private companion object {
+        const val CANDIDATE_ID_START = 100_000
     }
 }

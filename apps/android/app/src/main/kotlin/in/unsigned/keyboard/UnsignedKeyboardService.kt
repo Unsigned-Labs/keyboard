@@ -3,10 +3,12 @@ package `in`.unsigned.keyboard
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.preference.PreferenceManager
+import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.packs.InputMethodInfo
@@ -28,6 +30,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private var candidates: List<String> = emptyList()
     private var incognitoRequired = false
     private var fieldAllowsSuggestions = false
+    private var editorLayout: KeyboardLayout? = null
+    private var action: EditorKeyAction? = null
 
     private val prefs get() = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -54,9 +58,21 @@ class UnsignedKeyboardService : InputMethodService() {
         applyPreferences()
         composing.clear()
         val inputType = info?.inputType ?: InputType.TYPE_NULL
-        incognitoRequired = editorRequiresIncognito(inputType, info?.imeOptions ?: 0)
+        val imeOptions = info?.imeOptions ?: 0
+        incognitoRequired = editorRequiresIncognito(inputType, imeOptions)
         fieldAllowsSuggestions = editorAllowsSuggestions(inputType)
-        activate(prefs.getString(PREF_INPUT_METHOD, null) ?: legacyInputMethod(), remember = false)
+        action = editorKeyAction(imeOptions, info?.actionId ?: 0, info?.actionLabel)
+        keyboardView.setEnterLabel(action?.let { it.customLabel ?: getString(it.label) })
+        val temporaryLayout = EditorLayouts.forInputType(inputType)
+        editorLayout = temporaryLayout
+        if (temporaryLayout == null) {
+            activate(prefs.getString(PREF_INPUT_METHOD, null) ?: legacyInputMethod(), remember = false)
+        } else {
+            setCandidates(emptyList())
+            keyboardView.setInputMethods(emptyList(), null)
+            keyboardView.setLayout(temporaryLayout, "🌐")
+            updateSuggestionUi()
+        }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -93,7 +109,7 @@ class UnsignedKeyboardService : InputMethodService() {
     private val manualIncognito get() = prefs.getBoolean(PREF_INCOGNITO, false)
     private val incognito get() = isIncognito(manualIncognito, incognitoRequired)
     private val suggestionsEnabled
-        get() = !incognito && fieldAllowsSuggestions && prefs.getBoolean(PREF_SUGGESTIONS, true)
+        get() = editorLayout == null && !incognito && fieldAllowsSuggestions && prefs.getBoolean(PREF_SUGGESTIONS, true)
     private val english get() = inputMethod?.englishSuggestions == true
     private var englishDictionary: EnglishDictionary? = null
     private var personalWords = emptyList<String>()
@@ -120,6 +136,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Switch to an input method, falling back to the first enabled one. */
     private fun activate(id: String?, remember: Boolean = true) {
+        if (editorLayout != null) return
         finishComposing()
         val enabled = enabledInputMethods()
         val im = enabled.firstOrNull { it.id == id } ?: enabled.firstOrNull() ?: return
@@ -160,6 +177,10 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun typeText(text: String, afterConsonant: String?) {
         val ic = currentInputConnection ?: return
+        if (editorLayout != null) {
+            ic.commitText(text, 1)
+            return
+        }
         val transliteration = inputMethod?.transliterationId
 
         val hasComposition = composing.isNotEmpty()
@@ -196,14 +217,27 @@ class UnsignedKeyboardService : InputMethodService() {
             }
             return
         }
-        val selected = ic.getSelectedText(0)
-        if (!selected.isNullOrEmpty()) {
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
             ic.commitText("", 1)
-        } else {
-            val before = ic.getTextBeforeCursor(2, 0)
-            val count = if (before != null && before.length == 2 && Character.isSurrogatePair(before[0], before[1])) 2 else 1
-            ic.deleteSurroundingText(count, 0)
+            return
         }
+        var window = 128
+        while (true) {
+            val before = ic.getTextBeforeCursor(window, 0)?.toString() ?: break
+            if (before.isEmpty()) return
+            val clipped = before.length >= window
+            // A bounded editor response can start inside a surrogate pair.
+            val suffix = if (clipped && Character.isLowSurrogate(before[0])) before.drop(1) else before
+            val count = Engine.backspaceLength(suffix, !clipped)
+            if (count > 0) {
+                if (ic.deleteSurroundingText(count, 0)) return
+                break
+            }
+            if (!clipped || window >= MAX_DELETE_CONTEXT) break
+            window *= 2
+        }
+        // Remote/custom editors can refuse text queries or surrounding-text operations.
+        if (!ic.deleteSurroundingTextInCodePoints(1, 0)) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
     }
 
     /** Phonetic input shows its best transliteration. English stays verbatim until a tap. */
@@ -266,14 +300,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun enter() {
         finishComposing()
         val ic: InputConnection = currentInputConnection ?: return
-        val info = currentInputEditorInfo
-        val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-        val noEnterAction = info != null && (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        if (!noEnterAction && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
-            ic.performEditorAction(action)
-        } else {
-            ic.commitText("\n", 1)
-        }
+        val editorAction = action
+        if (editorAction != null) ic.performEditorAction(editorAction.id) else ic.commitText("\n", 1)
     }
 
     companion object {
@@ -282,5 +310,6 @@ class UnsignedKeyboardService : InputMethodService() {
         const val PREF_SUGGESTIONS = "suggestions"
         private const val ENGLISH_INPUT_METHOD = "in.unsigned.input.en"
         private const val CANDIDATE_LIMIT = 8
+        private const val MAX_DELETE_CONTEXT = 4096
     }
 }
