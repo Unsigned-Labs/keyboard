@@ -225,6 +225,7 @@ mod tests {
         assert!(!accepts_composition("3", true));
     }
 
+    #[cfg(feature = "pack-sources")]
     #[test]
     fn the_spell_checker_uses_the_latin_word_list_of_the_locales_language() {
         let mut store = PackStore::new();

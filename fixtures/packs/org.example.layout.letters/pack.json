@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "id": "org.example.layout.letters",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "Fixture letters",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "b54a228249d1e4d1da10916a0c1a35d21241abf33bc888d46ef6fc264f1e55e7",
+      "size": 851
+    }
+  ],
+  "layout": {
+    "input": "latin",
+    "role": "letters",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      },
+      "globe": {
+        "action": "next_input_method",
+        "label": "🌐"
+      }
+    }
+  }
+}

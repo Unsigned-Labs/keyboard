@@ -133,13 +133,14 @@ function copyExtensionFiles(browser) {
   });
 }
 
-// Bundled packs and their index.json from packtool, the one index builder every platform uses.
+// Bundled packs and their index.json from packtool, the one index builder every platform uses,
+// built from the default packs in $UNSIGNED_PACK_SOURCES (outside git; see docs/packs.md).
 function copyPacks(browser) {
   const dest = path.join(outputDir, browser, "packs");
   fs.removeSync(dest);
   execFileSync("cargo", [
     "run", "--quiet", "--release", "--manifest-path", path.join(rootDir, "..", "..", "crates", "packtool", "Cargo.toml"), "--",
-    "build", path.join(rootDir, "..", "..", "packs"), dest, "--platform", "extension",
+    "build", dest, "--platform", "extension",
   ], { stdio: "inherit" });
   fs.copySync(
     path.join(rootDir, "node_modules", "@unsigned", "transliterator-wasm", "transliterator_wasm_bg.wasm"),

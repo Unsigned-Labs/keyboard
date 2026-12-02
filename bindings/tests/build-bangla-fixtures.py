@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build the two real optional ZIP pairs for JNI/Node/WASM/device tests, outside the repo."""
+"""Build the two real optional ZIP pairs for JNI/Node/WASM/device tests, outside the repo, from the
+optional packs in $UNSIGNED_PACK_SOURCES (extras/)."""
 from pathlib import Path
 import hashlib
 import io
@@ -9,6 +10,9 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from packfiles import extra_packs  # noqa: E402
+
 output = Path(sys.argv[1]).resolve()
 output.mkdir(parents=True, exist_ok=True)
 assert ROOT not in output.parents, 'Keep generated verification archives outside the repository'
@@ -19,7 +23,7 @@ for style in ('jatiyo', 'unijoy'):
         pack_id = f'in.unsigned.{kind}.bn.{style}'
         target = output / (pack_id + '.zip')
         subprocess.run(['cargo', 'run', '--quiet', '--manifest-path', 'crates/packtool/Cargo.toml', '--',
-                        'zip', 'extras/packs/' + pack_id, str(target)], cwd=ROOT, check=True)
+                        'zip', str(extra_packs() / pack_id), str(target)], cwd=ROOT, check=True)
         data = target.read_bytes()
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             manifest = json.loads(archive.read('pack.json'))

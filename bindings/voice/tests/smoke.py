@@ -3,7 +3,8 @@
 
 No network calls and no substitute/fake decoder. Model weights must be obtained by
 server-side preparation, never by the keyboard. Output/build files belong outside Git.
-The licensed speech fixture is the pinned whisper.cpp submodule's samples/jfk.wav.
+The licensed speech fixture is samples/jfk.wav from the pinned whisper.cpp source that the
+CMake build fetches and checks (bindings/voice/deps.cmake).
 """
 import argparse
 import os
@@ -29,7 +30,7 @@ def main():
     subprocess.run([str(java / "javac"), "-d", str(classes),
                     str(root / "apps/android/app/src/main/java/in/unsigned/keyboard/voice/NativeWhisper.java"),
                     *map(str, Path(__file__).parent.glob("*.java"))], check=True)
-    with wave.open(str(root / "third_party/whisper.cpp/samples/jfk.wav"), "rb") as fixture:
+    with wave.open(str(out / "native/_deps/whisper-src/samples/jfk.wav"), "rb") as fixture:
         if (fixture.getnchannels(), fixture.getsampwidth(), fixture.getframerate()) != (1, 2, 16000):
             raise ValueError("Pinned speech fixture must be mono signed16 PCM at 16 kHz")
         pcm = out / "jfk.pcm"

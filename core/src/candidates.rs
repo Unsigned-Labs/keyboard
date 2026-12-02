@@ -372,13 +372,14 @@ impl CandidateModel {
     }
 }
 
-#[cfg(test)]
+/// Loose-spelling behaviour pinned to the real Assamese scheme (`--features pack-sources`).
+#[cfg(all(test, feature = "pack-sources"))]
 mod tests {
     use super::*;
     use crate::{TransliterationSchema, Transliterator};
 
     fn scheme(language: &str) -> TransliterationSchema {
-        let path = format!("{}/../packs/in.unsigned.transliteration.{language}/scheme.json", env!("CARGO_MANIFEST_DIR"));
+        let path = crate::testing::packs_dir().join(format!("in.unsigned.transliteration.{language}/scheme.json"));
         serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
     }
 

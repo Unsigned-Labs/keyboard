@@ -115,9 +115,10 @@ fn direct_edit_refuses_unbounded_context_and_inactive_layouts() {
     assert_eq!(crate::Engine::new().direct_edit("missing", "", "", "a", false).unwrap_err(), "layout is not active");
 }
 
+#[cfg(feature = "pack-sources")]
 fn optional_engine(style: &str) -> crate::Engine {
     let mut engine = crate::Engine::new();
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../extras/packs");
+    let dir = crate::testing::extras_dir();
     for kind in ["layout", "input"] {
         engine.add_imported(crate::testing::zip_dir(&dir.join(format!("in.unsigned.{kind}.bn.{style}")))).unwrap();
     }
@@ -125,6 +126,7 @@ fn optional_engine(style: &str) -> crate::Engine {
     engine
 }
 
+#[cfg(feature = "pack-sources")]
 fn positional(layout: &unsigned_resource_format::KeyboardLayout, key: &str) -> String {
     let (page, ch) = key.strip_prefix("ALT:").map_or(("base", key), |ch| ("altgr", ch));
     let base = "`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./";
@@ -145,6 +147,7 @@ fn positional(layout: &unsigned_resource_format::KeyboardLayout, key: &str) -> S
     row[row.len() - if ch == '`' { 4 } else { 3 }].output.clone().unwrap()
 }
 
+#[cfg(feature = "pack-sources")]
 #[test]
 fn optional_bangla_source_sequences_match_independent_oracles() {
     let fixture: serde_json::Value = serde_json::from_str(include_str!("../../bindings/tests/bangla-native-cases.json")).unwrap();
@@ -173,6 +176,7 @@ fn optional_bangla_source_sequences_match_independent_oracles() {
     assert_eq!(count, 87);
 }
 
+#[cfg(feature = "pack-sources")]
 #[test]
 fn optional_bangla_authoring_keeps_transforms_and_marker_keys() {
     for style in ["jatiyo", "unijoy"] {

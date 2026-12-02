@@ -1,0 +1,22 @@
+{
+  "format_version": 2,
+  "id": "org.example.theme.dark",
+  "kind": "theme",
+  "version": "1.0.0",
+  "name": "Fixture dark",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "tokens.json",
+      "sha256": "a91a8bb364b673352ad1d0d9d78867b36905a502ea27fbd018f5f097ea6bbb40",
+      "size": 4521
+    }
+  ],
+  "theme": {
+    "appearance": "dark"
+  }
+}

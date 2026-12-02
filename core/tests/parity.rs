@@ -23,9 +23,9 @@ fn zip_dir(dir: &std::path::Path) -> Vec<u8> {
     write_zip(&files).unwrap()
 }
 
-/// Every pack in the repo's packs/ through the same loader the apps use.
+/// Every default pack in `$UNSIGNED_PACK_SOURCES` through the same loader the apps use.
 fn bundled_store() -> PackStore {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packs");
+    let root = transliterator::format::sources::default_packs().unwrap_or_else(|e| panic!("{e}"));
     let mut manager = PackManager::new();
     for entry in std::fs::read_dir(&root).unwrap().flatten() {
         if entry.path().join(MANIFEST).is_file() {

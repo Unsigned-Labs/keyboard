@@ -1,6 +1,6 @@
 {
   "license": "LGPL-2.1-or-later (mapping examples); MIT (test harness)",
-  "attribution": "Examples independently transcribed from m17n-db ea13b5a7b3e5e66f98814435fedf74cc3723f247 MIM/bn-jatiya.mim (Ekushey 2026), MIM/bn-unijoy.mim (AIST 2005/2008). Full notices and COPYING in extras/packs/in.unsigned.layout.bn.{jatiyo,unijoy}.",
+  "attribution": "Examples independently transcribed from m17n-db ea13b5a7b3e5e66f98814435fedf74cc3723f247 MIM/bn-jatiya.mim (Ekushey 2026), MIM/bn-unijoy.mim (AIST 2005/2008). Full notices and COPYING in the optional packs in.unsigned.layout.bn.{jatiyo,unijoy} (pack sources extras/).",
   "cases": [
     {
       "name": "dead g f",

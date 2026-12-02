@@ -19,8 +19,8 @@ fn store() -> PackStore {
         "in.unsigned.input.bn.phonetic",
         "in.unsigned.input.hi.phonetic",
     ] {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../packs")
+        let dir = transliterator::format::sources::default_packs()
+            .unwrap_or_else(|e| panic!("{e}"))
             .join(id);
         let manifest: transliterator::format::Manifest =
             serde_json::from_slice(&std::fs::read(dir.join("pack.json")).unwrap()).unwrap();

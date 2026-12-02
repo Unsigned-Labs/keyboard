@@ -2,6 +2,11 @@ name: Build Android
 
 # Run by hand from the Actions tab. "debug" is signed with the public debug key in the repo (installs as
 # in.unsigned.keyboard.debug, next to the release). "release" is unsigned: download it and sign it yourself.
+#
+# Packs are not in the repository. The build needs a pack sources archive (made with
+# tools/archive-pack-sources.sh) at a URL you choose: give its URL and SHA-256 as the inputs below,
+# or set the repository variables UNSIGNED_PACK_SOURCES_URL and UNSIGNED_PACK_SOURCES_SHA256.
+# Without them the build stops at "Fetch pack sources" saying so (docs/packs.md).
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +14,14 @@ on:
         type: choice
         options: [debug, release]
         default: debug
+      pack_sources_url:
+        description: URL of a pack sources archive (tools/archive-pack-sources.sh); default the UNSIGNED_PACK_SOURCES_URL variable
+        type: string
+        default: ""
+      pack_sources_sha256:
+        description: SHA-256 of that archive; default the UNSIGNED_PACK_SOURCES_SHA256 variable
+        type: string
+        default: ""
 
 jobs:
   build:
@@ -20,8 +33,14 @@ jobs:
     steps:
       # Actions pinned to commit SHAs, not mutable tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
+
+      - name: Fetch pack sources
+        env:
+          URL: ${{ inputs.pack_sources_url || vars.UNSIGNED_PACK_SOURCES_URL }}
+          SHA256: ${{ inputs.pack_sources_sha256 || vars.UNSIGNED_PACK_SOURCES_SHA256 }}
+        run: |
+          dir=$(tools/fetch-pack-sources.sh "$URL" "$SHA256" "$RUNNER_TEMP/pack-sources")
+          echo "UNSIGNED_PACK_SOURCES=$dir" >> "$GITHUB_ENV"
 
       - name: Resolve short commit SHA
         id: meta

@@ -1,5 +1,8 @@
 name: Deploy Next.js site to Pages
 
+# Packs are not in the repository: set the repository variables UNSIGNED_PACK_SOURCES_URL and
+# UNSIGNED_PACK_SOURCES_SHA256 to a pack sources archive made with tools/archive-pack-sources.sh
+# (docs/packs.md). Without them the build stops at "Fetch pack sources" saying so.
 on:
   push:
     branches: ["main"]
@@ -24,6 +27,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Fetch pack sources
+        working-directory: .
+        env:
+          URL: ${{ vars.UNSIGNED_PACK_SOURCES_URL }}
+          SHA256: ${{ vars.UNSIGNED_PACK_SOURCES_SHA256 }}
+        run: |
+          dir=$(tools/fetch-pack-sources.sh "$URL" "$SHA256" "$RUNNER_TEMP/pack-sources")
+          echo "UNSIGNED_PACK_SOURCES=$dir" >> "$GITHUB_ENV"
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -59,6 +71,17 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The site's browser and Linux downloads are build outputs, copied by scripts/copy-assets.mjs.
+      # The Android APK is the signed release, which is not built here: its link stays dead
+      # until a signed APK is provided (docs/packs.md).
+      - name: Package the browser extension
+        working-directory: apps/extension
+        run: npm ci && npm run package
+
+      - name: Package the Linux engine
+        working-directory: apps/linux
+        run: ./build.sh && ./package.sh
 
       - name: Build with Next.js
         run: pnpm build

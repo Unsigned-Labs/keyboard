@@ -142,6 +142,34 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{fixture, fixture_ids};
+
+    #[test]
+    fn bindings_see_the_same_json_for_themes_removal_and_candidates() {
+        let mut engine = Engine::new();
+        for id in fixture_ids() {
+            engine.add_bundled(fixture(&id), id != "org.example.layout.letters").unwrap();
+        }
+        engine.set_state("").unwrap();
+        engine.rebuild();
+        assert_eq!(engine.layout_for_role("nonsense"), None);
+        let theme: serde_json::Value = serde_json::from_str(&engine.theme("dark").unwrap()).unwrap();
+        assert_eq!(theme["colors"]["md.sys.color.surface-container"], 0xFF111111_u32);
+        assert_eq!(engine.remove("org.example.kaomoji").unwrap(), "bundled");
+        assert_eq!(engine.kaomoji(), "[]");
+        let state: serde_json::Value = serde_json::from_str(&engine.state()).unwrap();
+        assert_eq!(state["removed"], json!(["org.example.kaomoji"]));
+        engine.restore("org.example.kaomoji").unwrap();
+        assert_eq!(engine.kaomoji(), r#"[{"id":"fixture","items":["(o_o)","(-_-)"]}]"#);
+        let candidates: serde_json::Value = serde_json::from_str(&engine.candidates("org.example.input.toy", "kaman", 1)).unwrap();
+        assert_eq!(candidates[0]["text"], "कमन");
+    }
+}
+
+/// The same JSON with the real default packs (`--features pack-sources`).
+#[cfg(all(test, feature = "pack-sources"))]
+mod source_tests {
+    use super::*;
     use crate::testing::{all_ids, pack};
 
     #[test]

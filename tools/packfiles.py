@@ -3,15 +3,45 @@ list (size, SHA-256) in step, and write AOSP combined word lists.
 
 `packtool hash <pack-dir>` does the same file-list update; this copy lets the Python tools run
 without a Rust toolchain.
+
+Pack sources live outside the repository, in the directory named by UNSIGNED_PACK_SOURCES
+(`default/` = bundled packs with catalog.json, `extras/` = optional packs); the generators write
+there. See docs/packs.md.
 """
 
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
-PACKS = REPO / "packs"
+ENV = "UNSIGNED_PACK_SOURCES"
+
+
+def pack_sources() -> Path:
+    """$UNSIGNED_PACK_SOURCES, checked like packtool checks it (same messages)."""
+    value = os.environ.get(ENV)
+    if not value:
+        raise SystemExit(f"{ENV} is not set: set it to the pack sources directory "
+                         "(the one containing default/catalog.json); see docs/packs.md")
+    root = Path(value)
+    if not (root / "default" / "catalog.json").is_file():
+        raise SystemExit(f"{ENV}={root} has no default/catalog.json: set it to the pack sources directory; "
+                         "see docs/packs.md")
+    return root
+
+
+def default_packs() -> Path:
+    """The packs every app build bundles."""
+    return pack_sources() / "default"
+
+
+def extra_packs() -> Path:
+    """Optional packs outside every default build."""
+    extras = pack_sources() / "extras"
+    if not extras.is_dir():
+        raise SystemExit(f"{ENV}={extras.parent} has no extras/ directory; see docs/packs.md")
+    return extras
 
 
 def update_pack(pack_dir: Path, files: dict, **sections) -> None:

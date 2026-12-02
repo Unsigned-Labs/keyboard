@@ -70,7 +70,7 @@ downloads. Prepared so far (local registry only; nothing is deployed):
 | `in.unsigned.voice.whisper.base` 1.0.0 | `ggml-base-q8_0.bin` | 81768585 | `c577b9a8…cbb7d9` | en |
 
 Source: Hugging Face `ggerganov/whisper.cpp` revision `5359861c739e955e79d9a303bcbc70fb988958b1`.
-These q8_0 files are byte-identical to `whisper-quantize` output from the pinned submodule
+These q8_0 files are byte-identical to `whisper-quantize` output from the pinned engine commit
 applied to the same revision's f16 files, so they are reproducible. Weights: OpenAI Whisper,
 MIT (`openai/whisper` revision `86098128c0b4f24f0e2aa2994de830614b474227` README: "code and
 model weights are released under the MIT License"); GGML conversion by the whisper.cpp
@@ -78,8 +78,10 @@ contributors (MIT). FUTO's voice models are not used (non-MIT licence).
 
 ## Engine
 
-`third_party/whisper.cpp` is a submodule pinned at `b028db2ee0a4cba654c1699b0f5400d515227365`
-(MIT; `git submodule update --init --recursive`). `bindings/voice` builds `libvoice_whisper.so`
+whisper.cpp (MIT) is not in the repository: CMake fetches its GitHub source archive for commit
+`b028db2ee0a4cba654c1699b0f5400d515227365` at build time and checks its SHA-256
+(`bindings/voice/deps.cmake`, the same lockfile style as `bindings/translate/deps.cmake`); a
+mismatch fails the build. `bindings/voice` builds `libvoice_whisper.so`
 for arm64-v8a, armeabi-v7a and x86_64 (NDK 27, minSdk 24) through Gradle/CMake, separate from
 the Rust JNI library. The full whisper.cpp MIT notice is in Settings → Third-party notices (`res/raw/third_party_notices.txt`).
 
@@ -153,8 +155,8 @@ JAVA_HOME=/path/to/jdk17 python3 bindings/voice/tests/smoke.py --model ggml-tiny
 cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
-`smoke.py` runs the real Java → JNI → whisper path on the host against the pinned
-`samples/jfk.wav` (silence, short input, invalid arguments/models, model regions inside a larger
+`smoke.py` runs the real Java → JNI → whisper path on the host against `samples/jfk.wav` from the
+fetched, hash-checked whisper.cpp source (silence, short input, invalid arguments/models, model regions inside a larger
 file, cancel and busy/close races); `DecodePcm.java` decodes arbitrary PCM the same way. Device
 helpers (outputs stay outside Git): `build-android-fixture.py` (decoder-boundary
 instrumentation) and `build-ime-injection.py`, an instrumentation that runs inside the **debug**
