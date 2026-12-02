@@ -8,6 +8,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EditorBehaviorTest {
+    // The core parity suite independently checks these pre-refactor projections against real packs.
+    private fun layoutFor(type: Int): `in`.unsigned.keyboard.layout.KeyboardLayout? {
+        val role = EditorLayouts.roleForInputType(type) ?: return null
+        val id = "in.unsigned.layout." + (if (role.isPad) "pad." else "") + role.id.replace('_', '-')
+        val fixtures = org.json.JSONObject(java.io.File("../../../core/tests/fixtures/android-layouts.json").readText())
+        return `in`.unsigned.keyboard.layout.KeyboardLayout.fromLayoutJson(id, fixtures.getJSONObject(id))
+    }
     @Test fun credentialAndAddressVariantsHaveFixedLatinLayouts() {
         val layouts = listOf(
             InputType.TYPE_TEXT_VARIATION_PASSWORD to ",",
@@ -18,13 +25,13 @@ class EditorBehaviorTest {
             InputType.TYPE_TEXT_VARIATION_URI to "/"
         )
         for ((variation, shortcut) in layouts) {
-            val keys = EditorLayouts.forInputType(InputType.TYPE_CLASS_TEXT or variation)!!.page(null).rows.flatMap { it.keys }
+            val keys = layoutFor(InputType.TYPE_CLASS_TEXT or variation)!!.page(null).rows.flatMap { it.keys }
             assertTrue(keys.any { it.output == "q" })
             assertTrue(keys.any { it.output == shortcut })
             assertTrue(keys.none { it.afterConsonant != null })
         }
-        assertNull(EditorLayouts.forInputType(InputType.TYPE_CLASS_TEXT))
-        assertNull(EditorLayouts.forInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
+        assertNull(layoutFor(InputType.TYPE_CLASS_TEXT))
+        assertNull(layoutFor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
     }
 
     @Test fun numberAndPhoneRowsMatchTheFieldFlags() {
@@ -38,7 +45,7 @@ class EditorBehaviorTest {
             InputType.TYPE_CLASS_PHONE to "$digits*#"
         )
         for ((type, expected) in cases) {
-            val keys = EditorLayouts.forInputType(type)!!.page(null).rows.flatMap { it.keys }
+            val keys = layoutFor(type)!!.page(null).rows.flatMap { it.keys }
             assertEquals(expected.map(Char::toString).toSet(), keys.mapNotNull { it.output }.toSet())
             assertEquals(setOf(KeyAction.DELETE, KeyAction.ENTER), keys.mapNotNull { it.action }.toSet())
         }

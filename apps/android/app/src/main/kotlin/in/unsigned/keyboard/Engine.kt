@@ -6,23 +6,31 @@ object Engine {
         System.loadLibrary("transliterator")
     }
 
-    /** Validate a portable bundle without installing it. */
-    external fun bundleReport(bytes: ByteArray): String
-
-    external fun inspectImport(bytes: ByteArray): String
-    external fun samePackContent(first: ByteArray, second: ByteArray): Boolean
-    external fun compareVersions(incoming: String, installed: String): Int
-
-    external fun beginStaging()
-    external fun stagePack(bytes: ByteArray): String
-    external fun validateStaging(changedIds: Array<String>)
-    external fun finishStaging(commit: Boolean)
+    external fun reset()
+    external fun addBundled(bytes: ByteArray, removable: Boolean): String
+    external fun addImported(bytes: ByteArray): String
+    external fun setState(json: String)
+    external fun state(): String
+    external fun rebuild()
+    external fun dependents(id: String): String
+    external fun setDisabled(id: String, disabled: Boolean)
+    external fun removePack(id: String): String
+    external fun restorePack(id: String)
+    external fun planImport(bytes: ByteArray): String
+    external fun importPacks(bytes: ByteArray, confirmed: Boolean): String
+    external fun importedBytes(id: String): ByteArray?
+    external fun inputMethodJson(id: String): String?
+    external fun layout(id: String): String?
+    external fun layoutForRole(role: String): String?
+    external fun theme(appearance: String): String?
+    external fun acceptsLatinComposition(text: String, composing: Boolean): Boolean
+    external fun latinCompose(id: String, typed: String, limit: Int): String
+    external fun spell(locale: String, text: String, limit: Int): String
 
     external fun listPacks(): String
 
     external fun packJson(id: String): String?
 
-    external fun missingDependencies(id: String): String
 
     external fun transliterate(transliterationId: String, input: String): String
 
@@ -37,7 +45,7 @@ object Engine {
     /** Whether a second space after [before] becomes a full stop. */
     external fun doubleSpaceFullStop(before: String): Boolean
     /** Whether [next] should be typed after a space because [before] ends with punctuation. */
-    external fun autospaceAfterPunctuation(before: String, next: String): Boolean
+    external fun autospaceAfterPunctuation(inputMethodId: String, before: String, next: String): Boolean
     /** UTF-16 lengths of up to [limit] successive word deletions back from the end of [before]. */
     external fun wordDeleteLengths(before: String, limit: Int): IntArray
     /** UTF-16 units of [count] grapheme clusters at the start of [text] ([forward]) or at its end. */

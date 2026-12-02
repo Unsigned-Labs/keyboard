@@ -531,14 +531,14 @@ class UnsignedKeyboardService : InputMethodService() {
         swipeAnchor = -1
         action = editorKeyAction(imeOptions, info?.actionId ?: 0, info?.actionLabel)
         keyboardView.setEnterLabel(action?.let { it.customLabel ?: getString(it.label) })
-        val temporaryLayout = EditorLayouts.forInputType(inputType)
+        val temporaryLayout = EditorLayouts.roleForInputType(inputType)?.let(PackRepository::roleLayout)
         editorLayout = temporaryLayout
         if (!suggestionsEnabled) {
             personalWords = emptyList()
             Engine.setPersonalWords("", emptyArray())
         }
         if (temporaryLayout == null) {
-            activate(prefs.getString(PREF_INPUT_METHOD, null) ?: legacyInputMethod(), remember = false)
+            activate(prefs.getString(PREF_INPUT_METHOD, null) ?: PackRepository.defaultInputMethod(), remember = false)
         } else {
             setCandidates(emptyList())
             keyboardView.setInputMethods(emptyList(), null)
@@ -618,10 +618,9 @@ class UnsignedKeyboardService : InputMethodService() {
     private val incognito get() = isIncognito(manualIncognito, incognitoRequired)
     private val suggestionsEnabled
         get() = editorLayout == null && !incognito && fieldAllowsSuggestions && prefs.getBoolean(PREF_SUGGESTIONS, true)
-    private val english get() = inputMethod?.englishSuggestions == true
-    private var englishDictionary: EnglishDictionary? = null
+    private val english get() = inputMethod?.latinSuggestions == true
     private var personalWords = emptyList<String>()
-    private val hasEnglishSuggestions get() = english && (englishDictionary != null || personalWords.isNotEmpty())
+    private val hasEnglishSuggestions get() = english && (inputMethod?.dictionaryId != null || personalWords.isNotEmpty())
 
     private fun toggleIncognito() {
         resetWordContext()
@@ -691,7 +690,6 @@ class UnsignedKeyboardService : InputMethodService() {
             PackRepository.typingMethods().firstOrNull { it.id == id && it.language != im.language }
         }
         layout = imLayout
-        englishDictionary = im.dictionaryId?.takeIf { english }?.let { PackRepository.englishDictionary(this, it) }
         personalWords = im.personalWordScope?.takeIf { suggestionsEnabled }?.let { scope ->
             runCatching { personalDictionary().words(scope) }.getOrDefault(emptyList())
         }.orEmpty()
@@ -713,7 +711,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun withDigitKeys(layout: KeyboardLayout): KeyboardLayout =
-        if (layout.id == EditorLayouts.PAD_ID) layout else {
+        if (layout.role.isPad) layout else {
             layout.withDigits(prefs.getBoolean(PREF_NUMBER_ROW, false), prefs.getBoolean(PREF_DIGIT_HINTS, true))
         }
 
@@ -748,14 +746,6 @@ class UnsignedKeyboardService : InputMethodService() {
         }
     }
 
-    /** Maps the language setting of versions before packs to the matching input method. */
-    private fun legacyInputMethod(): String = when (prefs.getString("language", null)) {
-        "hindi" -> "in.unsigned.input.hi.phonetic"
-        "bangla", "bengali" -> "in.unsigned.input.bn.phonetic"
-        "english" -> ENGLISH_INPUT_METHOD
-        else -> "in.unsigned.input.as.phonetic"
-    }
-
     private fun switchToNext() {
         val enabled = enabledInputMethods()
         if (enabled.isEmpty()) return
@@ -770,7 +760,7 @@ class UnsignedKeyboardService : InputMethodService() {
         lastSpaceAt = 0
         if (punctuationTyped && editorLayout == null && prefs.getBoolean(PREF_AUTOSPACE, false)) {
             val before = ic.getTextBeforeCursor(2, 0)?.toString()
-            if (before != null && Engine.autospaceAfterPunctuation(before, text)) ic.commitText(" ", 1)
+            if (before != null && Engine.autospaceAfterPunctuation(inputMethod?.id.orEmpty(), before, text)) ic.commitText(" ", 1)
         }
         punctuationTyped = false
         if (editorLayout != null) {
@@ -782,7 +772,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
         val hasComposition = composing.isNotEmpty()
         val canTransliterate = transliteration != null && acceptsTransliteration(text, alphabet, hasComposition)
-        val startsOrContinuesEnglish = (hasEnglishSuggestions || (english && secondaryMethod != null)) && suggestionsEnabled && acceptsEnglishComposition(text, hasComposition)
+        val startsOrContinuesEnglish = (hasEnglishSuggestions || (english && secondaryMethod != null)) && suggestionsEnabled && Engine.acceptsLatinComposition(text, hasComposition)
         if (canTransliterate || startsOrContinuesEnglish) {
             composing.append(text)
             showComposing(ic)
@@ -942,7 +932,7 @@ class UnsignedKeyboardService : InputMethodService() {
         val list = when {
             !suggestionsEnabled -> emptyList()
             english -> mergePersonalCandidates(
-                englishDictionary?.compose(typed, CANDIDATE_LIMIT) ?: listOf(typed),
+                JSONArray(Engine.latinCompose(im.id, typed, CANDIDATE_LIMIT)).let { json -> (0 until json.length()).map(json::getString) },
                 englishPersonalCandidates(typed, personalWords + learned), CANDIDATE_LIMIT, ignoreCase = true
             )
             else -> {
@@ -1131,7 +1121,6 @@ class UnsignedKeyboardService : InputMethodService() {
         const val PREF_INPUT_METHOD = "input_method"
         const val PREF_ENABLED = "enabled_input_methods"
         const val PREF_SUGGESTIONS = "suggestions"
-        private const val ENGLISH_INPUT_METHOD = "in.unsigned.input.en"
         private const val CANDIDATE_LIMIT = 8
         private const val MAX_DELETE_CONTEXT = 4096
         private const val CAPS_CONTEXT = 64

@@ -1,0 +1,25 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.input.as.latin",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "অসমীয়া (Latin)",
+  "language": "as",
+  "script": "Latn",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.layout.qwerty",
+      "version": "^1.0.0"
+    }
+  ],
+  "input_method": {
+    "name": "অসমীয়া (Latin)",
+    "short_label": "AS",
+    "layout": "in.unsigned.layout.qwerty"
+  }
+}

@@ -84,17 +84,22 @@ android {
     }
 }
 
-// Bundle the repo's language packs (modules/) as assets/packs.
-def copyPacks = tasks.register('copyPacks', Sync) {
-    from("${rootDir}/../../modules") {
-        include '**/*.json'
-    }
-    into "$buildDir/generated/packAssets/packs"
+// Build the same standard-format pack ZIPs and catalog as every other platform.
+def copyPacks = tasks.register('copyPacks', Exec) {
+    workingDir "${rootDir}/../.."
+    inputs.dir "${rootDir}/../../packs"
+    inputs.dir "${rootDir}/../../crates/packtool"
+    inputs.dir "${rootDir}/../../crates/resource-format"
+    outputs.dir "$buildDir/generated/packAssets/packs"
+    commandLine 'cargo', 'run', '--quiet', '--manifest-path', 'crates/packtool/Cargo.toml', '--',
+        'build', 'packs', "$buildDir/generated/packAssets/packs", '--platform', 'android'
 }
 tasks.named('preBuild') { dependsOn copyPacks }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // The real org.json for JVM unit tests (android.jar only has stubs).
+    testImplementation 'org.json:json:20240303'
     implementation 'androidx.core:core-ktx:1.12.0'
     implementation 'androidx.customview:customview:1.1.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'

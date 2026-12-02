@@ -1,0 +1,46 @@
+{
+  "'shit'": [
+    true,
+    false
+  ],
+  "Fucking": [
+    true,
+    false
+  ],
+  "ass": [
+    false,
+    false
+  ],
+  "bullshit": [
+    true,
+    false
+  ],
+  "crap": [
+    false,
+    false
+  ],
+  "damn": [
+    false,
+    false
+  ],
+  "fuck": [
+    true,
+    false
+  ],
+  "fucker": [
+    true,
+    false
+  ],
+  "hello": [
+    false,
+    false
+  ],
+  "motherfucker": [
+    true,
+    false
+  ],
+  "shit": [
+    true,
+    false
+  ]
+}

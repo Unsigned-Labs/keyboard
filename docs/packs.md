@@ -1,0 +1,129 @@
+# Authoring keyboard packs
+
+A pack is a **ZIP with `pack.json` and data files**. The same Rust loader validates and resolves packs on Android, Linux, the CLI, web and the extension. No executable code, legacy JSON imports, migrations, aliases, registry or signatures are supported in this version. A ZIP containing several pack ZIPs can install a complete typing style in one transaction.
+
+## Formats
+
+| Kind | Payload | Format |
+|---|---|---|
+| `keyboard_layout` | `layout.xml` | CLDR Keyboard 3.0 XML; manifest supplies platform frame keys |
+| `dictionary` | `words.combined` | AOSP LatinIME combined word list |
+| `emoji` | `emoji-test.txt` | Unicode emoji-test |
+| `emoji_annotations` | `annotations.json`, optional `annotationsDerived.json` | CLDR JSON |
+| `cldr_data` | `numberingSystems.json`, `numbers/<language>.json` | CLDR JSON |
+| `theme` | `tokens.json` | DTCG 2025.10 tokens, Material 3 color roles and `keyboard.*` tokens |
+| `transliteration` | `scheme.json` | Categorised rules; no standard preserves these ranking categories |
+| `input_method` | manifest only | A typing style combining a layout, optional transliteration and dictionary |
+| `kaomoji` | `kaomoji.json` | Categories of kaomoji |
+
+UI labels, translations of settings, rendering and typing behaviour belong in platform code. Content belongs in packs. Voice/model kinds are not implemented here.
+
+## Manifest
+
+Example manifest-only English input method (use your own reverse-DNS IDs for published packs):
+
+```json
+{
+  "format_version": 2,
+  "id": "org.example.input.english",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "English",
+  "language": "en",
+  "script": "Latn",
+  "license": "MIT",
+  "attribution": "Example author",
+  "engine": {"abi": 1},
+  "requires": [
+    {"id": "in.unsigned.layout.qwerty", "version": "^1.0.0"},
+    {"id": "in.unsigned.dictionary.en", "version": "^1.0.0", "optional": true}
+  ],
+  "input_method": {
+    "name": "English",
+    "short_label": "EN",
+    "layout": "in.unsigned.layout.qwerty",
+    "dictionary": "in.unsigned.dictionary.en",
+    "capitalized_words": ["I"],
+    "full_stop": ".",
+    "autospace_after": [".", ",", "?", "!", ":", ";"]
+  }
+}
+```
+
+- `id`: stable reverse-DNS identifier, lower-case letters/digits/`-`/`_` in dot-separated components; 3–128 bytes. No content-addressed IDs.
+- `version`: SemVer. `requires[].version` is a SemVer range. Required dependencies must be present, usable and compatible; optional word lists may be absent.
+- `language`: BCP 47 tag; `script`: ISO 15924 code. Supply both for language-specific packs, neither for neutral packs. Input-method output script must match its scheme/dictionary, and direct layouts cannot use a transliteration scheme.
+- `license`: SPDX expression. Include redistribution notices in attribution and/or payload files as required by your data source. App code being MIT does not relicense bundled data.
+- `engine.abi`: currently 1 for implemented kinds. Unsupported ABIs/kinds are refused.
+- `files`: each payload's `path`, lowercase SHA-256 and byte `size`. `packtool hash` refreshes existing entries. Every referenced payload must be listed; paths must be relative, without `..`, absolute paths or backslashes.
+- `name` is a display string, not a map. Unknown manifest fields are rejected.
+
+## Build, validate and bundle
+
+Run from the repository root (Rust toolchain required):
+
+```sh
+cargo run --manifest-path crates/packtool/Cargo.toml -- check packs
+cargo run --manifest-path crates/packtool/Cargo.toml -- hash packs/org.example.input.english
+cargo run --manifest-path crates/packtool/Cargo.toml -- zip packs/org.example.input.english english.zip
+cargo run --manifest-path crates/packtool/Cargo.toml -- build packs out/packs --platform android
+```
+
+`build` accepts `android`, `linux`, `web` and `extension`. It writes ZIPs and `index.json`, using `packs/catalog.json` for platform exclusions, the default method and unremovable IDs. The catalog is distribution policy, not a claim an imported manifest can make. Use `zip` for individual authored packs. Combine pack ZIPs with any ordinary ZIP utility; imports validate the entire proposed set before changing the live store. The web pack editor downloads this same ZIP-of-packs format and can open it again.
+
+## Layouts
+
+Use the bundled `packs/in.unsigned.layout.*` directories as working examples. The loader supports a validated CLDR Keyboard 3.0 subset: touch layers, keys, display labels, widths, gaps, long-press alternatives, layer switching and the supported consonant-following vowel transform. Unsupported transform syntax is refused, not silently ignored.
+
+Manifest `layout` has `input` (`latin` or `direct`), `role`, optional `numbering`, and a `frame` map. CLDR gap keys reserve positions for frame IDs; the manifest maps those IDs to platform actions (`shift`, `delete`, `enter`, `next_input_method`, `symbols`, `emoji`, `arrow`). Normal characters, space, long-press alternatives and layer switches stay in XML. The core projects the XML into the JSON layout renderers consume; clients must use returned page IDs/targets rather than assume names like `main` or `numbers`.
+
+Roles: `letters`, `symbols`, `numeric`, `numeric_signed`, `decimal`, `decimal_signed`, `tel`, `email`, `url`, `password`. Android maps editor InputType to a role, keeping numeric pads free of extra digit rows. Script digits are supplied by CLDR data unless overridden by the layout. The always-installed base Latin layout provides plain typing if all language packs are unavailable.
+
+## Dictionaries and ranking precision
+
+`words.combined` remains the vocabulary, flags and bigram source:
+
+```text
+dictionary=main:en,locale=en,description=Example,version=1
+ word=hello,f=255
+  bigram=there,f=128
+ word=there,f=128
+ word=example,f=10,possibly_offensive=true
+ word=typo,f=1,not_a_word=true
+```
+
+`f` is 0–255. `dictionary.frequency_scale` converts it to natural-log count units. Offensive words use **`possibly_offensive=true`**, not a compiled blocklist and not an assumption that `f=0` means offensive. `not_a_word=true` prevents suggestions. Unknown AOSP attributes are ignored; shortcut lines are not used. Bigrams must name words in the list. `dictionary.word_apostrophe: "canonical"` permits word-internal apostrophe aliases for the pack's script.
+
+Quantising source counts to 256 bins can reorder near-tied candidates. To preserve exact ranking, optional manifest metadata `dictionary.frequency_counts` names a **hashed** supplementary JSON file:
+
+```json
+{"words":{"hello":1000,"there":999},"bigrams":{}}
+```
+
+The supplement cannot introduce a word, pair or flag: each count must be positive and quantise to its existing AOSP frequency bin. It is precision metadata, not an alternative word-list payload. Without it the standard list works alone using reconstructed counts. Bundled dictionaries and editor exports preserve source counts this way.
+
+## Themes, emoji and other content
+
+Theme manifests declare light/dark appearance. DTCG color tokens use sRGB components/alpha and may alias other tokens. Android maps `md.sys.color.*` and `keyboard.*` roles to the view; see bundled light/dark packs for the full set. Cyclic/unresolved aliases are errors. Emoji groups use Unicode group IDs (for example `smileys_emotion` and `people_body`); group labels are Android UI strings. Annotation packs add language-specific names/search keywords. Emoji-test keycap `#` is content, not a comment.
+
+Transliteration schemes retain consonants, vowels, vowel marks, special characters, digits and exception categories, so loose readings can be dictionary-ranked. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
+
+## Installed state and removal
+
+The core distinguishes bundled/imported origin, enabled/disabled, removed, active and dependency problems. Disabled packs stay on disk but do not participate. Removing a bundled language pack records its ID so it can be restored; removing an imported override reveals a bundled copy when applicable. Removing a required dependency is refused. Disabling it requires a UI warning that dependent styles may become unavailable. Optional dictionaries can be removed without removing their typing styles. Unremovable QWERTY, symbols/editor pads, light/dark themes, emoji catalogue and CLDR digits cannot be disabled or removed.
+
+Android stores pack ZIPs and `state.json` under app-private `files/packs`. Linux installs bundled files under `/usr/share/unsigned-keyboard/packs`; user ZIPs are under `$XDG_DATA_HOME/unsigned-keyboard/packs` (default `~/.local/share/...`) and state is in the parent directory. `UNSIGNED_KEYBOARD_PACKS` overrides Linux bundled search directories. The CLI also accepts explicit pack directories. Web/extension retain disabled/removed state in local storage; their import UI is deferred.
+
+Linux examples:
+
+```sh
+ibus-engine-unsigned packs list
+ibus-engine-unsigned packs import keyboard-pack.zip
+ibus-engine-unsigned packs disable org.example.input.english
+ibus-engine-unsigned packs enable org.example.input.english
+ibus-engine-unsigned packs remove org.example.input.english
+ibus-engine-unsigned packs restore org.example.input.english
+ibus-engine-unsigned --ibus-xml
+```
+
+The IBus component generates engines from active installed phonetic methods, not a fixed language list. Restart/reload IBus after changing installed methods. Pack hashes detect corruption; they are not publisher authentication. Review untrusted pack provenance before confirming replacement. Older installed versions cannot be silently downgraded.

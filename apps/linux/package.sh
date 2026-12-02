@@ -18,6 +18,9 @@ mkdir -p "$PACKAGE_DIR"
 echo "Copying binary..."
 cp target/release/ibus-engine-unsigned "$PACKAGE_DIR/"
 
+# Copy packs
+cp -r packs "$PACKAGE_DIR/"
+
 # Copy Python wrapper
 echo "Copying IBus engine wrapper..."
 cp ibus-engine-unsigned.py "$PACKAGE_DIR/"

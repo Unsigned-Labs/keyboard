@@ -1,35 +1,22 @@
-const { Transliterator, hindiSchema, assameseSchema, banglaSchema, transliterateText } = require('./index.js');
+// node test.js [binding.node] after `npm run build`: loads the repo's packs (built by packtool) and checks typing.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { PackStore, Transliterator } = require(process.argv[2] || './index.js');
 
-console.log('Testing Transliterator bindings...\n');
+const repo = path.join(__dirname, '..', '..');
+const out = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'packs-'));
+execFileSync('cargo', ['run', '-q', '--release', '--manifest-path', path.join(repo, 'crates/packtool/Cargo.toml'), '--',
+  'build', path.join(repo, 'packs'), out, '--platform', 'linux'], { stdio: 'inherit' });
+const index = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'));
+const store = new PackStore();
+for (const entry of index.packs) store.addBundled(fs.readFileSync(path.join(out, entry.file)), entry.removable);
+store.rebuild();
 
-// Test Hindi
-console.log('=== Hindi Tests ===');
-const hindiTransliterator = new Transliterator(hindiSchema());
-const hindiResult = hindiTransliterator.transliterate('namaste');
-console.log(`Input: "namaste"`);
-console.log(`Output: "${hindiResult}"`);
-console.log(`Expected: "नमस्ते"\n`);
-
-// Test with standalone function
-const hindiResult2 = transliterateText('bharat', hindiSchema());
-console.log(`Input: "bharat"`);
-console.log(`Output: "${hindiResult2}"`);
-console.log(`Expected: "भरत"\n`);
-
-// Test Assamese
-console.log('=== Assamese Tests ===');
-const assameseTransliterator = new Transliterator(assameseSchema());
-const assameseResult = assameseTransliterator.transliterate('oxom');
-console.log(`Input: "oxom"`);
-console.log(`Output: "${assameseResult}"`);
-console.log();
-
-// Test Bangla
-console.log('=== Bangla Tests ===');
-const banglaTransliterator = new Transliterator(banglaSchema());
-const banglaResult = banglaTransliterator.transliterate('bangla');
-console.log(`Input: "bangla"`);
-console.log(`Output: "${banglaResult}"`);
-console.log();
-
-console.log('✅ All tests completed!');
+assert.equal(store.convert('in.unsigned.input.hi.phonetic', 'namaste bharat'), 'नमस्ते भारत');
+assert.equal(JSON.parse(store.candidates('in.unsigned.input.as.phonetic', 'oxom', 2))[0].text, 'অসম');
+const scheme = fs.readFileSync(path.join(repo, 'packs/in.unsigned.transliteration.bn/scheme.json'), 'utf8');
+assert.equal(new Transliterator(scheme).transliterate('bangla'), 'বাঙ্লা');
+assert.throws(() => store.remove('in.unsigned.layout.qwerty'), /can't be removed/);
+console.log(`${index.packs.length} packs loaded; Hindi, Assamese and Bangla typing checked`);

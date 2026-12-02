@@ -1,26 +1,12 @@
+//! The core engine for the web app and the browser extension. The page fetches pack ZIPs listed in
+//! the packtool `index.json` and hands their bytes over; all checks and decisions are in the core.
+
+use transliterator::authoring::{build_draft, open_draft, Draft};
 use transliterator::{TransliterationSchema, Transliterator as RustTransliterator};
 use wasm_bindgen::prelude::*;
 
-/// Validate a draft bundle and return its installable JSON with content-addressed references.
-#[wasm_bindgen(js_name = buildBundle)]
-pub fn build_bundle(json: &str) -> Result<String, JsValue> {
-    transliterator::resources::bundle::build_bundle(json.as_bytes())
-        .map(|bundle| bundle.to_string())
-        .map_err(|e| JsValue::from_str(&e.to_string()))
-}
-
-/// Check the original portable bundle bytes, including hashes and dependencies.
-#[wasm_bindgen(js_name = validateBundle)]
-pub fn validate_bundle(bytes: &[u8]) -> Result<(), JsValue> {
-    transliterator::resources::bundle::bundle_report(bytes)
-        .map(|_| ())
-        .map_err(|e| JsValue::from_str(&e.to_string()))
-}
-
-#[wasm_bindgen]
-extern "C" {
-    #[wasm_bindgen(js_namespace = console)]
-    fn log(s: &str);
+fn error(message: impl ToString) -> JsValue {
+    JsValue::from_str(&message.to_string())
 }
 
 #[wasm_bindgen]
@@ -33,111 +19,132 @@ impl Transliterator {
     #[wasm_bindgen(constructor)]
     pub fn new(schema: JsValue) -> Result<Transliterator, JsValue> {
         let schema: TransliterationSchema = serde_wasm_bindgen::from_value(schema)?;
-        Ok(Transliterator {
-            inner: RustTransliterator::new(schema),
-        })
+        Ok(Transliterator { inner: RustTransliterator::new(schema) })
     }
 
-    #[wasm_bindgen]
     pub fn transliterate(&self, input: &str) -> String {
         self.inner.transliterate(input)
     }
-
-    #[wasm_bindgen(js_name = getSchema)]
-    pub fn get_schema(&self) -> Result<JsValue, JsValue> {
-        serde_wasm_bindgen::to_value(self.inner.get_schema())
-            .map_err(|e| JsValue::from_str(&e.to_string()))
-    }
-
-    #[wasm_bindgen(js_name = setSchema)]
-    pub fn set_schema(&mut self, schema: JsValue) -> Result<(), JsValue> {
-        let schema: TransliterationSchema = serde_wasm_bindgen::from_value(schema)?;
-        self.inner.set_schema(schema);
-        Ok(())
-    }
 }
 
-#[wasm_bindgen(js_name = transliterate)]
-pub fn transliterate_text(input: &str, schema: JsValue) -> Result<String, JsValue> {
-    let schema: TransliterationSchema = serde_wasm_bindgen::from_value(schema)?;
-    Ok(transliterator::transliterate(input, &schema))
+/// Packs from an editor draft (JSON, see core/src/authoring.rs) as a ZIP of pack ZIPs.
+#[wasm_bindgen(js_name = buildDraft)]
+pub fn build_draft_packs(draft_json: &str) -> Result<Vec<u8>, JsValue> {
+    let draft: Draft = serde_json::from_str(draft_json).map_err(error)?;
+    build_draft(&draft).map_err(error)
 }
 
-#[wasm_bindgen(js_name = hindiSchema)]
-pub fn hindi_schema() -> Result<JsValue, JsValue> {
-    serde_wasm_bindgen::to_value(&transliterator::hindi_schema())
-        .map_err(|e| JsValue::from_str(&e.to_string()))
+/// The draft JSON of a file holding one input method and its parts.
+#[wasm_bindgen(js_name = openDraft)]
+pub fn open_draft_packs(bytes: &[u8]) -> Result<String, JsValue> {
+    open_draft(bytes).map(|d| serde_json::to_string(&d).unwrap()).map_err(error)
 }
 
-#[wasm_bindgen(js_name = assameseSchema)]
-pub fn assamese_schema() -> Result<JsValue, JsValue> {
-    serde_wasm_bindgen::to_value(&transliterator::assamese_schema())
-        .map_err(|e| JsValue::from_str(&e.to_string()))
-}
-
-#[wasm_bindgen(js_name = banglaSchema)]
-pub fn bangla_schema() -> Result<JsValue, JsValue> {
-    serde_wasm_bindgen::to_value(&transliterator::bangla_schema())
-        .map_err(|e| JsValue::from_str(&e.to_string()))
-}
-
-/// Language packs loaded from JSON, shared by every input method on the page.
+/// The pack manager and the packs in use, shared by every input method on the page.
 #[wasm_bindgen]
 pub struct PackStore {
-    inner: transliterator::PackStore,
+    inner: transliterator::Engine,
 }
 
 #[wasm_bindgen]
 impl PackStore {
     #[wasm_bindgen(constructor)]
     pub fn new() -> PackStore {
-        PackStore {
-            inner: transliterator::PackStore::new(),
-        }
+        PackStore { inner: transliterator::Engine::new() }
     }
 
-    /// Validates and loads a pack; returns its info as JSON, or throws with the reason.
-    #[wasm_bindgen(js_name = loadPack)]
-    pub fn load_pack(&mut self, json: &str) -> Result<String, JsValue> {
-        self.inner
-            .load(json.as_bytes())
-            .map(|info| serde_json::to_string(&info).unwrap())
-            .map_err(|e| JsValue::from_str(&e.to_string()))
+    /// Add a bundled pack ZIP (call `rebuild` after adding). Returns its info as JSON.
+    #[wasm_bindgen(js_name = addBundled)]
+    pub fn add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<String, JsValue> {
+        self.inner.add_bundled(bytes, removable).map_err(error)
     }
 
-    /// All loaded packs as a JSON array.
+    #[wasm_bindgen(js_name = addImported)]
+    pub fn add_imported(&mut self, bytes: Vec<u8>) -> Result<String, JsValue> {
+        self.inner.add_imported(bytes).map_err(error)
+    }
+
+    /// Saved `state.json` (removed and switched-off packs); "" for none.
+    #[wasm_bindgen(js_name = setState)]
+    pub fn set_state(&mut self, json: &str) -> Result<(), JsValue> {
+        self.inner.set_state(json).map_err(error)
+    }
+
+    pub fn state(&self) -> String {
+        self.inner.state()
+    }
+
+    pub fn rebuild(&mut self) {
+        self.inner.rebuild()
+    }
+
+    /// Every pack as JSON: origin, removable, disabled, removed, active, problem.
     pub fn list(&self) -> String {
-        serde_json::to_string(&self.inner.list()).unwrap()
+        self.inner.list()
     }
 
-    /// Render a complete installed pack; dictionary words come from its runtime index.
+    pub fn dependents(&self, id: &str) -> String {
+        self.inner.dependents(id)
+    }
+
+    #[wasm_bindgen(js_name = setDisabled)]
+    pub fn set_disabled(&mut self, id: &str, disabled: bool) -> Result<(), JsValue> {
+        self.inner.set_disabled(id, disabled).map_err(error)
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<String, JsValue> {
+        self.inner.remove(id).map_err(error)
+    }
+
+    pub fn restore(&mut self, id: &str) -> Result<(), JsValue> {
+        self.inner.restore(id).map_err(error)
+    }
+
+    #[wasm_bindgen(js_name = planImport)]
+    pub fn plan_import(&self, bytes: &[u8]) -> Result<String, JsValue> {
+        self.inner.plan_import(bytes).map_err(error)
+    }
+
+    pub fn import(&mut self, bytes: &[u8], confirmed: bool) -> Result<String, JsValue> {
+        self.inner.import(bytes, confirmed).map_err(error)
+    }
+
+    #[wasm_bindgen(js_name = importedBytes)]
+    pub fn imported_bytes(&self, id: &str) -> Option<Vec<u8>> {
+        self.inner.imported_bytes(id)
+    }
+
     #[wasm_bindgen(js_name = packJson)]
     pub fn pack_json(&self, id: &str) -> Option<String> {
         self.inner.pack_json(id)
     }
 
+    pub fn layout(&self, id: &str) -> Option<String> {
+        self.inner.layout(id)
+    }
+
     #[wasm_bindgen(js_name = missingDependencies)]
     pub fn missing_dependencies(&self, input_method_id: &str) -> String {
-        serde_json::to_string(&self.inner.missing_dependencies(input_method_id)).unwrap()
+        serde_json::to_string(&self.inner.store().missing_dependencies(input_method_id)).unwrap()
     }
 
     pub fn transliterate(&self, transliteration_id: &str, input: &str) -> String {
-        self.inner.transliterate(transliteration_id, input)
+        self.inner.store().transliterate(transliteration_id, input)
     }
 
     #[wasm_bindgen(js_name = inputAlphabet)]
     pub fn input_alphabet(&self, transliteration_id: &str) -> String {
-        self.inner.input_alphabet(transliteration_id)
+        self.inner.store().input_alphabet(transliteration_id)
     }
 
     /// Converts a whole text word by word, taking each word's best candidate.
     pub fn convert(&self, input_method_id: &str, text: &str) -> String {
-        self.inner.convert(input_method_id, text)
+        self.inner.store().convert(input_method_id, text)
     }
 
     /// Ranked candidates as a JSON array of {text, kind}; the first is what space commits.
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> String {
-        serde_json::to_string(&self.inner.candidates(input_method_id, input, limit)).unwrap()
+        self.inner.candidates(input_method_id, input, limit)
     }
 }
 

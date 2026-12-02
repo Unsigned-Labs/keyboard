@@ -2,19 +2,20 @@
 
 use std::collections::HashMap;
 
-use unsigned_resource_format::DictionaryModule;
+use icu_properties::props::Script;
 
-/// Normalize Assamese internal apostrophe aliases for lookup without folding quotation marks.
-pub fn word_lookup_key(language: &str, word: &str) -> String {
-    if !language.eq_ignore_ascii_case("as") || !word.contains(['’', 'ʼ']) {
+/// With `canonical` (a word list's `word_apostrophe: canonical`) set to the list's script, an
+/// apostrophe alias between two letters of that script (`’`, `ʼ`) is looked up as the ASCII `'`
+/// the word list uses; quotation marks around a word are left alone.
+pub fn word_lookup_key(canonical: Option<Script>, word: &str) -> String {
+    let Some(script) = canonical else {
+        return word.to_string();
+    };
+    if !word.contains(['’', 'ʼ']) {
         return word.to_string();
     }
-
-    let letter = |c: char| ('\u{0980}'..='\u{09ff}').contains(&c) && c.is_alphabetic();
-    let letter_or_mark = |c: char| {
-        letter(c)
-            || matches!(c, '\u{0981}'..='\u{0983}' | '\u{09bc}' | '\u{09be}'..='\u{09c4}' | '\u{09c7}'..='\u{09c8}' | '\u{09cb}'..='\u{09cd}' | '\u{09d7}' | '\u{09e2}'..='\u{09e3}' | '\u{09fe}')
-    };
+    let letter = |c: char| crate::unicode::script(c) == script && c.is_alphabetic();
+    let letter_or_mark = |c: char| crate::unicode::script(c) == script && (c.is_alphabetic() || crate::unicode::is_mark(c));
     let mut canonical = String::with_capacity(word.len());
     let mut chars = word.chars().peekable();
     let mut previous = None;
@@ -37,29 +38,36 @@ pub fn word_lookup_key(language: &str, word: &str) -> String {
 /// Words sorted by text, so prefix queries are a binary search away.
 pub struct Dictionary {
     words: Vec<(String, u64)>,
+    alphabet: Vec<char>,
 }
 
 impl Dictionary {
-    pub fn new(module: &DictionaryModule) -> Self {
-        if module.language.tag.eq_ignore_ascii_case("as") {
-            let mut words = HashMap::with_capacity(module.dictionary.words.len());
-            for (word, count) in &module.dictionary.words {
-                let total = words
-                    .entry(word_lookup_key(&module.language.tag, word))
-                    .or_insert(0_u64);
+    /// A lookup table for a word list; with `canonical_apostrophe`, spellings that differ only
+    /// in the apostrophe alias count as one word.
+    pub fn new(words: &HashMap<String, u64>, canonical_apostrophe: Option<Script>) -> Self {
+        if canonical_apostrophe.is_some() {
+            let mut merged = HashMap::with_capacity(words.len());
+            for (word, count) in words {
+                let total = merged.entry(word_lookup_key(canonical_apostrophe, word)).or_insert(0_u64);
                 *total = total.saturating_add(*count);
             }
-            return Self::from_words(words);
+            return Self::from_words(merged);
         }
-        Self::from_words(module.dictionary.words.iter().map(|(w, c)| (w.clone(), *c)))
+        Self::from_words(words.iter().map(|(w, c)| (w.clone(), *c)))
     }
 
     pub fn from_words(words: impl IntoIterator<Item = (String, u64)>) -> Self {
         let mut words: Vec<(String, u64)> = words.into_iter().collect();
         words.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         words.dedup_by(|a, b| a.0 == b.0);
-        Self { words }
+        let mut alphabet: Vec<char> = words.iter().flat_map(|(word, _)| word.chars()).collect();
+        alphabet.sort_unstable();
+        alphabet.dedup();
+        Self { words, alphabet }
     }
+
+    /// Letters and punctuation actually used in this installed word list.
+    pub fn alphabet(&self) -> &[char] { &self.alphabet }
 
     pub fn len(&self) -> usize {
         self.words.len()
@@ -67,10 +75,6 @@ impl Dictionary {
 
     pub fn is_empty(&self) -> bool {
         self.words.is_empty()
-    }
-
-    pub(crate) fn export_words(&self) -> HashMap<String, u64> {
-        self.words.iter().cloned().collect()
     }
 
     fn lower_bound(&self, prefix: &str) -> usize {
@@ -113,13 +117,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn assamese_dictionary_merges_only_internal_apostrophe_aliases() {
-        let module = DictionaryModule::from_json_slice(include_bytes!(
-            "../../modules/languages/as/dictionary.json"
-        ))
-        .unwrap();
-        let mut module = module;
-        module.dictionary.words = [
+    fn canonical_apostrophe_merges_only_internal_aliases() {
+        let words: HashMap<String, u64> = [
             ("নহ'লে".to_string(), 4),
             ("নহ’লে".to_string(), 11),
             ("নহʼলে".to_string(), 8),
@@ -129,12 +128,15 @@ mod tests {
             ("নহ’১".to_string(), 70),
         ]
         .into();
-        let dictionary = Dictionary::new(&module);
+        let bengali = crate::unicode::script_from_code("Beng");
+        let dictionary = Dictionary::new(&words, bengali);
         assert_eq!(dictionary.completions("নহ'", 5), [("নহ'লে", 23)]);
         assert_eq!(dictionary.count("'নহলে"), None);
         assert_eq!(dictionary.count("নহলে'"), None);
-        module.language.tag = "bn".to_string();
-        assert_eq!(Dictionary::new(&module).count("নহ'লে"), Some(4));
+        assert_eq!(Dictionary::new(&words, None).count("নহ'লে"), Some(4));
+        // Letters of another script don't count as word-internal.
+        let devanagari = crate::unicode::script_from_code("Deva");
+        assert_eq!(Dictionary::new(&words, devanagari).count("নহ'লে"), Some(4));
     }
 
     #[test]

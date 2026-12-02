@@ -375,10 +375,15 @@ impl CandidateModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{assamese_schema, Transliterator};
+    use crate::{TransliterationSchema, Transliterator};
+
+    fn scheme(language: &str) -> TransliterationSchema {
+        let path = format!("{}/../packs/in.unsigned.transliteration.{language}/scheme.json", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    }
 
     fn assamese(words: &[(&str, u64)]) -> (CandidateModel, Transliterator, Dictionary) {
-        let schema = assamese_schema();
+        let schema = scheme("as");
         let dict = Dictionary::from_words(words.iter().map(|(w, c)| (w.to_string(), *c)));
         (
             CandidateModel::new(&schema),
@@ -430,7 +435,7 @@ mod tests {
 
     #[test]
     fn multi_letter_sign_can_be_typed_with_its_first_letter() {
-        let schema = crate::hindi_schema();
+        let schema = scheme("hi");
         let dict = Dictionary::from_words([("हैं".to_string(), 100)]);
         let t = Transliterator::new(schema.clone());
         let c = CandidateModel::new(&schema).candidates(

@@ -1,0 +1,43 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.layout.bn.native",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "বাংলা বর্ণমালা",
+  "language": "bn",
+  "script": "Beng",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "9fdf3714b16834480a2604456e706677593482358346396429846e23403bb473",
+      "size": 6599
+    }
+  ],
+  "layout": {
+    "input": "direct",
+    "role": "letters",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      },
+      "globe": {
+        "action": "next_input_method",
+        "label": "🌐"
+      },
+      "symbols": {
+        "action": "symbols",
+        "label": "?123"
+      }
+    }
+  }
+}

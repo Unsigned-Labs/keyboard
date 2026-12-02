@@ -1,0 +1,15 @@
+{
+  "main": {
+    "bn": {
+      "identity": {
+        "language": "bn"
+      },
+      "numbers": {
+        "defaultNumberingSystem": "beng",
+        "otherNumberingSystems": {
+          "native": "beng"
+        }
+      }
+    }
+  }
+}

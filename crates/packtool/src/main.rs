@@ -1,0 +1,244 @@
+//! packtool: build and check Unsigned Keyboard packs.
+//!
+//! ```text
+//! packtool build <packs-dir> <out-dir> --platform <android|web|extension|linux>
+//!     Zip every pack in <packs-dir> the platform bundles into <out-dir>/<id>.zip and write
+//!     <out-dir>/index.json (catalogue with removable flags and the default input method, from
+//!     <packs-dir>/catalog.json). Every build step (Gradle, web, extension, Linux) calls this.
+//! packtool check <packs-dir>
+//!     Read every pack (hashes, manifest, payload) and check that every requirement is bundled.
+//! packtool hash <pack-dir>...
+//!     Rewrite the files list of each pack.json (size, SHA-256) after editing payload files.
+//! packtool zip <pack-dir> <out.zip>
+//!     Zip one pack directory (for pack authors).
+//! ```
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use serde::Deserialize;
+use unsigned_resource_format::container::{build_pack, manifest_json, sha256_hex};
+use unsigned_resource_format::index::{Index, IndexEntry};
+use unsigned_resource_format::{version_matches, Manifest, Pack, ResourceKind, FORMAT_VERSION, MANIFEST};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Catalog {
+    /// Packs every install keeps.
+    unremovable: BTreeSet<String>,
+    platforms: BTreeMap<String, Platform>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Platform {
+    default_input_method: String,
+    /// Kinds this platform has no use for.
+    #[serde(default)]
+    exclude_kinds: BTreeSet<ResourceKind>,
+}
+
+fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut dirs: Vec<PathBuf> = fs::read_dir(root)
+        .map_err(|e| format!("{}: {e}", root.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.join(MANIFEST).is_file())
+        .collect();
+    dirs.sort();
+    Ok(dirs)
+}
+
+fn read_dir_pack(dir: &Path) -> Result<(Pack, Vec<(String, Vec<u8>)>), String> {
+    let manifest_bytes = fs::read(dir.join(MANIFEST)).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let pack = Pack::from_files(|path| fs::read(dir.join(path)).ok()).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    if name != pack.manifest.id {
+        return Err(format!("{}: the directory must be named after the pack id {}", dir.display(), pack.manifest.id));
+    }
+    let mut files = vec![(MANIFEST.to_string(), manifest_bytes)];
+    for file in &pack.manifest.files {
+        files.push((file.path.clone(), fs::read(dir.join(&file.path)).map_err(|e| e.to_string())?));
+    }
+    Ok((pack, files))
+}
+
+fn check_requirements(packs: &[Pack]) -> Result<(), String> {
+    for pack in packs {
+        for requirement in &pack.manifest.requires {
+            match packs.iter().find(|p| p.manifest.id == requirement.id) {
+                Some(found) if version_matches(&requirement.version, &found.manifest.version) => {}
+                Some(found) => {
+                    return Err(format!(
+                        "{} needs {} {}, found {}",
+                        pack.manifest.id, requirement.id, requirement.version, found.manifest.version
+                    ))
+                }
+                None if requirement.optional => {}
+                None => return Err(format!("{} needs {}, which isn't there", pack.manifest.id, requirement.id)),
+            }
+        }
+    }
+    Ok(())
+}
+
+fn build(src: &Path, out: &Path, platform_name: &str) -> Result<(), String> {
+    let catalog: Catalog = serde_json::from_slice(&fs::read(src.join("catalog.json")).map_err(|e| format!("catalog.json: {e}"))?)
+        .map_err(|e| format!("catalog.json: {e}"))?;
+    let platform = catalog.platforms.get(platform_name).ok_or_else(|| format!("catalog.json has no platform {platform_name}"))?;
+    let mut packs = Vec::new();
+    let mut sources = Vec::new();
+    for dir in pack_dirs(src)? {
+        let (pack, files) = read_dir_pack(&dir)?;
+        if platform.exclude_kinds.contains(&pack.manifest.kind) {
+            continue;
+        }
+        packs.push(pack);
+        sources.push(files);
+    }
+    check_requirements(&packs)?;
+    for id in &catalog.unremovable {
+        if !src.join(id).join(MANIFEST).is_file() {
+            return Err(format!("catalog.json: unremovable {id} isn't a pack"));
+        }
+    }
+    if !packs.iter().any(|p| p.manifest.id == platform.default_input_method && p.manifest.kind == ResourceKind::InputMethod) {
+        return Err(format!("catalog.json: default input method {} isn't bundled", platform.default_input_method));
+    }
+    fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    for entry in fs::read_dir(out).map_err(|e| e.to_string())?.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|e| e == "zip") || path.file_name().is_some_and(|n| n == "index.json") {
+            fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    let mut entries = Vec::new();
+    for (pack, files) in packs.iter().zip(sources) {
+        let bytes = unsigned_resource_format::container::write_zip(&files).map_err(|e| e.to_string())?;
+        Pack::from_zip(&bytes).map_err(|e| format!("{}: {e}", pack.manifest.id))?;
+        let file = format!("{}.zip", pack.manifest.id);
+        fs::write(out.join(&file), &bytes).map_err(|e| e.to_string())?;
+        entries.push(IndexEntry::new(
+            &pack.manifest,
+            file,
+            bytes.len() as u64,
+            sha256_hex(&bytes),
+            !catalog.unremovable.contains(&pack.manifest.id),
+        ));
+    }
+    let index = Index {
+        format_version: FORMAT_VERSION,
+        platform: platform_name.to_string(),
+        default_input_method: platform.default_input_method.clone(),
+        packs: entries,
+    };
+    let mut json = serde_json::to_string_pretty(&index).map_err(|e| e.to_string())?;
+    json.push('\n');
+    fs::write(out.join("index.json"), json).map_err(|e| e.to_string())?;
+    println!("{} packs for {platform_name} in {}", index.packs.len(), out.display());
+    Ok(())
+}
+
+fn check(src: &Path) -> Result<(), String> {
+    let mut packs = Vec::new();
+    for dir in pack_dirs(src)? {
+        packs.push(read_dir_pack(&dir)?.0);
+    }
+    check_requirements(&packs)?;
+    println!("{} packs OK", packs.len());
+    Ok(())
+}
+
+fn hash(dir: &Path) -> Result<(), String> {
+    let path = dir.join(MANIFEST);
+    let mut manifest: Manifest = serde_json::from_slice(&fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let payload: Vec<(String, Vec<u8>)> = manifest
+        .files
+        .iter()
+        .map(|f| fs::read(dir.join(&f.path)).map(|b| (f.path.clone(), b)).map_err(|e| format!("{}: {e}", f.path)))
+        .collect::<Result<_, _>>()?;
+    let (filled, _) = build_pack(manifest.clone(), payload).map_err(|e| format!("{}: {e}", dir.display()))?;
+    manifest.files = filled.files;
+    fs::write(&path, manifest_json(&manifest)).map_err(|e| e.to_string())?;
+    println!("{}", manifest.id);
+    Ok(())
+}
+
+fn zip(dir: &Path, out: &Path) -> Result<(), String> {
+    let (_, files) = read_dir_pack(dir)?;
+    let bytes = unsigned_resource_format::container::write_zip(&files).map_err(|e| e.to_string())?;
+    fs::write(out, bytes).map_err(|e| e.to_string())
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let usage = "usage: packtool build <packs-dir> <out-dir> --platform <name> | check <packs-dir> | hash <pack-dir>... | zip <pack-dir> <out.zip>";
+    match args.first().map(String::as_str) {
+        Some("build") if args.len() == 5 && args[3] == "--platform" => build(Path::new(&args[1]), Path::new(&args[2]), &args[4]),
+        Some("check") if args.len() == 2 => check(Path::new(&args[1])),
+        Some("hash") if args.len() >= 2 => args[1..].iter().try_for_each(|d| hash(Path::new(d))),
+        Some("zip") if args.len() == 3 => zip(Path::new(&args[1]), Path::new(&args[2])),
+        _ => Err(usage.to_string()),
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("packtool: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo_packs() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs")
+    }
+
+    #[test]
+    fn every_repo_pack_reads_and_its_requirements_are_bundled() {
+        check(&repo_packs()).unwrap();
+    }
+
+    #[test]
+    fn build_writes_an_index_with_removable_flags_and_verifiable_zips() {
+        let out = std::env::temp_dir().join(format!("packtool-test-{}", std::process::id()));
+        build(&repo_packs(), &out, "android").unwrap();
+        let index: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+        assert_eq!(index.default_input_method, "in.unsigned.input.en");
+        let entry = |id: &str| index.packs.iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id} missing"));
+        for id in ["in.unsigned.layout.qwerty", "in.unsigned.layout.symbols", "in.unsigned.theme.light", "in.unsigned.emoji", "in.unsigned.cldr"] {
+            assert!(!entry(id).removable, "{id}");
+        }
+        for id in ["in.unsigned.input.as.phonetic", "in.unsigned.dictionary.en", "in.unsigned.emoji.annotations.hi", "in.unsigned.kaomoji"] {
+            assert!(entry(id).removable, "{id}");
+        }
+        let qwerty = entry("in.unsigned.layout.qwerty");
+        let bytes = fs::read(out.join(&qwerty.file)).unwrap();
+        assert_eq!(sha256_hex(&bytes), qwerty.sha256);
+        assert_eq!(Pack::from_zip(&bytes).unwrap().manifest.id, "in.unsigned.layout.qwerty");
+        let ids: Vec<&str> = index.closure("in.unsigned.input.as.phonetic").iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, ["in.unsigned.layout.qwerty", "in.unsigned.transliteration.as", "in.unsigned.dictionary.as", "in.unsigned.input.as.phonetic"]);
+        build(&repo_packs(), &out, "web").unwrap();
+        let web: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+        assert!(!web.packs.iter().any(|p| p.kind == ResourceKind::Emoji));
+        assert!(!out.join("in.unsigned.emoji.zip").exists(), "stale zips are removed");
+        fs::remove_dir_all(out).unwrap();
+    }
+
+    #[test]
+    fn unknown_platforms_and_broken_requirements_are_refused() {
+        let out = std::env::temp_dir().join(format!("packtool-test-bad-{}", std::process::id()));
+        assert!(build(&repo_packs(), &out, "toaster").unwrap_err().contains("no platform toaster"));
+        let packs: Vec<Pack> = pack_dirs(&repo_packs()).unwrap().iter().map(|d| read_dir_pack(d).unwrap().0).collect();
+        let without_qwerty: Vec<Pack> = packs.into_iter().filter(|p| p.manifest.id != "in.unsigned.layout.qwerty").collect();
+        assert!(check_requirements(&without_qwerty).unwrap_err().contains("needs in.unsigned.layout.qwerty"));
+    }
+}

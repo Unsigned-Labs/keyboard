@@ -1,0 +1,7 @@
+# English words flagged possibly_offensive=true in the English word list.
+bullshit
+fuck
+fucker
+fucking
+motherfucker
+shit

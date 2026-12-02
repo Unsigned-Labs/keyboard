@@ -23,13 +23,19 @@ mkdir -p "$IBUS_ENGINE_DIR"
 echo "Installing engine backend..."
 install -Dm755 target/release/ibus-engine-unsigned /usr/local/bin/ibus-engine-unsigned
 
+# Install the bundled packs (built by build.sh with packtool)
+echo "Installing packs..."
+rm -rf /usr/share/unsigned-keyboard/packs
+install -d /usr/share/unsigned-keyboard/packs
+install -m644 packs/* /usr/share/unsigned-keyboard/packs/
+
 # Install Python wrapper
 echo "Installing IBus engine wrapper..."
 install -Dm755 ibus-engine-unsigned.py "$IBUS_ENGINE_DIR/ibus-engine-unsigned.py"
 
 # Install component XML
 echo "Installing IBus component..."
-sed "s|\${libexecdir}|$IBUS_ENGINE_DIR|g" unsigned.xml > /tmp/unsigned.xml
+sed "s|\${libexecdir}|$IBUS_ENGINE_DIR|g; s|\${bindir}|/usr/local/bin|g" unsigned.xml > /tmp/unsigned.xml
 install -Dm644 /tmp/unsigned.xml "$IBUS_COMPONENT_DIR/unsigned.xml"
 rm /tmp/unsigned.xml
 

@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.SettingsActivity
@@ -25,10 +26,9 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
     override fun refresh() {
         val context = context ?: return
         PackRepository.ensureLoaded(context)
-        val installed = PackRepository.packs()
-        val shadowedFactory = PackRepository.shadowedFactoryPacks()
-        val shadowedIds = shadowedFactory.mapTo(mutableSetOf()) { it.id }
-        val removed = PackRepository.removedFactoryPacks()
+        val all = PackRepository.packs()
+        val installed = all.filterNot { it.removed }
+        val removed = all.filter { it.removed }
         val availableMethods = PackRepository.inputMethods().mapTo(mutableSetOf()) { it.id }
         preferenceScreen.apply {
             removeAll()
@@ -42,7 +42,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                 setSummary(R.string.settings_resource_import_summary)
                 isIconSpaceReserved = false
                 setOnPreferenceClickListener {
-                    pickPack.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                    pickPack.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
                     true
                 }
             })
@@ -58,22 +58,33 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                     isIconSpaceReserved = false
                 })
             }
-            for (pack in (installed + shadowedFactory).sortedBy(::displayName)) {
-                val shadowed = !pack.imported && pack.id in shadowedIds
-                val unavailable = !shadowed && pack.kind == "input_method" && pack.id !in availableMethods
+            for (pack in installed.sortedBy(::displayName)) {
+                val unavailable = pack.kind == "input_method" && pack.id !in availableMethods
+                if (pack.removable) installedCategory.addPreference(SwitchPreferenceCompat(context).apply {
+                    key = "pack_enabled:${pack.id}"
+                    isPersistent = false
+                    title = getString(R.string.settings_resource_enabled, displayName(pack))
+                    isChecked = !pack.disabled
+                    isIconSpaceReserved = false
+                    setOnPreferenceChangeListener { _, enabled ->
+                        changeEnabled(pack, enabled as Boolean)
+                        false // refresh after the core accepts the change
+                    }
+                })
                 installedCategory.addPreference(Preference(context).apply {
                     title = displayName(pack)
                     val source = if (pack.imported) R.string.settings_resource_source_imported
                         else R.string.settings_resource_source_included
                     val kind = getString(kindLabel(pack))
                     summary = when {
-                        shadowed -> getString(R.string.settings_resource_shadowed, kind)
+                        !pack.removable -> getString(R.string.settings_resource_unremovable, kind)
+                        pack.disabled -> getString(R.string.settings_resource_disabled, kind)
                         unavailable -> getString(R.string.settings_resource_unavailable, kind)
                         else -> getString(R.string.settings_resource_row_summary, kind, getString(source))
                     }
                     isIconSpaceReserved = false
                     setOnPreferenceClickListener {
-                        showInstalled(pack, unavailable, shadowed)
+                        showInstalled(pack, unavailable)
                         true
                     }
                 })
@@ -90,7 +101,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
                         summary = getString(R.string.settings_resource_tap_restore, getString(kindLabel(pack)))
                         isIconSpaceReserved = false
                         setOnPreferenceClickListener {
-                            showRestore(pack, installed.any { it.id == pack.id && it.imported })
+                            showRestore(pack)
                             true
                         }
                     })
@@ -99,43 +110,46 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
         }
     }
 
-    private fun showInstalled(pack: PackInfo, unavailable: Boolean, shadowed: Boolean) {
-        val dependents = PackRepository.installedUses(pack.id)
-        val replacement = pack.imported && PackRepository.hasEnabledFactoryCopy(pack.id)
-        val lines = mutableListOf(description(pack, unavailable))
-        if (dependents.isNotEmpty()) {
-            lines += getString(R.string.settings_resource_used_by, dependents.joinToString(", ", transform = ::displayName))
-            if (pack.kind != "dictionary" && !replacement && !shadowed) {
-                lines += getString(R.string.settings_resource_required_notice)
-            }
+    private fun changeEnabled(pack: PackInfo, enabled: Boolean) {
+        val dependents = if (enabled) emptyList() else PackRepository.dependents(pack.id)
+        if (dependents.isEmpty()) {
+            applyResourceChange { PackRepository.setDisabled(requireContext(), pack.id, !enabled) }
+        } else {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.settings_resource_disable_title)
+                .setMessage(getString(R.string.settings_resource_disable_dependents, dependents.joinToString(", ", transform = ::displayName)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.settings_resource_disable) { _, _ ->
+                    applyResourceChange { PackRepository.setDisabled(requireContext(), pack.id, true) }
+                }.show()
         }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(getString(R.string.settings_resource_remove_title, displayName(pack)))
-            .setMessage((lines + getString(when {
-                replacement -> R.string.settings_resource_remove_imported_override
-                pack.imported -> R.string.settings_resource_remove_imported
-                shadowed -> R.string.settings_resource_remove_shadowed
-                else -> R.string.settings_resource_remove_included
-            })).joinToString("\n\n"))
-            .setPositiveButton(R.string.settings_resource_remove) { _, _ ->
-                applyResourceChange {
-                    if (pack.imported) PackRepository.remove(requireContext(), pack.id)
-                    else PackRepository.removeFactory(requireContext(), pack.id)
-                }
-            }
-            .setNeutralButton(R.string.settings_resource_details) { _, _ -> showDetails(pack) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
-    private fun showRestore(pack: PackInfo, hasImportedCopy: Boolean) {
+    private fun showInstalled(pack: PackInfo, unavailable: Boolean) {
+        val dependents = PackRepository.dependents(pack.id)
+        val lines = mutableListOf(description(pack, unavailable))
+        pack.problem?.let { lines += it }
+        if (dependents.isNotEmpty()) {
+            lines += getString(R.string.settings_resource_used_by, dependents.joinToString(", ", transform = ::displayName))
+            lines += getString(R.string.settings_resource_required_notice)
+        }
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(displayName(pack))
+            .setMessage(lines.joinToString("\n\n"))
+            .setNeutralButton(R.string.settings_resource_details) { _, _ -> showDetails(pack) }
+            .setNegativeButton(android.R.string.cancel, null)
+        if (pack.removable) dialog.setPositiveButton(R.string.settings_resource_remove) { _, _ ->
+            applyResourceChange { PackRepository.remove(requireContext(), pack.id) }
+        }
+        dialog.show()
+    }
+
+    private fun showRestore(pack: PackInfo) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.settings_resource_restore_title, displayName(pack)))
-            .setMessage(listOfNotNull(getString(R.string.settings_resource_restore_message),
-                if (hasImportedCopy) getString(R.string.settings_resource_restore_imported) else null
-            ).joinToString("\n\n"))
+            .setMessage(R.string.settings_resource_restore_message)
             .setPositiveButton(R.string.settings_resource_restore) { _, _ ->
-                applyResourceChange { PackRepository.restoreFactory(requireContext(), pack.id) }
+                applyResourceChange { PackRepository.restore(requireContext(), pack.id) }
             }
             .setNeutralButton(R.string.settings_resource_details) { _, _ -> showDetails(pack) }
             .setNegativeButton(android.R.string.cancel, null)
@@ -154,6 +168,7 @@ class LanguageResourcesFragment : PreferenceFragmentCompat(), RefreshableSetting
         action().onFailure {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.settings_resource_change_error)
+                .setMessage(it.message)
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }

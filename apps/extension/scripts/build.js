@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const { execFileSync } = require("child_process");
 const fs = require("fs-extra");
 const path = require("path");
 const webpack = require("webpack");
@@ -132,42 +133,18 @@ function copyExtensionFiles(browser) {
   });
 }
 
-// Copies the repo's language packs (modules/) into the extension as packs/, with an index.json the
-// background script uses to load only what the chosen input method needs.
+// Bundled packs and their index.json from packtool, the one index builder every platform uses.
 function copyPacks(browser) {
-  const modules = path.join(rootDir, "..", "..", "modules");
   const dest = path.join(outputDir, browser, "packs");
-  fs.ensureDirSync(dest);
-  const files = [];
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".json")) files.push(full);
-    }
-  };
-  walk(modules);
-  const index = files.sort().map((file) => {
-    const pack = fs.readJsonSync(file);
-    const { id, kind } = pack.resource;
-    const im = pack.input_method;
-    fs.copySync(file, path.join(dest, `${id}.json`));
-    return {
-      id,
-      kind,
-      file: `${id}.json`,
-      name: (im && im.name) || (pack.layout && pack.layout.name) || (pack.language && pack.language.name) || id,
-      language: pack.language || null,
-      dependencies: im ? [im.layout, im.transliteration, im.dictionary].filter(Boolean) : [],
-      transliteration: (im && im.transliteration) || null,
-    };
-  });
-  fs.writeJsonSync(path.join(dest, "index.json"), index, { spaces: 2 });
+  fs.removeSync(dest);
+  execFileSync("cargo", [
+    "run", "--quiet", "--release", "--manifest-path", path.join(rootDir, "..", "..", "crates", "packtool", "Cargo.toml"), "--",
+    "build", path.join(rootDir, "..", "..", "packs"), dest, "--platform", "extension",
+  ], { stdio: "inherit" });
   fs.copySync(
     path.join(rootDir, "node_modules", "@unsigned", "transliterator-wasm", "transliterator_wasm_bg.wasm"),
     path.join(outputDir, browser, "transliterator_wasm_bg.wasm")
   );
-  console.log(`Copied ${index.length} packs to ${dest}`);
 }
 
 async function build() {

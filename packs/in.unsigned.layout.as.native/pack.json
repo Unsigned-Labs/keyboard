@@ -1,0 +1,43 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.layout.as.native",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "অসমীয়া বৰ্ণমালা",
+  "language": "as",
+  "script": "Beng",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "564a9d55fbf7455af72f26c1d97845c42f6b7465b53b5821f55311b20bb0b0d2",
+      "size": 5819
+    }
+  ],
+  "layout": {
+    "input": "direct",
+    "role": "letters",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      },
+      "globe": {
+        "action": "next_input_method",
+        "label": "🌐"
+      },
+      "symbols": {
+        "action": "symbols",
+        "label": "?123"
+      }
+    }
+  }
+}

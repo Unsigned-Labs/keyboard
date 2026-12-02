@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<keyboard3 xmlns="https://schemas.unicode.org/cldr/49/keyboard3" locale="und" conformsTo="49">
+  <info name="Number pad"/>
+  <keys>
+    <key id="1" output="1"/>
+    <key id="2" output="2"/>
+    <key id="3" output="3"/>
+    <key id="4" output="4"/>
+    <key id="5" output="5"/>
+    <key id="6" output="6"/>
+    <key id="7" output="7"/>
+    <key id="8" output="8"/>
+    <key id="9" output="9"/>
+    <key id="0" output="0"/>
+    <key id="delete" gap="true"/>
+    <key id="enter" gap="true"/>
+  </keys>
+  <layers formId="touch">
+    <layer id="base">
+      <row keys="1 2 3"/>
+      <row keys="4 5 6"/>
+      <row keys="7 8 9"/>
+      <row keys="0 delete enter"/>
+    </layer>
+  </layers>
+</keyboard3>

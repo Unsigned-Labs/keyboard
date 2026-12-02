@@ -25,7 +25,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
-                <data android:mimeType="application/json" />
+                <data android:mimeType="application/zip" />
             </intent-filter>
         </activity>
 

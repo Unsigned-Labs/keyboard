@@ -38,7 +38,8 @@ import `in`.unsigned.keyboard.layout.KeyAction
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutEngine
 import `in`.unsigned.keyboard.layout.LayoutInput
-import `in`.unsigned.keyboard.layout.SymbolPages
+import `in`.unsigned.keyboard.layout.LayoutRole
+import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.theme.KeyVisualStyle
 import `in`.unsigned.keyboard.theme.KeyboardColorScheme
@@ -82,7 +83,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private var listener: Listener? = null
 
-    private var layout: KeyboardLayout = SymbolPages.layout
+    private val symbolsLayout: KeyboardLayout
+        get() = checkNotNull(PackRepository.roleLayout(LayoutRole.SYMBOLS)) { "Missing symbols pack" }
+    private var layout: KeyboardLayout = run {
+        PackRepository.ensureLoaded(context)
+        symbolsLayout
+    }
     private var pageId: String? = null
     private var showingSymbols = false
     private var isShifted = false
@@ -157,12 +163,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     val colors get() = colorScheme
 
-    private var colorScheme: KeyboardColorScheme =
-        if ((context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) {
-            KeyboardColorScheme.DefaultDark
-        } else {
-            KeyboardColorScheme.DefaultLight
-        }
+    private var colorScheme: KeyboardColorScheme = checkNotNull(PackRepository.colorScheme(
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    )) { "Missing theme pack" }
 
     private val handler = Handler(Looper.getMainLooper())
     private val repeatDelete = object : Runnable {
@@ -417,8 +420,8 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         soundVolume = volumePercent
     }
 
-    private val activeLayout get() = if (showingSymbols) SymbolPages.layout else layout
-    private val rowCount get() = maxOf(layout.maxRows, SymbolPages.layout.maxRows)
+    private val activeLayout get() = if (showingSymbols) symbolsLayout else layout
+    private val rowCount get() = maxOf(layout.maxRows, symbolsLayout.maxRows)
 
     private fun applyColorScheme() {
         keyNormalPaint.apply { color = colorScheme.keyNormal; style = Paint.Style.FILL }
@@ -739,11 +742,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             ?: context.getString(R.string.key_space)
         KeyAction.ENTER -> enterLabel ?: context.getString(R.string.key_enter)
         KeyAction.SYMBOLS -> context.getString(if (showingSymbols) R.string.key_letters else R.string.key_symbols)
-        KeyAction.PAGE -> when (key.key.target) {
-            "symbols" -> context.getString(R.string.key_more_symbols)
-            "numbers" -> context.getString(R.string.key_numbers_and_symbols)
-            else -> key.label.ifBlank { context.getString(R.string.key_more_symbols) }
-        }
+        KeyAction.PAGE -> if (activeLayout.role == LayoutRole.SYMBOLS) {
+            context.getString(if (key.key.target == activeLayout.pages.first().id)
+                R.string.key_numbers_and_symbols else R.string.key_more_symbols)
+        } else key.label.ifBlank { context.getString(R.string.key_more_symbols) }
         KeyAction.NEXT_INPUT_METHOD -> inputMethods.firstOrNull { it.id == currentInputMethodId }?.let {
             context.getString(R.string.key_switch_style, it.name)
         } ?: context.getString(R.string.key_options)

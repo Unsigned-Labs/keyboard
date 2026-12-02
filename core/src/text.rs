@@ -11,13 +11,11 @@ pub enum CapsMode {
     Sentences,
 }
 
-const OPENING: &[char] = &['(', '[', '{', '"', '\'', '“', '‘', '«', '¿', '¡'];
-const CLOSING: &[char] = &[')', ']', '}', '"', '\'', '”', '’', '»'];
-const TERMINATORS: &[char] = &['.', '!', '?', '।', '॥', '…', '‼', '⁇', '⁈', '⁉', '؟', '。'];
+use crate::unicode::{is_closing, is_opening, is_sentence_terminal, is_terminal_punctuation};
 
 /// Whether the next letter typed after `before` should be a capital.
 pub fn auto_capitalize(before: &str, mode: CapsMode) -> bool {
-    let text = before.trim_end_matches(OPENING);
+    let text = before.trim_end_matches(is_opening);
     match mode {
         CapsMode::None => false,
         CapsMode::Characters => true,
@@ -37,11 +35,11 @@ fn sentence_start(text: &str) -> bool {
     if text[trimmed.len()..].contains('\n') {
         return true;
     }
-    let body = trimmed.trim_end_matches(CLOSING);
+    let body = trimmed.trim_end_matches(is_closing);
     match body.chars().next_back() {
         None => true,
         Some('.') => !abbreviation(&body[..body.len() - 1]),
-        Some(c) => TERMINATORS.contains(&c),
+        Some(c) => is_sentence_terminal(c),
     }
 }
 
@@ -74,20 +72,23 @@ pub fn double_space_full_stop(before: &str) -> bool {
     let Some(text) = before.strip_suffix(' ') else {
         return false;
     };
-    text.trim_end_matches(CLOSING)
+    text.trim_end_matches(is_closing)
         .graphemes(true)
         .next_back()
         .and_then(|g| g.chars().next())
         .is_some_and(char::is_alphanumeric)
 }
 
-const AUTOSPACE: &[char] = &['.', ',', '?', '!', ':', ';', '।', '॥'];
-
 /// Whether to insert a space before `next` because `before` ends with punctuation typed right
-/// after a word (`hi,` + `t` → `hi, t`; `3.` + `5` stays `3.5`).
-pub fn autospace_after_punctuation(before: &str, next: &str) -> bool {
+/// after a word (`hi,` + `t` → `hi, t`; `3.` + `5` stays `3.5`). The punctuation is the input
+/// method's `autospace_after` list, or else Unicode's Terminal_Punctuation (`. , ? ! : ; । ॥`…).
+pub fn autospace_after_punctuation(before: &str, next: &str, marks: Option<&[String]>) -> bool {
+    let autospace = |c: char| match marks {
+        Some(marks) => marks.iter().any(|m| m.chars().eq(std::iter::once(c))),
+        None => is_terminal_punctuation(c),
+    };
     let mut chars = before.chars().rev();
-    chars.next().is_some_and(|c| AUTOSPACE.contains(&c))
+    chars.next().is_some_and(autospace)
         && chars.next().is_some_and(|c| !c.is_whitespace())
         && next.chars().next().is_some_and(char::is_alphabetic)
 }
@@ -191,14 +192,25 @@ mod tests {
 
     #[test]
     fn autospace_only_between_punctuation_and_a_letter() {
-        assert!(autospace_after_punctuation("hi,", "t"));
-        assert!(autospace_after_punctuation("ঘৰ।", "ক"));
-        assert!(autospace_after_punctuation("Hi!", "Y"));
-        assert!(!autospace_after_punctuation("3.", "5"));
-        assert!(!autospace_after_punctuation("hi, ", "t"));
-        assert!(!autospace_after_punctuation(" .", "t"));
-        assert!(!autospace_after_punctuation("hi", "t"));
-        assert!(!autospace_after_punctuation("hi,", "("));
+        let auto = |before, next| autospace_after_punctuation(before, next, None);
+        assert!(auto("hi,", "t"));
+        assert!(auto("ঘৰ।", "ক"));
+        assert!(auto("Hi!", "Y"));
+        assert!(auto("a;", "b"));
+        assert!(!auto("3.", "5"));
+        assert!(!auto("hi, ", "t"));
+        assert!(!auto(" .", "t"));
+        assert!(!auto("hi", "t"));
+        assert!(!auto("hi,", "("));
+        assert!(!auto("hi-", "t"));
+    }
+
+    #[test]
+    fn an_input_method_can_choose_its_autospace_punctuation() {
+        let only_comma = ["," .to_string()];
+        assert!(autospace_after_punctuation("hi,", "t", Some(&only_comma)));
+        assert!(!autospace_after_punctuation("hi.", "t", Some(&only_comma)));
+        assert!(!autospace_after_punctuation("hi,", "t", Some(&[])));
     }
 
     #[test]

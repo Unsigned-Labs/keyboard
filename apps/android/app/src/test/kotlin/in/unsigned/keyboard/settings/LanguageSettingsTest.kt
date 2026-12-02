@@ -29,11 +29,11 @@ class LanguageSettingsTest {
         assertNull(LanguageSettings.updateEnabled(setOf("removed"), methods.map { it.id }.toSet(), emptySet()))
     }
 
-    @Test fun existingLanguagePreferenceIsUsedWhenNoStyleHasBeenChosen() {
-        assertEquals(english, LanguageSettings.current(methods, null, "english"))
+    @Test fun chosenStyleIsUsedWhenAvailable() {
+        assertEquals(english, LanguageSettings.current(methods, english.id))
     }
 
     @Test fun removedCurrentStyleUsesAnotherEnabledStyle() {
-        assertEquals(assamese, LanguageSettings.current(methods, "removed", "english"))
+        assertEquals(assamese, LanguageSettings.current(methods, "removed"))
     }
 }

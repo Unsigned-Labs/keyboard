@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Build the English pack from an extracted SCOWL 2020.12.07 release."""
+"""Build the English word list (packs/in.unsigned.dictionary.en/words.combined) from an extracted
+SCOWL 2020.12.07 release. Words in data/en-offensive.txt get possibly_offensive=true."""
 
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from packfiles import PACKS, combined, update_pack  # noqa: E402
 
-PACK = Path(__file__).resolve().parents[1] / "modules/languages/en/dictionary.json"
+PACK = PACKS / "in.unsigned.dictionary.en"
+OFFENSIVE = Path(__file__).resolve().parent / "data/en-offensive.txt"
 SOURCE = "https://deb.debian.org/debian/pool/main/s/scowl/scowl_2020.12.07.orig.tar.gz"
 INPUT_LIST = re.compile(r"(?:english|american|british)(?:-words|-contractions)\.(\d+)")
 WORD = re.compile(r"[a-z]+(?:'[a-z]+)*")
@@ -29,29 +34,25 @@ def build(source: Path, output: Path) -> None:
     if not words:
         raise ValueError("SCOWL word lists are missing")
     notice = (source / "Copyright").read_text(encoding="utf-8")
-    pack = {
-        "format_version": 1,
-        "language": {"tag": "en", "script": "Latn", "name": "English", "native_name": "English"},
-        "resource": {
-            "id": "in.unsigned.dictionary.en",
-            "kind": "dictionary",
-            "version": "1.0.0",
-            "engine": {"abi": 1, "minimum_runtime_version": "0.1.0"},
-            "license": "LicenseRef-SCOWL-2020.12.07",
-            "attribution": (
-                "Derived from SCOWL 2020.12.07; English, US and UK word/contraction lists through "
-                f"size 60, lowercased, ASCII-filtered and weighted by size. Source: {SOURCE}\n\n{notice}"
-            ),
-        },
-        "dictionary": {"words": dict(sorted(words.items()))},
-    }
-    output.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    offensive = {w for w in OFFENSIVE.read_text(encoding="utf-8").split() if not w.startswith("#")}
+    missing = offensive - words.keys()
+    if missing:
+        raise ValueError(f"offensive words not in the list: {sorted(missing)}")
+    text, scale = combined(words, "en", "English dictionary", offensive)
+    manifest = json.loads((output / "pack.json").read_text(encoding="utf-8"))
+    manifest["attribution"] = (
+        "Derived from SCOWL 2020.12.07; English, US and UK word/contraction lists through "
+        f"size 60, lowercased, ASCII-filtered and weighted by size. Source: {SOURCE}\n\n{notice}"
+    )
+    (output / "pack.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    update_pack(output, {"words.combined": text, "frequency-counts.json": json.dumps({"words": words}, ensure_ascii=False, sort_keys=True).encode("utf-8")},
+                dictionary={"frequency_scale": scale, "frequency_counts": "frequency-counts.json"})
     print(f"{len(words)} entries -> {output}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("extracted_scowl", type=Path)
-    parser.add_argument("--output", default=PACK, type=Path)
+    parser.add_argument("--output", default=PACK, type=Path, help="pack directory")
     args = parser.parse_args()
     build(args.extracted_scowl, args.output)

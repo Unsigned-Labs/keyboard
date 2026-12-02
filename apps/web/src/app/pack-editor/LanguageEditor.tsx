@@ -49,7 +49,7 @@ export function LanguageEditor({ choice, choose, scheme, languageName, rules, se
           setImportStatus(undefined);
           setWords("");
           choose(next);
-        }}><option value="">None · no transliteration</option>{choice === "opened" && <option value="opened">Opened rules · {scheme?.language.name}</option>}{Object.entries(schemeOptions).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
+        }}><option value="">None · no transliteration</option>{choice === "opened" && <option value="opened">Opened rules · {scheme?.manifest.name}</option>}{Object.entries(schemeOptions).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></Field>
         {loading && <p role="status" className={secondary}>Loading rules…</p>}
         {error && <p role="alert" className="text-sm">{error}</p>}
         {scheme && <>

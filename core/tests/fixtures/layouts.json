@@ -1,0 +1,3647 @@
+{
+  "in.unsigned.layout.as.native": {
+    "composition": {
+      "consonants": [
+        "ক",
+        "খ",
+        "গ",
+        "ঘ",
+        "ঙ",
+        "চ",
+        "ছ",
+        "জ",
+        "ঝ",
+        "ঞ",
+        "ট",
+        "ঠ",
+        "ড",
+        "ঢ",
+        "ণ",
+        "ত",
+        "থ",
+        "দ",
+        "ধ",
+        "ন",
+        "প",
+        "ফ",
+        "ব",
+        "ভ",
+        "ম",
+        "য",
+        "ৰ",
+        "ল",
+        "ৱ",
+        "শ",
+        "ষ",
+        "স",
+        "হ",
+        "ড়",
+        "ঢ়",
+        "য়",
+        "়"
+      ]
+    },
+    "digits": [
+      "০",
+      "১",
+      "২",
+      "৩",
+      "৪",
+      "৫",
+      "৬",
+      "৭",
+      "৮",
+      "৯"
+    ],
+    "input": "direct",
+    "name": "অসমীয়া বৰ্ণমালা",
+    "pages": [
+      {
+        "id": "main",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "'"
+                ],
+                "output": "অ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "া",
+                "label": null,
+                "long_press": [
+                  "া"
+                ],
+                "output": "আ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ি",
+                "label": null,
+                "long_press": [
+                  "ি"
+                ],
+                "output": "ই",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ী",
+                "label": null,
+                "long_press": [
+                  "ী"
+                ],
+                "output": "ঈ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ু",
+                "label": null,
+                "long_press": [
+                  "ু"
+                ],
+                "output": "উ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ূ",
+                "label": null,
+                "long_press": [
+                  "ূ"
+                ],
+                "output": "ঊ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ৃ",
+                "label": null,
+                "long_press": [
+                  "ৃ"
+                ],
+                "output": "ঋ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ে",
+                "label": null,
+                "long_press": [
+                  "ে"
+                ],
+                "output": "এ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ৈ",
+                "label": null,
+                "long_press": [
+                  "ৈ"
+                ],
+                "output": "ঐ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ো",
+                "label": null,
+                "long_press": [
+                  "ো"
+                ],
+                "output": "ও",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ৌ",
+                "label": null,
+                "long_press": [
+                  "ৌ"
+                ],
+                "output": "ঔ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ক",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "খ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "গ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঘ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঙ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "চ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ছ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "জ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঝ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঞ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ট",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঠ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ড",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঢ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ণ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ত",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "থ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "দ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ধ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ন",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "page",
+                "after_consonant": null,
+                "label": "১/২",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": "more",
+                "width": 1.5
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "প",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ফ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ব",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ভ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ম",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "য",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ৰ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "symbols",
+                "after_consonant": null,
+                "label": "?123",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌্",
+                "long_press": [],
+                "output": "্",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 4.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ".",
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": "।",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "id": "more",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ল",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ৱ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "শ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ষ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "স",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "হ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ক্ষ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ড়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঢ়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "য়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "০",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "১",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "২",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৩",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৪",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৫",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৬",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৭",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৮",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৯",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ং",
+                "long_press": [],
+                "output": "ং",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ঃ",
+                "long_press": [],
+                "output": "ঃ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ঁ",
+                "long_press": [],
+                "output": "ঁ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "ৎ",
+                "long_press": [],
+                "output": "ৎ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌়",
+                "long_press": [],
+                "output": "়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "৳",
+                "long_press": [],
+                "output": "৳",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "?",
+                "long_press": [],
+                "output": "?",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "page",
+                "after_consonant": null,
+                "label": "২/২",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": "main",
+                "width": 1.5
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": ",",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "!",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "'",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "\"",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "-",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "(",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": ")",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "symbols",
+                "after_consonant": null,
+                "label": "?123",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌্",
+                "long_press": [],
+                "output": "্",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 4.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ".",
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": "।",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.bn.native": {
+    "composition": {
+      "consonants": [
+        "ক",
+        "খ",
+        "গ",
+        "ঘ",
+        "ঙ",
+        "চ",
+        "ছ",
+        "জ",
+        "ঝ",
+        "ঞ",
+        "ট",
+        "ঠ",
+        "ড",
+        "ঢ",
+        "ণ",
+        "ত",
+        "থ",
+        "দ",
+        "ধ",
+        "ন",
+        "প",
+        "ফ",
+        "ব",
+        "ভ",
+        "ম",
+        "য",
+        "র",
+        "ল",
+        "শ",
+        "ষ",
+        "স",
+        "হ",
+        "ড়",
+        "ঢ়",
+        "য়",
+        "়"
+      ]
+    },
+    "digits": [
+      "০",
+      "১",
+      "২",
+      "৩",
+      "৪",
+      "৫",
+      "৬",
+      "৭",
+      "৮",
+      "৯"
+    ],
+    "input": "direct",
+    "name": "বাংলা বর্ণমালা",
+    "pages": [
+      {
+        "id": "main",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "অ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "া",
+                "label": null,
+                "long_press": [
+                  "আ"
+                ],
+                "output": "আ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ি",
+                "label": null,
+                "long_press": [
+                  "ই"
+                ],
+                "output": "ই",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ী",
+                "label": null,
+                "long_press": [
+                  "ঈ"
+                ],
+                "output": "ঈ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ু",
+                "label": null,
+                "long_press": [
+                  "উ"
+                ],
+                "output": "উ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ূ",
+                "label": null,
+                "long_press": [
+                  "ঊ"
+                ],
+                "output": "ঊ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ৃ",
+                "label": null,
+                "long_press": [
+                  "ঋ"
+                ],
+                "output": "ঋ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ে",
+                "label": null,
+                "long_press": [
+                  "এ"
+                ],
+                "output": "এ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ৈ",
+                "label": null,
+                "long_press": [
+                  "ঐ"
+                ],
+                "output": "ঐ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ো",
+                "label": null,
+                "long_press": [
+                  "ও"
+                ],
+                "output": "ও",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ক",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "খ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "গ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঘ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঙ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "চ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ছ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "জ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঝ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঞ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ট",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঠ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ড",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঢ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ণ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ত",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "থ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "দ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ধ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ন",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "প",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ফ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ব",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ভ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ম",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "য",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "র",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ল",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "শ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ষ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "page",
+                "after_consonant": null,
+                "label": "#+=",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": "extra",
+                "width": 1.350000023841858
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌্",
+                "long_press": [],
+                "output": "্",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 3.5999999046325684
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ".",
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": "।",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "id": "extra",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "১",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "২",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৩",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৪",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৫",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৬",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৭",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৮",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৯",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "০",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": "ৌ",
+                "label": null,
+                "long_press": [
+                  "ঔ"
+                ],
+                "output": "ঔ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "স",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "হ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ড়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঢ়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "য়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ঁ",
+                "long_press": [],
+                "output": "ঁ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ং",
+                "long_press": [],
+                "output": "ং",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ঃ",
+                "long_press": [],
+                "output": "ঃ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌়",
+                "long_press": [],
+                "output": "়",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌া",
+                "long_press": [],
+                "output": "া",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ি",
+                "long_press": [],
+                "output": "ি",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ী",
+                "long_press": [],
+                "output": "ী",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ু",
+                "long_press": [],
+                "output": "ু",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ূ",
+                "long_press": [],
+                "output": "ূ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ৃ",
+                "long_press": [],
+                "output": "ৃ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ে",
+                "long_press": [],
+                "output": "ে",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ৈ",
+                "long_press": [],
+                "output": "ৈ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ো",
+                "long_press": [],
+                "output": "ো",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ৌ",
+                "long_press": [],
+                "output": "ৌ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ৎ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ঽ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "৳",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": ",",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "?",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "!",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "page",
+                "after_consonant": null,
+                "label": "অআ",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": "main",
+                "width": 1.350000023841858
+              },
+              {
+                "action": "symbols",
+                "after_consonant": null,
+                "label": "?123",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.350000023841858
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌্",
+                "long_press": [],
+                "output": "্",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 3.5999999046325684
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ".",
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": "।",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.hi.native": {
+    "composition": {
+      "consonants": [
+        "क",
+        "ख",
+        "ग",
+        "घ",
+        "ङ",
+        "च",
+        "छ",
+        "ज",
+        "झ",
+        "ञ",
+        "ट",
+        "ठ",
+        "ड",
+        "ढ",
+        "ण",
+        "त",
+        "थ",
+        "द",
+        "ध",
+        "न",
+        "प",
+        "फ",
+        "ब",
+        "भ",
+        "म",
+        "य",
+        "र",
+        "ल",
+        "व",
+        "श",
+        "ष",
+        "स",
+        "ह",
+        "़"
+      ]
+    },
+    "digits": [
+      "०",
+      "१",
+      "२",
+      "३",
+      "४",
+      "५",
+      "६",
+      "७",
+      "८",
+      "९"
+    ],
+    "input": "direct",
+    "name": "हिन्दी देवनागरी",
+    "pages": [
+      {
+        "id": "main",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "अ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ा",
+                "label": null,
+                "long_press": [
+                  "आ"
+                ],
+                "output": "आ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ि",
+                "label": null,
+                "long_press": [
+                  "इ"
+                ],
+                "output": "इ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ी",
+                "label": null,
+                "long_press": [
+                  "ई"
+                ],
+                "output": "ई",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ु",
+                "label": null,
+                "long_press": [
+                  "उ"
+                ],
+                "output": "उ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ू",
+                "label": null,
+                "long_press": [
+                  "ऊ"
+                ],
+                "output": "ऊ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ृ",
+                "label": null,
+                "long_press": [
+                  "ऋ"
+                ],
+                "output": "ऋ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "े",
+                "label": null,
+                "long_press": [
+                  "ए"
+                ],
+                "output": "ए",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ै",
+                "label": null,
+                "long_press": [
+                  "ऐ"
+                ],
+                "output": "ऐ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ो",
+                "label": null,
+                "long_press": [
+                  "ओ"
+                ],
+                "output": "ओ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "क",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ख",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ग",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "घ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ङ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "च",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "छ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ज",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "झ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ञ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ट",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ठ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ड",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ढ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ण",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "त",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "थ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "द",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ध",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "न",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "प",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "फ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ब",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "भ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "म",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "य",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "र",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ल",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "व",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "श",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "page",
+                "after_consonant": null,
+                "label": "#+=",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": "extra",
+                "width": 1.350000023841858
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌्",
+                "long_press": [],
+                "output": "्",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 3.5999999046325684
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ".",
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": "।",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "id": "extra",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "१",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "२",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "३",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "४",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "५",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "६",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "७",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "८",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "९",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "०",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": "ौ",
+                "label": null,
+                "long_press": [
+                  "औ"
+                ],
+                "output": "औ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ॅ",
+                "label": null,
+                "long_press": [
+                  "ऍ"
+                ],
+                "output": "ऍ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": "ॉ",
+                "label": null,
+                "long_press": [
+                  "ऑ"
+                ],
+                "output": "ऑ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ष",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "स",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ह",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ँ",
+                "long_press": [],
+                "output": "ँ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ं",
+                "long_press": [],
+                "output": "ं",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ः",
+                "long_press": [],
+                "output": "ः",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌़",
+                "long_press": [],
+                "output": "़",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ा",
+                "long_press": [],
+                "output": "ा",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ि",
+                "long_press": [],
+                "output": "ि",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ी",
+                "long_press": [],
+                "output": "ी",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ु",
+                "long_press": [],
+                "output": "ु",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ू",
+                "long_press": [],
+                "output": "ू",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ृ",
+                "long_press": [],
+                "output": "ृ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌े",
+                "long_press": [],
+                "output": "े",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ै",
+                "long_press": [],
+                "output": "ै",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ो",
+                "long_press": [],
+                "output": "ो",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ौ",
+                "long_press": [],
+                "output": "ौ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ॅ",
+                "long_press": [],
+                "output": "ॅ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌ॉ",
+                "long_press": [],
+                "output": "ॉ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "ऽ",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "₹",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": ",",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "?",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "!",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "page",
+                "after_consonant": null,
+                "label": "अआ",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": "main",
+                "width": 1.350000023841858
+              },
+              {
+                "action": "symbols",
+                "after_consonant": null,
+                "label": "?123",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.350000023841858
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": "◌्",
+                "long_press": [],
+                "output": "्",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 3.5999999046325684
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ".",
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": "।",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.2999999523162842
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      }
+    ]
+  },
+  "in.unsigned.layout.qwerty": {
+    "composition": {
+      "consonants": []
+    },
+    "input": "latin",
+    "name": "QWERTY",
+    "pages": [
+      {
+        "id": "main",
+        "rows": [
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "q",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "w",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "è",
+                  "é",
+                  "ê",
+                  "ë",
+                  "ē",
+                  "ę",
+                  "ė"
+                ],
+                "output": "e",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "r",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "t",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ý",
+                  "ÿ"
+                ],
+                "output": "y",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ù",
+                  "ú",
+                  "û",
+                  "ü",
+                  "ū"
+                ],
+                "output": "u",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ì",
+                  "í",
+                  "î",
+                  "ï",
+                  "ī",
+                  "į"
+                ],
+                "output": "i",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ò",
+                  "ó",
+                  "ô",
+                  "ö",
+                  "õ",
+                  "ø",
+                  "ō",
+                  "œ"
+                ],
+                "output": "o",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "p",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "à",
+                  "á",
+                  "â",
+                  "ä",
+                  "æ",
+                  "ã",
+                  "å",
+                  "ā"
+                ],
+                "output": "a",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ß",
+                  "ś",
+                  "š"
+                ],
+                "output": "s",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "d",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "f",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "g",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "h",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "j",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "k",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ł"
+                ],
+                "output": "l",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "shift",
+                "after_consonant": null,
+                "label": "⇧",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ž",
+                  "ź",
+                  "ż"
+                ],
+                "output": "z",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "x",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ç",
+                  "ć",
+                  "č"
+                ],
+                "output": "c",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "v",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "b",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  "ñ",
+                  "ń"
+                ],
+                "output": "n",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": "m",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "delete",
+                "after_consonant": null,
+                "label": "⌫",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              }
+            ],
+            "offset": 0.0
+          },
+          {
+            "keys": [
+              {
+                "action": "symbols",
+                "after_consonant": null,
+                "label": "?123",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              },
+              {
+                "action": "next_input_method",
+                "after_consonant": null,
+                "label": "🌐",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": ",",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "space",
+                "after_consonant": null,
+                "label": null,
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 4.0
+              },
+              {
+                "action": null,
+                "after_consonant": null,
+                "label": null,
+                "long_press": [
+                  ",",
+                  "?",
+                  "!",
+                  "'",
+                  "\"",
+                  ":",
+                  ";",
+                  "-",
+                  "(",
+                  ")"
+                ],
+                "output": ".",
+                "shift": null,
+                "target": null,
+                "width": 1.0
+              },
+              {
+                "action": "enter",
+                "after_consonant": null,
+                "label": "↵",
+                "long_press": [],
+                "output": null,
+                "shift": null,
+                "target": null,
+                "width": 1.5
+              }
+            ],
+            "offset": 0.0
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.layout.email",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "Email address keyboard",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "8c00bdc5fc4c2b67b1bcb03f048a5f854fce3660cae99b78b3ab914111010735",
+      "size": 3449
+    }
+  ],
+  "layout": {
+    "input": "latin",
+    "role": "email",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      },
+      "globe": {
+        "action": "next_input_method",
+        "label": "🌐"
+      },
+      "symbols": {
+        "action": "symbols",
+        "label": "?123"
+      }
+    }
+  }
+}

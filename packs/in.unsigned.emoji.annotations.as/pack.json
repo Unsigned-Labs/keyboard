@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.emoji.annotations.as",
+  "kind": "emoji_annotations",
+  "version": "1.0.0",
+  "name": "Assamese emoji names",
+  "language": "as",
+  "script": "Beng",
+  "license": "Unicode-3.0",
+  "attribution": "CLDR 49 annotations and derived annotations, trimmed to the emoji in in.unsigned.emoji. Unicode License v3 (LICENSE).",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "in.unsigned.emoji",
+      "version": "^1.0.0"
+    }
+  ],
+  "files": [
+    {
+      "path": "annotations.json",
+      "sha256": "1ca2793e758223cc1a7b5cd586714e5e3d2063e8141373e034e5965c80a176b7",
+      "size": 261892
+    },
+    {
+      "path": "annotationsDerived.json",
+      "sha256": "1bb2f23cff5e504510caf38bf98a55d402dbdb9a615df8caa1f714b8c418ca9a",
+      "size": 41648
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "220ba0e1c43b99530d2d5bdb892a99dca0989414f51ab695ecd90163eaa1ec3b",
+      "size": 2033
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.layout.pad.decimal",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "Decimal number pad",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "57d3d3f6e1f86899a513495867797eccaaae01692a42ae43744b35c6488da837",
+      "size": 824
+    }
+  ],
+  "layout": {
+    "input": "latin",
+    "role": "decimal",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      }
+    }
+  }
+}

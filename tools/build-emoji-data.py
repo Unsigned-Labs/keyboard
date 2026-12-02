@@ -1,135 +1,101 @@
 #!/usr/bin/env python3
-"""Build the emoji catalogue and keyword lists the core embeds (core/data/emoji/).
+"""Refresh the emoji packs from Unicode and CLDR, keeping their upstream formats.
 
     curl -LO https://unicode.org/Public/emoji/latest/emoji-test.txt
     # CLDR JSON (github.com/unicode-org/cldr-json), per language:
     #   cldr-annotations-full/annotations/<lang>/annotations.json
     #   cldr-annotations-derived-full/annotationsDerived/<lang>/annotations.json
-    tools/build-emoji-data.py emoji-test.txt <cldr-json dir> core/data/emoji
+    tools/build-emoji-data.py emoji-test.txt <cldr-json dir>
 
-The catalogue keeps fully-qualified emoji in Unicode's order, grouped as in emoji-test.txt, without
-the Component group. A base emoji lists its five single-skin-tone variants when Unicode has all five
-(sequences that mix tones are left out). Keyword files keep, for each base emoji, the CLDR short name
-and keywords (NFC); derived annotations fill in sequences such as flags and keycaps.
-Both sources are under the Unicode License v3 (docs/third-party-notices.md).
+- packs/in.unsigned.emoji/emoji-test.txt: emoji-test.txt trimmed to its header, group and subgroup
+  lines and fully-qualified sequences (no Component group). Same format, so the engine reads it
+  like the full file.
+- packs/in.unsigned.emoji.annotations.<lang>/: CLDR annotations.json and annotationsDerived.json
+  trimmed to entries for emoji in that list (fields `default` and `tts`); derived entries only
+  where annotations.json has no name.
+
+Both sources are under the Unicode License v3 (LICENSE in each pack, docs/third-party-notices.md).
 """
 
 import json
-import pathlib
-import re
 import sys
-import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from packfiles import PACKS, update_pack  # noqa: E402
 
 LANGUAGES = ["en", "as", "bn", "hi"]
-TONES = [chr(c) for c in range(0x1F3FB, 0x1F400)]
-GROUPS = {
-    "Smileys & Emotion": "smileys",
-    "People & Body": "people",
-    "Animals & Nature": "nature",
-    "Food & Drink": "food",
-    "Travel & Places": "travel",
-    "Activities": "activities",
-    "Objects": "objects",
-    "Symbols": "symbols",
-    "Flags": "flags",
-}
+TONES = {chr(c) for c in range(0x1F3FB, 0x1F400)}
 
 
 def key(emoji):
     return emoji.replace("\ufe0f", "")
 
 
-def catalogue(test_file):
-    groups, version = [], None
-    group = None
-    bases, variants = {}, {}
-    for line in test_file.read_text(encoding="utf-8").splitlines():
-        if line.startswith("# Version:"):
-            version = line.split(":", 1)[1].strip()
-        m = re.match(r"# group: (.+)", line)
-        if m:
-            name = m.group(1).strip()
-            group = GROUPS.get(name)
-            if group is None and name != "Component":
-                raise SystemExit(f"unknown emoji group {name!r}")
-            if group:
-                groups.append((group, []))
+def trim_test_file(lines):
+    """The kept lines and {key: emoji} for every base (untoned) emoji."""
+    kept, group, wanted = [], None, {}
+    for line in lines:
+        if line.startswith("# group:"):
+            group = line.split(":", 1)[1].strip()
+            if group != "Component":
+                kept.append(line)
             continue
-        if not line or line.startswith("#") or group is None:
+        if group is None:
+            if line.startswith("#"):
+                kept.append(line)
+            continue
+        if group == "Component":
+            continue
+        if line.startswith("# subgroup:"):
+            kept.append(line)
+            continue
+        if not line or line.startswith("#"):
             continue
         points, rest = line.split(";", 1)
         if rest.split("#", 1)[0].strip() != "fully-qualified":
             continue
+        kept.append(line)
         emoji = "".join(chr(int(p, 16)) for p in points.split())
-        tones = [c for c in emoji if c in TONES]
-        if not tones:
-            bases[key(emoji)] = emoji
-            groups[-1][1].append(emoji)
-        elif len(set(tones)) == 1:
-            base = key("".join(c for c in emoji if c not in TONES))
-            variants.setdefault(base, {})[tones[0]] = emoji
-    toned = {}
-    for base, found in variants.items():
-        if base in bases and len(found) == len(TONES):
-            toned[bases[base]] = [found[t] for t in TONES]
-    return version, groups, toned
+        if not any(c in TONES for c in emoji):
+            wanted[key(emoji)] = emoji
+    kept.append("#EOF")
+    return kept, wanted
 
 
-def annotations(cldr, lang, wanted):
-    names = {}
-    sources = [
-        cldr / f"cldr-annotations-full/annotations/{lang}/annotations.json",
-        cldr / f"cldr-annotations-derived-full/annotationsDerived/{lang}/annotations.json",
-    ]
-    for derived, path in enumerate(sources):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        root = data["annotationsDerived" if derived else "annotations"]["annotations"]
-        for emoji, entry in root.items():
-            base = wanted.get(key(emoji))
-            if base is None or base in names:
-                continue
-            tts = entry.get("tts", [""])[0].strip()
-            words = [w.strip() for w in entry.get("default", []) if w.strip()]
-            if not tts:
-                continue
-            if ": " in tts and derived:
-                # Derived names such as "flag: India" carry the distinguishing word after the colon.
-                words.append(tts.split(": ", 1)[1])
-            names[base] = (tts, list(dict.fromkeys(w for w in words if w != tts)))
-    return names
+def trim_annotations(base, derived, wanted):
+    named, out_base, out_derived = set(), {}, {}
+    for emoji, entry in base["annotations"]["annotations"].items():
+        if key(emoji) in wanted:
+            out_base[emoji] = {k: entry[k] for k in ("default", "tts") if k in entry}
+            if entry.get("tts", [""])[0].strip():
+                named.add(key(emoji))
+    for emoji, entry in derived["annotationsDerived"]["annotations"].items():
+        if key(emoji) in wanted and key(emoji) not in named:
+            out_derived[emoji] = {k: entry[k] for k in ("default", "tts") if k in entry}
+    return (
+        {"annotations": {"identity": base["annotations"]["identity"], "annotations": out_base}},
+        {"annotationsDerived": {"identity": derived["annotationsDerived"]["identity"], "annotations": out_derived}},
+    )
 
 
-def clean(text):
-    text = unicodedata.normalize("NFC", text)
-    if any(c in text for c in "\t\n|"):
-        raise SystemExit(f"separator inside annotation {text!r}")
-    return text
+def compact(obj):
+    return (json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
 def main():
-    test_file, cldr, out = map(pathlib.Path, sys.argv[1:4])
-    version, groups, toned = catalogue(test_file)
-    out.mkdir(parents=True, exist_ok=True)
-    lines = [f"# Unicode emoji-test.txt {version}; see docs/third-party-notices.md"]
-    wanted = {}
-    for group, emoji in groups:
-        lines.append("=" + group)
-        for e in emoji:
-            wanted[key(e)] = e
-            lines.append("\t".join([e] + toned.get(e, [])))
-    (out / "emoji.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    cldr_version = json.loads((cldr / "cldr-core/package.json").read_text())["version"] \
-        if (cldr / "cldr-core/package.json").exists() else "49.0.0"
+    test_file, cldr = Path(sys.argv[1]), Path(sys.argv[2])
+    kept, wanted = trim_test_file(test_file.read_text(encoding="utf-8").splitlines())
+    update_pack(PACKS / "in.unsigned.emoji", {"emoji-test.txt": ("\n".join(kept) + "\n").encode("utf-8")})
     for lang in LANGUAGES:
-        names = annotations(cldr, lang, wanted)
-        rows = [f"# CLDR {cldr_version} annotations ({lang}); see docs/third-party-notices.md"]
-        for group, emoji in groups:
-            for e in emoji:
-                if e in names:
-                    tts, words = names[e]
-                    rows.append("\t".join([e, clean(tts)] + (["|".join(map(clean, words))] if words else [])))
-        (out / f"keywords-{lang}.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
-        print(lang, len(rows) - 1, "of", len(wanted))
+        base = json.loads((cldr / f"cldr-annotations-full/annotations/{lang}/annotations.json").read_text(encoding="utf-8"))
+        derived = json.loads(
+            (cldr / f"cldr-annotations-derived-full/annotationsDerived/{lang}/annotations.json").read_text(encoding="utf-8")
+        )
+        trimmed, trimmed_derived = trim_annotations(base, derived, wanted)
+        update_pack(PACKS / f"in.unsigned.emoji.annotations.{lang}",
+                    {"annotations.json": compact(trimmed), "annotationsDerived.json": compact(trimmed_derived)})
+        print(lang, len(trimmed["annotations"]["annotations"]), "+", len(trimmed_derived["annotationsDerived"]["annotations"]))
 
 
 if __name__ == "__main__":

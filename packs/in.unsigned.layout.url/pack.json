@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.layout.url",
+  "kind": "keyboard_layout",
+  "version": "1.0.0",
+  "name": "Web address keyboard",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "layout.xml",
+      "sha256": "06a1dfe890022f8f7e2920e38d26bbaad9eba6e3f511c84613fbb09736150f01",
+      "size": 3449
+    }
+  ],
+  "layout": {
+    "input": "latin",
+    "role": "url",
+    "frame": {
+      "delete": {
+        "action": "delete",
+        "label": "⌫"
+      },
+      "enter": {
+        "action": "enter",
+        "label": "↵"
+      },
+      "globe": {
+        "action": "next_input_method",
+        "label": "🌐"
+      },
+      "symbols": {
+        "action": "symbols",
+        "label": "?123"
+      }
+    }
+  }
+}

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import init, { PackStore } from "@unsigned/transliterator-wasm";
-import { ensurePack, typingInputMethods, type PackIndexEntry } from "@/lib/packs";
+import { ensurePack, packIndex, typingInputMethods, type PackIndexEntry } from "@/lib/packs";
 
 let storePromise: Promise<PackStore> | null = null;
 
 function getStore(): Promise<PackStore> {
-  storePromise ??= init("/transliterator_wasm_bg.wasm").then(() => new PackStore());
+  storePromise ??= init({ module_or_path: "/transliterator_wasm_bg.wasm" }).then(() => new PackStore());
   return storePromise;
 }
 
@@ -17,6 +17,7 @@ function getStore(): Promise<PackStore> {
  */
 export function usePacks(inputMethodId: string | null) {
   const [store, setStore] = useState<PackStore | null>(null);
+  const [defaultInputMethod, setDefaultInputMethod] = useState<string | null>(null);
   const [inputMethods, setInputMethods] = useState<PackIndexEntry[]>([]);
   const [readyId, setReadyId] = useState<string | null>(null);
   const [indexFailed, setIndexFailed] = useState(false);
@@ -24,9 +25,10 @@ export function usePacks(inputMethodId: string | null) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getStore(), typingInputMethods()])
-      .then(([s, ims]) => {
+    getStore().then(async (s) => ({ s, ims: await typingInputMethods(s), index: await packIndex() }))
+      .then(({ s, ims, index }) => {
         if (cancelled) return;
+        setDefaultInputMethod(index.default_input_method);
         setStore(s);
         setInputMethods(ims);
       })
@@ -54,7 +56,7 @@ export function usePacks(inputMethodId: string | null) {
   }, [store, inputMethodId]);
 
   return {
-    store, inputMethods,
+    store, inputMethods, defaultInputMethod,
     ready: store !== null && readyId === inputMethodId,
     error: indexFailed || (inputMethodId !== null && failedId === inputMethodId) || (store !== null && !inputMethods.length),
   };

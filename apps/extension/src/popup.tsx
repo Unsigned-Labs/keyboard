@@ -7,7 +7,7 @@ import keyboardIcon from "@/assets/keyboard-icon.svg";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
 import LanguageSelector from "@/components/LanguageSelector";
-import { DEFAULT_INPUT_METHOD, typingInputMethods } from "./packs";
+import { packIndex, languageNames, typingInputMethods } from "./packs";
 
 type Language = { id: string; name: string; nativeName: string };
 
@@ -16,24 +16,20 @@ const PopupContent: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
 
   const [languages, setLanguages] = useState<Language[]>([]);
-  const [selectedId, setSelectedId] = useState(DEFAULT_INPUT_METHOD);
+  const [selectedId, setSelectedId] = useState("");
   const selectedLanguage = languages.find((l) => l.id === selectedId) ??
-    languages[0] ?? { id: DEFAULT_INPUT_METHOD, name: "Assamese", nativeName: "অসমীয়া" };
+    languages[0] ?? { id: "", name: "Loading languages…", nativeName: "" };
 
   useEffect(() => {
     chrome.storage.sync.get(["isEnabled", "inputMethod"], (data) => {
       setIsEnabled(data.isEnabled ?? true);
       if (data.inputMethod) setSelectedId(data.inputMethod);
     });
-    typingInputMethods().then((ims) =>
-      setLanguages(
-        ims.map((im) => ({
-          id: im.id,
-          name: im.language?.name ?? im.name,
-          nativeName: im.language?.native_name ?? im.name,
-        }))
-      )
-    );
+    Promise.all([typingInputMethods(), packIndex()]).then(([ims, index]) => {
+      setLanguages(ims.map((im) => ({ id: im.id, ...languageNames(im) })));
+      setSelectedId((id) => ims.some((im) => im.id === id) ? id :
+        ims.find((im) => im.id === index.default_input_method)?.id ?? ims[0]?.id ?? "");
+    }).catch(() => setLanguages([]));
   }, []);
 
   const handleLanguageChange = (language: Language) => {

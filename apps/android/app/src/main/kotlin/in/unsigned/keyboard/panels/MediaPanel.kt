@@ -235,7 +235,7 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         const val RECENT = "recent"
         private const val SEARCH = "search"
         private val GROUP_GLYPHS = mapOf(
-            "smileys" to "😀", "people" to "👋", "nature" to "🐻", "food" to "🍔", "travel" to "🚗",
+            "smileys_emotion" to "😀", "people_body" to "👋", "animals_nature" to "🐻", "food_drink" to "🍔", "travel_places" to "🚗",
             "activities" to "⚽", "objects" to "💡", "symbols" to "🔣", "flags" to "🏁"
         )
         private val TONE_LABELS = listOf(
@@ -257,11 +257,11 @@ internal class MediaPanel(context: Context, private val ui: PanelUi, private val
         }
 
         fun groupLabel(id: String) = when (id) {
-            "smileys" -> R.string.emoji_group_smileys
-            "people" -> R.string.emoji_group_people
-            "nature" -> R.string.emoji_group_nature
-            "food" -> R.string.emoji_group_food
-            "travel" -> R.string.emoji_group_travel
+            "smileys_emotion" -> R.string.emoji_group_smileys
+            "people_body" -> R.string.emoji_group_people
+            "animals_nature" -> R.string.emoji_group_nature
+            "food_drink" -> R.string.emoji_group_food
+            "travel_places" -> R.string.emoji_group_travel
             "activities" -> R.string.emoji_group_activities
             "objects" -> R.string.emoji_group_objects
             "symbols" -> R.string.emoji_group_symbols

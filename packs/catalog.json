@@ -1,0 +1,49 @@
+{
+  "unremovable": [
+    "in.unsigned.cldr",
+    "in.unsigned.emoji",
+    "in.unsigned.layout.email",
+    "in.unsigned.layout.pad.decimal",
+    "in.unsigned.layout.pad.decimal-signed",
+    "in.unsigned.layout.pad.numeric",
+    "in.unsigned.layout.pad.numeric-signed",
+    "in.unsigned.layout.pad.tel",
+    "in.unsigned.layout.password",
+    "in.unsigned.layout.qwerty",
+    "in.unsigned.layout.symbols",
+    "in.unsigned.layout.url",
+    "in.unsigned.theme.dark",
+    "in.unsigned.theme.light"
+  ],
+  "platforms": {
+    "android": {
+      "default_input_method": "in.unsigned.input.en"
+    },
+    "web": {
+      "default_input_method": "in.unsigned.input.as.phonetic",
+      "exclude_kinds": [
+        "emoji",
+        "emoji_annotations",
+        "kaomoji"
+      ]
+    },
+    "extension": {
+      "default_input_method": "in.unsigned.input.as.phonetic",
+      "exclude_kinds": [
+        "emoji",
+        "emoji_annotations",
+        "kaomoji",
+        "theme"
+      ]
+    },
+    "linux": {
+      "default_input_method": "in.unsigned.input.as.phonetic",
+      "exclude_kinds": [
+        "emoji",
+        "emoji_annotations",
+        "kaomoji",
+        "theme"
+      ]
+    }
+  }
+}

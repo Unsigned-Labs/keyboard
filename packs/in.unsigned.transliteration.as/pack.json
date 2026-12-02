@@ -1,0 +1,21 @@
+{
+  "format_version": 2,
+  "id": "in.unsigned.transliteration.as",
+  "kind": "transliteration",
+  "version": "1.0.0",
+  "name": "Assamese transliteration",
+  "language": "as",
+  "script": "Beng",
+  "license": "MIT",
+  "attribution": "Unsigned Labs",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "scheme.json",
+      "sha256": "1b6f733f9f67cc1841d08f5bf048cea627c5821f33600d4a613409be274e097d",
+      "size": 3666
+    }
+  ]
+}
