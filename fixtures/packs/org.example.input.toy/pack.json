@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "id": "org.example.input.toy",
+  "kind": "input_method",
+  "version": "1.0.0",
+  "name": "Toy phonetic (fixture)",
+  "language": "hi",
+  "script": "Deva",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "requires": [
+    {
+      "id": "org.example.layout.letters",
+      "version": "^1.0.0"
+    },
+    {
+      "id": "org.example.transliteration.toy",
+      "version": "^1.0.0"
+    },
+    {
+      "id": "org.example.dictionary.toy",
+      "version": "^1.0.0",
+      "optional": true
+    }
+  ],
+  "input_method": {
+    "name": "Toy phonetic (fixture)",
+    "short_label": "T",
+    "layout": "org.example.layout.letters",
+    "transliteration": "org.example.transliteration.toy",
+    "dictionary": "org.example.dictionary.toy",
+    "full_stop": "।"
+  }
+}

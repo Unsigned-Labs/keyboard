@@ -4,14 +4,25 @@ plugins {
 }
 
 def keystorePropertiesFile = rootProject.file("keystore.properties")
+def forceUnsigned = providers.gradleProperty('unsignedRelease').isPresent()
+def useReleaseKeystore = keystorePropertiesFile.exists() && !forceUnsigned
 def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
+if (useReleaseKeystore) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
 android {
     namespace 'in.unsigned.keyboard'
     compileSdk 34
+    ndkVersion '27.0.12077973'
+
+    externalNativeBuild {
+        cmake {
+            path file('../../../bindings/native/CMakeLists.txt')
+            // CTranslate2 needs CMake 3.24+ (sdkmanager "cmake;3.31.6").
+            version '3.31.6'
+        }
+    }
 
     defaultConfig {
         applicationId "in.unsigned.keyboard"
@@ -19,6 +30,13 @@ android {
         targetSdk 34
         versionCode 2
         versionName "1.1.0"
+        buildConfigField 'String', 'REGISTRY_TEST_URL', '""'
+        externalNativeBuild {
+            cmake {
+                targets 'voice_whisper', 'translate_ct2'
+                arguments '-DANDROID_STL=c++_shared'
+            }
+        }
 
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
@@ -34,7 +52,7 @@ android {
             storePassword "android"
         }
         release {
-            if (keystorePropertiesFile.exists()) {
+            if (useReleaseKeystore) {
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']
                 storeFile file(keystoreProperties['storeFile'])
@@ -48,8 +66,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Without keystore.properties the release APK is left unsigned, to be signed elsewhere.
-            if (keystorePropertiesFile.exists()) {
+            // Without keystore.properties (or with -PunsignedRelease), the release APK is left unsigned, to be signed elsewhere.
+            if (useReleaseKeystore) {
                 signingConfig signingConfigs.release
             }
         }
@@ -59,6 +77,10 @@ android {
             signingConfig signingConfigs.debug
             applicationIdSuffix ".debug"
             versionNameSuffix "-debug"
+            // Explicit build-time QA origin only; never read from an Intent or a user setting.
+            def testOrigin = providers.gradleProperty('registryTestUrl').getOrElse('')
+            if (!(testOrigin ==~ /[A-Za-z0-9.:\/-]*/)) throw new GradleException('Invalid QA registry origin')
+            buildConfigField 'String', 'REGISTRY_TEST_URL', '"' + testOrigin + '"'
         }
     }
 
@@ -80,26 +102,51 @@ android {
         main {
             jniLibs.srcDirs = ['src/main/jniLibs']
             assets.srcDirs += "$buildDir/generated/packAssets"
+            res.srcDirs += "$buildDir/generated/subtypeResources"
         }
     }
 }
 
-// Bundle the repo's language packs (modules/) as assets/packs.
-def copyPacks = tasks.register('copyPacks', Sync) {
-    from("${rootDir}/../../modules") {
-        include '**/*.json'
+// Build the same standard-format pack ZIPs and catalog as every other platform, from the default
+// packs in $UNSIGNED_PACK_SOURCES (pack sources live outside git; see docs/packs.md).
+def packSources = providers.environmentVariable('UNSIGNED_PACK_SOURCES').orNull
+def defaultPacks = packSources ? file("$packSources/default") : null
+def copyPacks = tasks.register('copyPacks', Exec) {
+    workingDir "${rootDir}/../.."
+    // The setting itself is an input: an unset or changed directory never reuses old assets.
+    inputs.property 'packSources', packSources ?: ''
+    if (defaultPacks != null && new File(defaultPacks, 'catalog.json').isFile()) {
+        inputs.dir defaultPacks
     }
-    into "$buildDir/generated/packAssets/packs"
+    inputs.dir "${rootDir}/../../crates/packtool"
+    inputs.dir "${rootDir}/../../crates/resource-format"
+    outputs.dir "$buildDir/generated/packAssets/packs"
+    // packtool resolves the same variable and names it when it is missing or wrong.
+    commandLine 'cargo', 'run', '--quiet', '--manifest-path', 'crates/packtool/Cargo.toml', '--',
+        'build', "$buildDir/generated/packAssets/packs", '--platform', 'android'
 }
-tasks.named('preBuild') { dependsOn copyPacks }
+def generateSubtypes = tasks.register('generateSubtypes', Exec) {
+    dependsOn copyPacks
+    workingDir "${rootDir}/../.."
+    inputs.dir "$buildDir/generated/packAssets/packs"
+    inputs.file "${rootDir}/../../tools/generate-android-subtypes.py"
+    outputs.dir "$buildDir/generated/subtypeResources"
+    commandLine 'python3', 'tools/generate-android-subtypes.py',
+        "$buildDir/generated/packAssets/packs", "$buildDir/generated/subtypeResources"
+}
+tasks.named('preBuild') { dependsOn generateSubtypes }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    // The real org.json for JVM unit tests (android.jar only has stubs).
+    testImplementation 'org.json:json:20240303'
     implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.customview:customview:1.1.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.preference:preference-ktx:1.2.1'
+    implementation 'androidx.autofill:autofill:1.1.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0'
     implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.7.0'
 }

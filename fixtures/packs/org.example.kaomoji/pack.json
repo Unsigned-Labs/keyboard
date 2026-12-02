@@ -1,0 +1,19 @@
+{
+  "format_version": 2,
+  "id": "org.example.kaomoji",
+  "kind": "kaomoji",
+  "version": "1.0.0",
+  "name": "Fixture kaomoji",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "kaomoji.json",
+      "sha256": "aa95d95019aaaed7e7bb5fcf36ebb3cd1797bfcecee3f30cda818689f1f6bbe0",
+      "size": 119
+    }
+  ]
+}

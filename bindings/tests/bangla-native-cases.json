@@ -1,0 +1,986 @@
+{
+  "license": "LGPL-2.1-or-later (mapping examples); MIT (test harness)",
+  "attribution": "Examples independently transcribed from m17n-db ea13b5a7b3e5e66f98814435fedf74cc3723f247 MIM/bn-jatiya.mim (Ekushey 2026), MIM/bn-unijoy.mim (AIST 2005/2008). Full notices and COPYING in the optional packs in.unsigned.layout.bn.{jatiyo,unijoy} (pack sources extras/).",
+  "cases": [
+    {
+      "name": "dead g f",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "আ"
+    },
+    {
+      "name": "dead g d",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "d"
+        }
+      ],
+      "expected": "ই"
+    },
+    {
+      "name": "dead g D",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "D"
+        }
+      ],
+      "expected": "ঈ"
+    },
+    {
+      "name": "dead g s",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "s"
+        }
+      ],
+      "expected": "উ"
+    },
+    {
+      "name": "dead g S",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "S"
+        }
+      ],
+      "expected": "ঊ"
+    },
+    {
+      "name": "dead g a",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "a"
+        }
+      ],
+      "expected": "ঋ"
+    },
+    {
+      "name": "dead g c",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "c"
+        }
+      ],
+      "expected": "এ"
+    },
+    {
+      "name": "dead g C",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "C"
+        }
+      ],
+      "expected": "ঐ"
+    },
+    {
+      "name": "dead g x",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "x"
+        }
+      ],
+      "expected": "ও"
+    },
+    {
+      "name": "dead g X",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "X"
+        }
+      ],
+      "expected": "ঔ"
+    },
+    {
+      "name": "dead g G",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "G"
+        }
+      ],
+      "expected": "॥"
+    },
+    {
+      "name": "modern Jatiyo dead g `",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "`"
+        }
+      ],
+      "expected": "~"
+    },
+    {
+      "name": "modern Jatiyo dead g 1",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "1"
+        }
+      ],
+      "expected": "৴"
+    },
+    {
+      "name": "modern Jatiyo dead g !",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "!"
+        }
+      ],
+      "expected": "ঀ"
+    },
+    {
+      "name": "modern Jatiyo dead g 2",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "2"
+        }
+      ],
+      "expected": "৵"
+    },
+    {
+      "name": "modern Jatiyo dead g 3",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "3"
+        }
+      ],
+      "expected": "৶"
+    },
+    {
+      "name": "modern Jatiyo dead g #",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "#"
+        }
+      ],
+      "expected": "ঽ"
+    },
+    {
+      "name": "modern Jatiyo dead g 4",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "4"
+        }
+      ],
+      "expected": "৷"
+    },
+    {
+      "name": "modern Jatiyo dead g $",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "$"
+        }
+      ],
+      "expected": "৲"
+    },
+    {
+      "name": "modern Jatiyo dead g 5",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "5"
+        }
+      ],
+      "expected": "৸"
+    },
+    {
+      "name": "modern Jatiyo dead g %",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "%"
+        }
+      ],
+      "expected": "ৄ"
+    },
+    {
+      "name": "modern Jatiyo dead g 6",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "6"
+        }
+      ],
+      "expected": "৻"
+    },
+    {
+      "name": "modern Jatiyo dead g ^",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "^"
+        }
+      ],
+      "expected": "ৠ"
+    },
+    {
+      "name": "modern Jatiyo dead g 7",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "7"
+        }
+      ],
+      "expected": "৺"
+    },
+    {
+      "name": "modern Jatiyo dead g &",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "&"
+        }
+      ],
+      "expected": "ৼ"
+    },
+    {
+      "name": "modern Jatiyo dead g 8",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "8"
+        }
+      ],
+      "expected": "ৡ"
+    },
+    {
+      "name": "modern Jatiyo dead g *",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "*"
+        }
+      ],
+      "expected": "ৣ"
+    },
+    {
+      "name": "modern Jatiyo dead g 9",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "9"
+        }
+      ],
+      "expected": "ঌ"
+    },
+    {
+      "name": "modern Jatiyo dead g (",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "("
+        }
+      ],
+      "expected": "ৢ"
+    },
+    {
+      "name": "modern Jatiyo dead g 0",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "0"
+        }
+      ],
+      "expected": "৹"
+    },
+    {
+      "name": "modern Jatiyo dead g )",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": ")"
+        }
+      ],
+      "expected": "৽"
+    },
+    {
+      "name": "modern Jatiyo dead g -",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "-"
+        }
+      ],
+      "expected": "÷"
+    },
+    {
+      "name": "modern Jatiyo dead g ,",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": ","
+        }
+      ],
+      "expected": "ৰ"
+    },
+    {
+      "name": "modern Jatiyo dead g .",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "."
+        }
+      ],
+      "expected": "ৱ"
+    },
+    {
+      "name": "modern Jatiyo dead g <",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "<"
+        }
+      ],
+      "expected": "≤"
+    },
+    {
+      "name": "modern Jatiyo dead g >",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": ">"
+        }
+      ],
+      "expected": "≥"
+    },
+    {
+      "name": "modern Jatiyo dead g +",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "+"
+        }
+      ],
+      "expected": "≠"
+    },
+    {
+      "name": "modern Jatiyo dead g /",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "/"
+        }
+      ],
+      "expected": "়"
+    },
+    {
+      "name": "modern Jatiyo dead g ]",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "]"
+        }
+      ],
+      "expected": "ৗ"
+    },
+    {
+      "name": "consonant vowel",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "কা"
+    },
+    {
+      "name": "conjunct",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "key": "j"
+        }
+      ],
+      "expected": "ক্ক"
+    },
+    {
+      "name": "reph",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "A"
+        },
+        {
+          "key": "j"
+        }
+      ],
+      "expected": "র্ক"
+    },
+    {
+      "name": "ra phalaa",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "z"
+        }
+      ],
+      "expected": "ক্র"
+    },
+    {
+      "name": "ya phalaa",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "Z"
+        }
+      ],
+      "expected": "ক্য"
+    },
+    {
+      "name": "dead vowel after consonant",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "কআ"
+    },
+    {
+      "name": "fallback independent a",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "key": "F"
+        }
+      ],
+      "expected": "ক্অ"
+    },
+    {
+      "name": "non-dead AltGr virama",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "ALT:g"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "্া"
+    },
+    {
+      "name": "pending backspace",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "delete": true
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "কা"
+    },
+    {
+      "name": "resolved backspace",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "f"
+        },
+        {
+          "delete": true
+        }
+      ],
+      "expected": ""
+    },
+    {
+      "name": "conjunct backspace",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "key": "j"
+        },
+        {
+          "delete": true
+        }
+      ],
+      "expected": "ক্"
+    },
+    {
+      "name": "fallback backspace cannot revive marker",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "j"
+        },
+        {
+          "delete": true
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "্া"
+    },
+    {
+      "name": "caret/editor reset",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "reset": true
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "্া"
+    },
+    {
+      "name": "external mismatching text",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "before": "অন্য"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "অন্যা"
+    },
+    {
+      "name": "emoji retained while deleting pending",
+      "layouts": [
+        "jatiyo",
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "j"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "delete": true
+        }
+      ],
+      "expected": "ক"
+    },
+    {
+      "name": "Unijoy double virama",
+      "layouts": [
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "g"
+        }
+      ],
+      "expected": "্‌"
+    },
+    {
+      "name": "modern Jatiyo double virama",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "g"
+        }
+      ],
+      "expected": "্্"
+    },
+    {
+      "name": "Unijoy double virama then vowel",
+      "layouts": [
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "্‌া"
+    },
+    {
+      "name": "modern Jatiyo reprocessed second dead key",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "g"
+        },
+        {
+          "key": "f"
+        }
+      ],
+      "expected": "্আ"
+    },
+    {
+      "name": "Unijoy non-mapped digit after dead key",
+      "layouts": [
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "g"
+        },
+        {
+          "key": "1"
+        }
+      ],
+      "expected": "্১"
+    },
+    {
+      "name": "Unijoy AltGr ya phalaa",
+      "layouts": [
+        "unijoy"
+      ],
+      "steps": [
+        {
+          "key": "ALT:z"
+        }
+      ],
+      "expected": "‍্য"
+    },
+    {
+      "name": "modern Jatiyo AltGr ksha",
+      "layouts": [
+        "jatiyo"
+      ],
+      "steps": [
+        {
+          "key": "ALT:j"
+        }
+      ],
+      "expected": "ক্ষ"
+    }
+  ]
+}

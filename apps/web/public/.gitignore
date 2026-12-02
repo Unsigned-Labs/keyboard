@@ -1,3 +1,9 @@
 # WASM files - copied from bindings/wasm/pkg during build
 transliterator_wasm*
+# Built by packtool from $UNSIGNED_PACK_SOURCES during build
 packs/
+# Downloads copied from the other apps' build outputs during build (scripts/copy-assets.mjs)
+unsigned-keyboard.apk
+extension-chrome.zip
+extension-firefox.zip
+unsigned-keyboard-linux-*.tar.gz

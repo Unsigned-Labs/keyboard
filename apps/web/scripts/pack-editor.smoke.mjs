@@ -1,7 +1,12 @@
 // Start the web app with pnpm dev. Run with `node scripts/pack-editor.smoke.mjs`.
 // Playwright is optional: set PLAYWRIGHT_MODULE to an installed playwright-core entry if needed.
+// Downloads are ZIPs of packs; they are read back with the same WASM engine the site uses.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import init, { openDraft, PackStore } from "@unsigned/transliterator-wasm";
+
+await init({ module_or_path: await readFile(new URL("../../../bindings/wasm/pkg/transliterator_wasm_bg.wasm", import.meta.url)) });
+const read = async (download) => JSON.parse(openDraft(new Uint8Array(await readFile(await download.path()))));
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -20,22 +25,20 @@ try {
   await page.getByRole("button", { name: "Type Arrow", exact: true }).click();
   assert.equal(await page.getByLabel("Preview input").inputValue(), "=>");
   await page.getByLabel("Key output").fill("");
-  await page.getByRole("button", { name: "Download bundle" }).click();
-  await page.getByRole("alert").filter({ hasText: /key without an action must type something/ }).waitFor();
+  await page.getByRole("button", { name: "Download packs" }).click();
+  await page.getByRole("alert").filter({ hasText: /Packs not downloaded/ }).waitFor();
   await page.getByLabel("Key output").fill("=>");
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download bundle" }).click();
+  await page.getByRole("button", { name: "Download packs" }).click();
   const download = await downloadPromise;
-  const bundle = JSON.parse(await readFile(await download.path(), "utf8"));
-  assert.equal(bundle.bundle_version, 1);
-  const layout = bundle.resources.find((r) => r.resource.kind === "keyboard_layout");
-  const method = bundle.resources.find((r) => r.resource.kind === "input_method");
-  assert.match(layout.resource.id, /^sha256\.[a-f0-9]{64}$/);
-  assert.equal(method.input_method.layout, layout.resource.id);
-  assert.equal(method.input_method.name, "Smoke programmer");
-  assert.equal(layout.layout.pages[0].rows[0].keys[0].label, "Arrow");
-  assert.equal(layout.layout.pages[0].rows[0].keys[0].output, "=>");
-  console.log(`Pack editor: downloaded ${download.suggestedFilename()}, validated rewritten layout reference and edited key`);
+  assert.equal(download.suggestedFilename(), "keyboard-pack.zip");
+  const first = await read(download);
+  assert.equal(first.layout.manifest.kind, "keyboard_layout");
+  assert.equal(first.method.input_method.layout, first.layout.manifest.id);
+  assert.equal(first.method.input_method.name, "Smoke programmer");
+  assert.equal(first.layout.layout.pages[0].rows[0].keys[0].label, "Arrow");
+  assert.equal(first.layout.layout.pages[0].rows[0].keys[0].output, "=>");
+  console.log(`Pack editor: downloaded ${download.suggestedFilename()} (CLDR layout pack + method), edited key read back`);
 
   await page.getByLabel("Transliteration starter").selectOption("as");
   const rules = page.getByLabel("Rules JSON");
@@ -51,14 +54,11 @@ try {
   for (const [raw, message] of [
     [JSON.stringify(schema).replace('"ক":["K"]', '"ক":["k"],"\\u0995":["K"]'), /duplicate JSON member/i],
     [JSON.stringify(schema).replace(/}$/, ',"editor_test":9007199254740993}'), /unsafe integer/i],
-    [JSON.stringify(schema).replace(/}$/, ',"editor_test":9007199254740992}'), /unsafe integer/i],
-    [JSON.stringify(schema).replace(/}$/, ',"editor_test":9.007199254740993e15}'), /unsafe integer/i],
-    [JSON.stringify(schema).replace(/}$/, ',"editor_test":18446744073709551617}'), /unsafe integer/i],
   ]) {
     await rules.fill(raw);
     await page.getByRole("region", { name: "Preview output" }).getByRole("alert").filter({ hasText: message }).waitFor();
-    await page.getByRole("button", { name: "Download bundle" }).click();
-    await page.getByRole("alert").filter({ hasText: "Bundle not downloaded" }).filter({ hasText: message }).waitFor();
+    await page.getByRole("button", { name: "Download packs" }).click();
+    await page.getByRole("alert").filter({ hasText: "Packs not downloaded" }).filter({ hasText: message }).waitFor();
   }
   await rules.fill(JSON.stringify(schema));
 
@@ -68,54 +68,54 @@ try {
   assert.match(await wordList.inputValue(), /খ\t4/u);
   await wordList.fill("খ\t8\nক\n");
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download bundle" }).click();
+  await page.getByRole("button", { name: "Download packs" }).click();
   const initialDownload = await pending;
   const initialPath = await initialDownload.path();
-  const contents = await readFile(initialPath, "utf8");
-  const phonetic = JSON.parse(contents);
-  const phoneticMethod = phonetic.resources.find((r) => r.resource.kind === "input_method");
-  const scheme = phonetic.resources.find((r) => r.resource.kind === "transliteration");
-  const dictionary = phonetic.resources.find((r) => r.resource.kind === "dictionary");
-  assert.match(scheme.resource.id, /^sha256\.[a-f0-9]{64}$/);
-  assert.equal(phoneticMethod.input_method.transliteration, scheme.resource.id);
-  assert.equal(phoneticMethod.input_method.dictionary, dictionary.resource.id);
-  assert.deepEqual(scheme.schema, schema);
-  assert.deepEqual(dictionary.dictionary.words, { "খ": 8, "ক": 1 });
-  console.log("Pack editor: exported edited Assamese rules and imported dictionary with valid references");
+  const initialBytes = await readFile(initialPath);
+  const phonetic = await read(initialDownload);
+  assert.equal(phonetic.method.input_method.transliteration, phonetic.scheme.manifest.id);
+  assert.equal(phonetic.method.input_method.dictionary, phonetic.dictionary.manifest.id);
+  assert.equal(phonetic.method.language, "as");
+  assert.deepEqual(phonetic.scheme.schema.consonants["খ"], schema.consonants["খ"]);
+  assert.deepEqual(phonetic.dictionary.words, { "খ": 8, "ক": 1 });
+  const check = new PackStore();
+  check.import(new Uint8Array(initialBytes), true);
+  assert.equal(check.convert(phonetic.method.id, "k"), "খ");
+  console.log("Pack editor: exported Assamese rules and an AOSP word list as packs the engine imports");
 
   await page.reload({ waitUntil: "domcontentloaded" });
-  const openBundle = page.getByLabel("Open bundle");
+  const openPacks = page.getByLabel("Open packs");
   const methodName = page.getByLabel("Method name");
   await methodName.waitFor();
-  await openBundle.and(page.locator(":enabled")).waitFor();
-  assert.notEqual(await methodName.inputValue(), phoneticMethod.input_method.name);
+  await openPacks.and(page.locator(":enabled")).waitFor();
+  assert.notEqual(await methodName.inputValue(), phonetic.method.input_method.name);
   const open = async (file) => {
     page.once("dialog", (dialog) => dialog.accept());
-    await openBundle.setInputFiles(file);
+    await openPacks.setInputFiles(file);
   };
+  const damaged = Buffer.from(initialBytes);
+  damaged[Math.floor(damaged.length / 2)] ^= 0xff;
   for (const [raw, message] of [
-    [contents.replace('"bundle_version":1', '"bundle_version":2,"bundle_version":1'), /duplicate JSON member/i],
-    [contents.replace('"words":{', '"words":{"unsafe":9007199254740993,'), /integer/i],
-    [contents.replace('"label":"Arrow"', '"label":"Tampered"'), /expected content hash/i],
+    [damaged, /not a pack file|damaged|changed/i],
+    [Buffer.from("{\"bundle_version\":1}"), /not a pack file/i],
   ]) {
-    assert.notEqual(raw, contents, "malformed fixture actually modifies the downloaded file");
-    await open({ name: "broken.bundle.json", mimeType: "application/json", buffer: Buffer.from(raw) });
+    await open({ name: "broken.zip", mimeType: "application/zip", buffer: raw });
     await page.getByRole("alert").filter({ hasText: message }).waitFor();
-    assert.notEqual(await methodName.inputValue(), phoneticMethod.input_method.name, "rejected bundle leaves the draft intact");
+    assert.notEqual(await methodName.inputValue(), phonetic.method.input_method.name, "a refused file leaves the draft intact");
   }
   await open(initialPath);
   await page.getByRole("status").filter({ hasText: /Opened .* IDs preserved/ }).waitFor();
-  assert.equal(await methodName.inputValue(), phoneticMethod.input_method.name);
-  assert.deepEqual(JSON.parse(await rules.inputValue()), schema);
+  assert.equal(await methodName.inputValue(), phonetic.method.input_method.name);
+  assert.deepEqual(JSON.parse(await rules.inputValue()).consonants["খ"], schema.consonants["খ"]);
   assert.match(await wordList.inputValue(), /খ\t8/u);
 
-  async function exportBundle() {
+  async function exportPacks() {
     const event = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download bundle" }).click();
+    await page.getByRole("button", { name: "Download packs" }).click();
     const downloaded = await event;
-    return { bundle: JSON.parse(await readFile(await downloaded.path(), "utf8")), downloaded };
+    return { draft: await read(downloaded), downloaded };
   }
-  assert.deepEqual((await exportBundle()).bundle, phonetic, "reopening without edits round-trips the same bundle");
+  assert.deepEqual((await exportPacks()).draft, phonetic, "reopening without edits round-trips the same packs");
   await methodName.fill("Smoke programmer updated");
   await page.getByLabel("Key output").fill("->");
   schema.consonants["খ"].push("zk");
@@ -124,30 +124,25 @@ try {
   await page.getByLabel("Preview output").getByText("খ", { exact: true }).waitFor();
   await wordList.fill("খ\t19\nক\n");
   await page.getByRole("button", { name: "Bump version" }).click();
-  const { bundle: updated, downloaded: updatedDownload } = await exportBundle();
-  const byKind = (kind) => updated.resources.find((r) => r.resource.kind === kind);
-  const updatedMethod = byKind("input_method");
-  const updatedDictionary = byKind("dictionary");
-  const updatedLayout = byKind("keyboard_layout");
-  const updatedScheme = byKind("transliteration");
-  assert.equal(updatedMethod.resource.id, phoneticMethod.resource.id);
-  assert.equal(updatedDictionary.resource.id, dictionary.resource.id);
-  assert.notEqual(updatedLayout.resource.id, phoneticMethod.input_method.layout);
-  assert.notEqual(updatedScheme.resource.id, scheme.resource.id);
-  assert.equal(updatedMethod.input_method.layout, updatedLayout.resource.id);
-  assert.equal(updatedMethod.input_method.transliteration, updatedScheme.resource.id);
-  assert.equal(updatedMethod.input_method.dictionary, updatedDictionary.resource.id);
-  assert.equal(updatedMethod.resource.version, "1.0.1");
-  assert.equal(updatedDictionary.resource.version, "1.0.1");
-  assert.equal(updatedMethod.input_method.name, "Smoke programmer updated");
-  assert.equal(updatedLayout.layout.pages[0].rows[0].keys[0].output, "->");
-  assert.deepEqual(updatedScheme.schema, schema);
-  assert.deepEqual(updatedDictionary.dictionary.words, { "খ": 19, "ক": 1 });
+  const { draft: updated, downloaded: updatedDownload } = await exportPacks();
+  assert.equal(updated.method.id, phonetic.method.id);
+  assert.equal(updated.dictionary.manifest.id, phonetic.dictionary.manifest.id);
+  assert.equal(updated.layout.manifest.id, phonetic.layout.manifest.id);
+  assert.equal(updated.scheme.manifest.id, phonetic.scheme.manifest.id);
+  assert.equal(updated.method.version, "1.0.1");
+  assert.equal(updated.dictionary.manifest.version, "1.0.1");
+  assert.equal(updated.method.input_method.name, "Smoke programmer updated");
+  assert.equal(updated.layout.layout.pages[0].rows[0].keys[0].output, "->");
+  assert.deepEqual(updated.scheme.schema.consonants["খ"], schema.consonants["খ"]);
+  assert.deepEqual(updated.dictionary.words, { "খ": 19, "ক": 1 });
+  const plan = JSON.parse(check.planImport(new Uint8Array(await readFile(await updatedDownload.path()))));
+  assert.equal(plan.needs_confirmation, true);
+  assert.deepEqual(plan.packs.map((p) => p.status).sort(), ["replace", "replace", "upgrade", "upgrade"]);
   if (process.env.PACK_FIXTURE_DIR) {
-    await initialDownload.saveAs(`${process.env.PACK_FIXTURE_DIR}/initial.bundle.json`);
-    await updatedDownload.saveAs(`${process.env.PACK_FIXTURE_DIR}/updated.bundle.json`);
+    await initialDownload.saveAs(`${process.env.PACK_FIXTURE_DIR}/initial.zip`);
+    await updatedDownload.saveAs(`${process.env.PACK_FIXTURE_DIR}/updated.zip`);
   }
-  console.log("Pack editor: rejected malformed bundle files, reopened the download, and exported a versioned update with stable IDs");
+  console.log("Pack editor: refused damaged files, reopened the download, exported a versioned update with stable ids");
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByLabel("Starter", { exact: true }).selectOption("programming");

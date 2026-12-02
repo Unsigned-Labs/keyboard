@@ -1,0 +1,24 @@
+{
+  "format_version": 2,
+  "id": "org.example.dictionary.toy",
+  "kind": "dictionary",
+  "version": "1.0.0",
+  "name": "Toy dictionary (fixture)",
+  "language": "hi",
+  "script": "Deva",
+  "license": "MIT",
+  "attribution": "Synthetic test fixture, not language data",
+  "engine": {
+    "abi": 1
+  },
+  "files": [
+    {
+      "path": "words.combined",
+      "sha256": "b00e75774b98205e07f675151ac13a570b115a090b1b665343824e36193fe494",
+      "size": 266
+    }
+  ],
+  "dictionary": {
+    "frequency_scale": 0.05
+  }
+}

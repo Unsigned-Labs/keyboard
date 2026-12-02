@@ -1,61 +1,14 @@
+//! The core engine for Node (the CLI). Pack ZIP bytes in, JSON out; see core/src/engine.rs.
+
+use napi::bindgen_prelude::Buffer;
 use napi_derive::napi;
-use transliterator::{Transliterator as RustTransliterator, TransliterationSchema, transliterate};
-use std::collections::HashMap;
+use transliterator::{TransliterationSchema, Transliterator as RustTransliterator};
 
-#[napi(object)]
-pub struct JsExceptions {
-    pub special_combinations: HashMap<String, String>,
-    pub joined_consonants_before: HashMap<String, String>,
-    pub joined_consonants_after: HashMap<String, String>,
-    pub explicit_holonto: String,
+fn error(message: impl ToString) -> napi::Error {
+    napi::Error::from_reason(message.to_string())
 }
 
-#[napi(object)]
-pub struct JsTransliterationSchema {
-    pub consonants: HashMap<String, Vec<String>>,
-    pub vowels: HashMap<String, Vec<String>>,
-    pub vowel_marks: HashMap<String, Vec<String>>,
-    pub special_char: HashMap<String, Vec<String>>,
-    pub digits: HashMap<String, Vec<String>>,
-    pub exceptions: JsExceptions,
-}
-
-impl From<JsTransliterationSchema> for TransliterationSchema {
-    fn from(js_schema: JsTransliterationSchema) -> Self {
-        TransliterationSchema {
-            consonants: js_schema.consonants,
-            vowels: js_schema.vowels,
-            vowel_marks: js_schema.vowel_marks,
-            special_char: js_schema.special_char,
-            digits: js_schema.digits,
-            exceptions: transliterator::Exceptions {
-                special_combinations: js_schema.exceptions.special_combinations,
-                joined_consonants_before: js_schema.exceptions.joined_consonants_before,
-                joined_consonants_after: js_schema.exceptions.joined_consonants_after,
-                explicit_holonto: js_schema.exceptions.explicit_holonto,
-            },
-        }
-    }
-}
-
-impl From<TransliterationSchema> for JsTransliterationSchema {
-    fn from(schema: TransliterationSchema) -> Self {
-        JsTransliterationSchema {
-            consonants: schema.consonants,
-            vowels: schema.vowels,
-            vowel_marks: schema.vowel_marks,
-            special_char: schema.special_char,
-            digits: schema.digits,
-            exceptions: JsExceptions {
-                special_combinations: schema.exceptions.special_combinations,
-                joined_consonants_before: schema.exceptions.joined_consonants_before,
-                joined_consonants_after: schema.exceptions.joined_consonants_after,
-                explicit_holonto: schema.exceptions.explicit_holonto,
-            },
-        }
-    }
-}
-
+/// A transliterator for a scheme given as JSON (a transliteration pack's `scheme.json`).
 #[napi]
 pub struct Transliterator {
     inner: RustTransliterator,
@@ -64,107 +17,137 @@ pub struct Transliterator {
 #[napi]
 impl Transliterator {
     #[napi(constructor)]
-    pub fn new(schema: JsTransliterationSchema) -> Self {
-        Self {
-            inner: RustTransliterator::new(schema.into()),
-        }
+    pub fn new(scheme_json: String) -> napi::Result<Self> {
+        let schema: TransliterationSchema = serde_json::from_str(&scheme_json).map_err(error)?;
+        Ok(Self { inner: RustTransliterator::new(schema) })
     }
 
     #[napi]
     pub fn transliterate(&self, input: String) -> String {
         self.inner.transliterate(&input)
     }
-
-    #[napi]
-    pub fn get_schema(&self) -> JsTransliterationSchema {
-        self.inner.get_schema().clone().into()
-    }
-
-    #[napi]
-    pub fn set_schema(&mut self, schema: JsTransliterationSchema) {
-        self.inner.set_schema(schema.into());
-    }
 }
 
-#[napi]
-pub fn transliterate_text(input: String, schema: JsTransliterationSchema) -> String {
-    transliterate(&input, &schema.into())
-}
-
-#[napi]
-pub fn hindi_schema() -> JsTransliterationSchema {
-    transliterator::hindi_schema().into()
-}
-
-#[napi]
-pub fn assamese_schema() -> JsTransliterationSchema {
-    transliterator::assamese_schema().into()
-}
-
-#[napi]
-pub fn bangla_schema() -> JsTransliterationSchema {
-    transliterator::bangla_schema().into()
-}
-
-/// Language packs loaded from JSON files.
+/// The pack manager and the packs in use.
 #[napi]
 pub struct PackStore {
-    inner: transliterator::PackStore,
+    inner: transliterator::Engine,
 }
 
 #[napi]
 impl PackStore {
     #[napi(constructor)]
     pub fn new() -> Self {
-        Self {
-            inner: transliterator::PackStore::new(),
-        }
+        Self { inner: transliterator::Engine::new() }
     }
 
-    /// Validates and loads a pack; returns its info as JSON, or throws with the reason.
+    /// Add a bundled pack ZIP (call `rebuild` after adding). Returns its info as JSON.
     #[napi]
-    pub fn load_pack(&mut self, json: String) -> napi::Result<String> {
-        self.inner
-            .load(json.as_bytes())
-            .map(|info| serde_json::to_string(&info).unwrap())
-            .map_err(|e| napi::Error::from_reason(e.to_string()))
+    pub fn add_bundled(&mut self, bytes: Buffer, removable: bool) -> napi::Result<String> {
+        self.inner.add_bundled(bytes.to_vec(), removable).map_err(error)
     }
 
-    /// All loaded packs as a JSON array.
+    #[napi]
+    pub fn add_imported(&mut self, bytes: Buffer) -> napi::Result<String> {
+        self.inner.add_imported(bytes.to_vec()).map_err(error)
+    }
+
+    /// Saved `state.json`; "" for none.
+    #[napi]
+    pub fn set_state(&mut self, json: String) -> napi::Result<()> {
+        self.inner.set_state(&json).map_err(error)
+    }
+
+    #[napi]
+    pub fn state(&self) -> String {
+        self.inner.state()
+    }
+
+    #[napi]
+    pub fn rebuild(&mut self) {
+        self.inner.rebuild()
+    }
+
     #[napi]
     pub fn list(&self) -> String {
-        serde_json::to_string(&self.inner.list()).unwrap()
+        self.inner.list()
     }
 
     #[napi]
-    pub fn missing_dependencies(&self, input_method_id: String) -> String {
-        serde_json::to_string(&self.inner.missing_dependencies(&input_method_id)).unwrap()
+    pub fn dependents(&self, id: String) -> String {
+        self.inner.dependents(&id)
     }
 
-    /// Render a complete installed pack; dictionary words come from its runtime index.
+    #[napi]
+    pub fn set_disabled(&mut self, id: String, disabled: bool) -> napi::Result<()> {
+        self.inner.set_disabled(&id, disabled).map_err(error)
+    }
+
+    #[napi]
+    pub fn remove(&mut self, id: String) -> napi::Result<String> {
+        self.inner.remove(&id).map_err(error)
+    }
+
+    #[napi]
+    pub fn restore(&mut self, id: String) -> napi::Result<()> {
+        self.inner.restore(&id).map_err(error)
+    }
+
+    #[napi]
+    pub fn plan_import(&self, bytes: Buffer) -> napi::Result<String> {
+        self.inner.plan_import(&bytes).map_err(error)
+    }
+
+    #[napi]
+    pub fn import(&mut self, bytes: Buffer, confirmed: bool) -> napi::Result<String> {
+        self.inner.import(&bytes, confirmed).map_err(error)
+    }
+
+    #[napi]
+    pub fn imported_bytes(&self, id: String) -> Option<Buffer> {
+        self.inner.imported_bytes(&id).map(Buffer::from)
+    }
+
     #[napi]
     pub fn pack_json(&self, id: String) -> Option<String> {
         self.inner.pack_json(&id)
     }
 
     #[napi]
+    pub fn direct_edit(&self, id: String, before: String, context: String, input: String, backspace: bool) -> napi::Result<String> {
+        self.inner.direct_edit(&id, &before, &context, &input, backspace).map_err(error)
+    }
+
+    #[napi]
+    pub fn gesture(&self, id: String, request: String) -> napi::Result<String> {
+        self.inner.gesture(&id, &request).map_err(error)
+    }
+
+    #[napi]
+    pub fn layout(&self, id: String) -> Option<String> {
+        self.inner.layout(&id)
+    }
+
+    #[napi]
+    pub fn missing_dependencies(&self, input_method_id: String) -> String {
+        serde_json::to_string(&self.inner.store().missing_dependencies(&input_method_id)).unwrap()
+    }
+
+    #[napi]
     pub fn transliterate(&self, transliteration_id: String, input: String) -> String {
-        self.inner.transliterate(&transliteration_id, &input)
+        self.inner.store().transliterate(&transliteration_id, &input)
     }
 
     /// Converts a whole text word by word, taking each word's best candidate.
     #[napi]
     pub fn convert(&self, input_method_id: String, text: String) -> String {
-        self.inner.convert(&input_method_id, &text)
+        self.inner.store().convert(&input_method_id, &text)
     }
 
     /// Ranked candidates as a JSON array of {text, kind}; the first is what space commits.
     #[napi]
     pub fn candidates(&self, input_method_id: String, input: String, limit: u32) -> String {
-        let candidates = self
-            .inner
-            .candidates(&input_method_id, &input, limit.max(1) as usize);
-        serde_json::to_string(&candidates).unwrap()
+        self.inner.candidates(&input_method_id, &input, limit.max(1) as usize)
     }
 }
 

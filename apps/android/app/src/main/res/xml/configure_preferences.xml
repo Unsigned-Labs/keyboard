@@ -2,6 +2,10 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <Preference android:key="backup_restore" android:title="@string/settings_backup_restore" android:persistent="false" app:iconSpaceReserved="false" />
+
+    <Preference android:key="settings_search" android:title="@string/settings_search" android:persistent="false" app:iconSpaceReserved="false" />
+
     <PreferenceCategory android:title="@string/settings_languages" app:iconSpaceReserved="false">
         <Preference
             android:key="input_method"
@@ -21,12 +25,190 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/settings_appearance" app:iconSpaceReserved="false">
+        <ListPreference android:key="keyboard_mode" android:title="@string/settings_keyboard_mode"
+            android:entries="@array/keyboard_mode_names" android:entryValues="@array/keyboard_mode_codes"
+            android:defaultValue="FULL" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="height_portrait" android:title="@string/height_portrait"
+            android:defaultValue="100" android:max="150" app:min="70" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="height_landscape" android:title="@string/height_landscape"
+            android:defaultValue="100" android:max="150" app:min="70" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="floating_width" android:title="@string/floating_width"
+            android:defaultValue="70" android:max="100" app:min="50" app:seekBarIncrement="5" app:iconSpaceReserved="false" />
+        <Preference android:key="keyboard_themes" android:title="@string/settings_themes" app:iconSpaceReserved="false" />
         <ListPreference
             android:key="theme"
             android:title="@string/settings_theme"
             android:entries="@array/theme_names"
             android:entryValues="@array/theme_codes"
             android:defaultValue="SYSTEM"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="toolbar_category"
+        android:title="@string/settings_toolbar_category"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="voice_page"
+            android:persistent="false"
+            android:title="@string/toolbar_voice"
+            android:summary="@string/settings_voice_summary"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="translate_page"
+            android:persistent="false"
+            android:title="@string/toolbar_translate"
+            android:summary="@string/settings_translate_summary"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="toolbar_actions_page"
+            android:persistent="false"
+            android:title="@string/settings_toolbar_actions"
+            android:summary="@string/settings_toolbar_actions_summary"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="emoji_key"
+            android:title="@string/settings_emoji_key"
+            android:summary="@string/settings_emoji_key_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="emoji_suggestions"
+            android:title="@string/settings_emoji_suggestions"
+            android:summary="@string/settings_emoji_suggestions_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="arrow_row"
+            android:title="@string/settings_arrow_row"
+            android:summary="@string/settings_arrow_row_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="clipboard_history"
+            android:title="@string/settings_clipboard_history"
+            android:summary="@string/settings_clipboard_history_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="clipboard_recent_chip"
+            android:title="@string/settings_clipboard_chip"
+            android:summary="@string/settings_clipboard_chip_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="clipboard_erase"
+            android:persistent="false"
+            android:title="@string/settings_clipboard_erase"
+            android:summary="@string/settings_clipboard_erase_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_text_correction" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="auto_capitalization"
+            android:title="@string/settings_auto_caps"
+            android:summary="@string/settings_auto_caps_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="double_space_period"
+            android:title="@string/settings_double_space"
+            android:summary="@string/settings_double_space_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="autospace_punctuation"
+            android:title="@string/settings_autospace"
+            android:summary="@string/settings_autospace_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/swipe_title" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat android:key="swipe_typing" android:title="@string/swipe_enable"
+            android:summary="@string/swipe_summary" android:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat android:key="swipe_trail" android:title="@string/swipe_trail"
+            android:defaultValue="true" android:dependency="swipe_typing" app:iconSpaceReserved="false" />
+        <SeekBarPreference android:key="swipe_sensitivity" android:title="@string/swipe_sensitivity"
+            android:defaultValue="100" android:max="150" app:min="50" app:seekBarIncrement="10" app:showSeekBarValue="true"
+            android:dependency="swipe_typing" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/hardware_title" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat android:key="show_soft_keyboard_hardware" android:title="@string/hardware_show_soft"
+            android:summary="@string/hardware_show_soft_summary" android:defaultValue="false" app:iconSpaceReserved="false" />
+        <Preference android:key="hardware_shortcuts" android:summary="@string/hardware_shortcuts"
+            android:selectable="false" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/settings_keys" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="number_row"
+            android:title="@string/settings_number_row"
+            android:summary="@string/settings_number_row_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="digit_hints"
+            android:title="@string/settings_digit_hints"
+            android:summary="@string/settings_digit_hints_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="gesture_delete"
+            android:title="@string/settings_gesture_delete"
+            android:summary="@string/settings_gesture_delete_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="space_cursor"
+            android:title="@string/settings_space_cursor"
+            android:summary="@string/settings_space_cursor_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="key_preview"
+            android:title="@string/settings_key_preview"
+            android:summary="@string/settings_key_preview_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="long_press_delay_steps"
+            android:title="@string/settings_long_press_delay"
+            android:defaultValue="6"
+            android:max="20"
+            app:min="2"
+            app:seekBarIncrement="1"
+            app:updatesContinuously="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="vibration"
+            android:title="@string/settings_vibration"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="vibration_strength"
+            android:title="@string/settings_vibration_strength"
+            android:dependency="vibration"
+            android:defaultValue="0"
+            android:max="100"
+            app:min="0"
+            app:updatesContinuously="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="sound"
+            android:title="@string/settings_sound"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="sound_volume"
+            android:title="@string/settings_sound_volume"
+            android:dependency="sound"
+            android:defaultValue="0"
+            android:max="100"
+            app:min="0"
+            app:updatesContinuously="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -42,21 +224,54 @@
             android:summary="@string/settings_suggestions_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="secondary_prediction_language"
+            android:title="@string/pref_secondary_language"
+            android:defaultValue=""
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="smart_key_hit_bias"
+            android:title="@string/pref_smart_hit"
+            android:summary="@string/pref_smart_hit_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="block_offensive_words"
+            android:title="@string/pref_block_offensive"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="blocked_words"
+            android:title="@string/pref_block_words"
+            android:summary="@string/pref_block_words_summary"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="on_device_learning"
+            android:title="@string/pref_on_device_learning"
+            android:summary="@string/pref_on_device_learning_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="next_word_prediction"
+            android:title="@string/pref_next_word"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="autocorrect"
+            android:title="@string/pref_autocorrect"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="backspace_undoes_paste"
+            android:title="@string/pref_paste_undo"
+            android:summary="@string/pref_paste_undo_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:key="incognito_mode"
             android:title="@string/settings_incognito"
             android:summary="@string/settings_incognito_summary"
             android:defaultValue="false"
-            app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            android:key="vibration"
-            android:title="@string/settings_vibration"
-            android:defaultValue="true"
-            app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            android:key="sound"
-            android:title="@string/settings_sound"
-            android:defaultValue="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
@@ -65,6 +280,11 @@
             android:key="language_resources"
             android:title="@string/settings_resources"
             android:summary="@string/settings_resources_summary"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="third_party_notices"
+            android:persistent="false"
+            android:title="@string/settings_notices"
             app:iconSpaceReserved="false" />
         <Preference
             android:key="version"

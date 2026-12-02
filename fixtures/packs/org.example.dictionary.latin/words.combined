@@ -1,0 +1,9 @@
+dictionary=main:en,locale=en,description=Synthetic test fixture,version=1
+ word=mind,f=200
+  bigram=kit,f=128
+ word=mint,f=180
+ word=kit,f=150
+ word=mad,f=120
+ word=domain,f=100
+ word=damn,f=90,possibly_offensive=true
+ word=mmm,f=80,not_a_word=true

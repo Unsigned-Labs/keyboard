@@ -14,6 +14,7 @@ echo "Uninstalling Unsigned Keyboard Input Method..."
 rm -f /usr/local/bin/ibus-engine-unsigned
 rm -f /usr/libexec/ibus-engine-unsigned.py
 rm -f /usr/share/ibus/component/unsigned.xml
+rm -rf /usr/share/unsigned-keyboard
 
 # Restart IBus
 echo ""
