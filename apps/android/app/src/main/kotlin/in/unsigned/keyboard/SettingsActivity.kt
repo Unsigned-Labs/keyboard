@@ -8,17 +8,31 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.packs.ImportPlan
 import `in`.unsigned.keyboard.packs.PackRepository
-import `in`.unsigned.keyboard.settings.ConfigureFragment
+import `in`.unsigned.keyboard.settings.BackupRestoreFragment
+import `in`.unsigned.keyboard.settings.HomeSettingsFragment
+import `in`.unsigned.keyboard.settings.KeysFeedbackSettingsFragment
 import `in`.unsigned.keyboard.settings.LanguageResourcesFragment
+import `in`.unsigned.keyboard.settings.LanguagesSettingsFragment
+import `in`.unsigned.keyboard.settings.LookLayoutSettingsFragment
 import `in`.unsigned.keyboard.settings.PersonalDictionaryFragment
+import `in`.unsigned.keyboard.settings.PrivacyClipboardSettingsFragment
 import `in`.unsigned.keyboard.settings.RefreshableSettings
+import `in`.unsigned.keyboard.settings.RegistryFragment
+import `in`.unsigned.keyboard.settings.SettingsPalette
+import `in`.unsigned.keyboard.settings.SettingsSearchFragment
+import `in`.unsigned.keyboard.settings.ThemeEditorFragment
+import `in`.unsigned.keyboard.settings.ThemesFragment
 import `in`.unsigned.keyboard.settings.ToolbarActionsFragment
+import `in`.unsigned.keyboard.settings.TranslateSettingsFragment
+import `in`.unsigned.keyboard.settings.TypingSettingsFragment
+import `in`.unsigned.keyboard.settings.VoiceSettingsFragment
 import `in`.unsigned.keyboard.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,24 +53,32 @@ class SettingsActivity : AppCompatActivity() {
         AppTheme.apply(delegate, AppTheme.savedMode(this))
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportFragmentManager.addOnBackStackChangedListener(::updateTitle)
-        updateTitle()
+        applySystemBars()
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .setReorderingAllowed(true)
-                .replace(R.id.settings_container, ConfigureFragment())
+                .replace(R.id.settings_container, HomeSettingsFragment())
                 .commit()
             importFromIntent(intent)
             openPage(intent)
         }
     }
 
+    private fun applySystemBars() {
+        val palette = SettingsPalette.of(this)
+        window.statusBarColor = palette.canvas
+        window.navigationBarColor = palette.canvas
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !palette.dark
+        controller.isAppearanceLightNavigationBars = !palette.dark
+    }
+
     override fun onStart() {
         super.onStart()
         prefs.registerOnSharedPreferenceChangeListener(onThemeChanged)
         AppTheme.apply(delegate, AppTheme.savedMode(this))
+        applySystemBars()
     }
 
     override fun onStop() {
@@ -146,38 +168,52 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
-    internal fun showBackupRestore() = openSettingsPage(`in`.unsigned.keyboard.settings.BackupRestoreFragment(), "backup_restore")
-
-    internal fun showThemes() = openSettingsPage(`in`.unsigned.keyboard.settings.ThemesFragment(), "themes")
+    internal fun showLanguages() = openSettingsPage(LanguagesSettingsFragment(), "languages")
+    internal fun showLookLayout() = openSettingsPage(LookLayoutSettingsFragment(), "look")
+    internal fun showTyping() = openSettingsPage(TypingSettingsFragment(), "typing")
+    internal fun showKeysFeedback() = openSettingsPage(KeysFeedbackSettingsFragment(), "keys")
+    internal fun showPrivacyClipboard() = openSettingsPage(PrivacyClipboardSettingsFragment(), "privacy")
+    internal fun showBackupRestore() = openSettingsPage(BackupRestoreFragment(), "backup_restore")
+    internal fun showThemes() = openSettingsPage(ThemesFragment(), "themes")
 
     internal fun showThemeEditor(base: String?) {
-        openSettingsPage(`in`.unsigned.keyboard.settings.ThemeEditorFragment().apply {
+        openSettingsPage(ThemeEditorFragment().apply {
             arguments = Bundle().apply { putString("base", base) }
         }, "theme_editor")
     }
 
-    internal fun showSettingsSearch() = openSettingsPage(`in`.unsigned.keyboard.settings.SettingsSearchFragment(), "search")
+    internal fun showSettingsSearch() = openSettingsPage(SettingsSearchFragment(), "search")
 
     internal fun showSearchTarget(page: String, key: String) {
-        val fragment = when (page) {
+        val fragment: Fragment = when (page) {
+            "languages" -> LanguagesSettingsFragment()
+            "look" -> LookLayoutSettingsFragment()
+            "typing" -> TypingSettingsFragment()
+            "keys" -> KeysFeedbackSettingsFragment()
+            "privacy" -> PrivacyClipboardSettingsFragment()
             "resources" -> LanguageResourcesFragment()
+            "backup" -> BackupRestoreFragment()
             "toolbar" -> ToolbarActionsFragment()
-            else -> ConfigureFragment()
+            "voice" -> VoiceSettingsFragment()
+            "translate" -> TranslateSettingsFragment()
+            "themes" -> ThemesFragment()
+            "personal_dictionary" -> PersonalDictionaryFragment()
+            else -> HomeSettingsFragment()
         }
         fragment.arguments = Bundle().apply { putString("search_key", key) }
         openSettingsPage(fragment, page)
     }
 
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
+
     /** [kind]: show only that registry kind (voice models from Voice typing settings). */
-    internal fun showRegistry(kind: String? = null) = openSettingsPage(`in`.unsigned.keyboard.settings.RegistryFragment().apply {
-        arguments = Bundle().apply { putString(`in`.unsigned.keyboard.settings.RegistryFragment.ARG_KIND, kind) }
+    internal fun showRegistry(kind: String? = null) = openSettingsPage(RegistryFragment().apply {
+        arguments = Bundle().apply { putString(RegistryFragment.ARG_KIND, kind) }
     }, "registry")
-    internal fun showVoice() = openSettingsPage(`in`.unsigned.keyboard.settings.VoiceSettingsFragment(), "voice")
-    internal fun showTranslate() = openSettingsPage(`in`.unsigned.keyboard.settings.TranslateSettingsFragment(), "translate")
 
+    internal fun showVoice() = openSettingsPage(VoiceSettingsFragment(), "voice")
+    internal fun showTranslate() = openSettingsPage(TranslateSettingsFragment(), "translate")
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
-
     internal fun showToolbarActions() = openSettingsPage(ToolbarActionsFragment(), "toolbar_actions")
 
     private fun openSettingsPage(fragment: Fragment, name: String) {
@@ -186,28 +222,6 @@ class SettingsActivity : AppCompatActivity() {
             .replace(R.id.settings_container, fragment)
             .addToBackStack(name)
             .commit()
-    }
-
-    private fun updateTitle() {
-        val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
-            is `in`.unsigned.keyboard.settings.BackupRestoreFragment -> R.string.settings_backup_restore
-            is `in`.unsigned.keyboard.settings.ThemesFragment -> R.string.settings_themes
-            is `in`.unsigned.keyboard.settings.ThemeEditorFragment -> R.string.theme_create
-            is `in`.unsigned.keyboard.settings.SettingsSearchFragment -> R.string.settings_search
-            is LanguageResourcesFragment -> R.string.settings_resources
-            is `in`.unsigned.keyboard.settings.RegistryFragment -> R.string.settings_registry
-            is `in`.unsigned.keyboard.settings.VoiceSettingsFragment -> R.string.toolbar_voice
-            is `in`.unsigned.keyboard.settings.TranslateSettingsFragment -> R.string.toolbar_translate
-            is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
-            is ToolbarActionsFragment -> R.string.settings_toolbar_actions
-            else -> R.string.settings_configure
-        }
-        supportActionBar?.setTitle(title)
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        onBackPressedDispatcher.onBackPressed()
-        return true
     }
 
     companion object {

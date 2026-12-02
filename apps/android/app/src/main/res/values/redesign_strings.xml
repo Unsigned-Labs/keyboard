@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_back_to_settings">Back to settings</string>
+    <string name="ui_home_title">Keyboard</string>
+    <string name="ui_home_search_hint">Search settings, languages, packs</string>
+    <string name="ui_status_ready_title">Ready to type</string>
+    <string name="ui_status_ready_desc">On, and set as your default keyboard</string>
+    <string name="ui_status_enabled_title">Almost ready</string>
+    <string name="ui_status_enabled_desc">On, tap to switch your default keyboard</string>
+    <string name="ui_status_disabled_title">Set up keyboard</string>
+    <string name="ui_status_disabled_desc">Turn on Unsigned Keyboard in Android settings</string>
+    <string name="ui_status_choose_cta">Choose keyboard</string>
+    <string name="ui_status_enable_cta">Open Android settings</string>
+    <string name="ui_try_it_label">Try it</string>
+    <string name="ui_try_it_hint">Tap here and start typing</string>
+    <string name="ui_typing_in_prefix">Typing in</string>
+    <string name="ui_change">Change</string>
+    <string name="ui_quick_incognito">Incognito</string>
+    <string name="ui_quick_swipe">Swipe typing</string>
+    <string name="ui_quick_sound">Key sound</string>
+    <string name="ui_state_on">On</string>
+    <string name="ui_state_off">Off</string>
+
+    <string name="ui_nav_languages">Languages</string>
+    <string name="ui_nav_look">Look &amp; layout</string>
+    <string name="ui_nav_look_desc">Theme, size, one-handed and split</string>
+    <string name="ui_nav_typing">Typing</string>
+    <string name="ui_nav_typing_desc">Suggestions, correction, swipe, voice, translate</string>
+    <string name="ui_nav_keys">Keys &amp; feedback</string>
+    <string name="ui_nav_keys_desc">Vibration, sound, gestures, hardware keys</string>
+    <string name="ui_nav_privacy">Privacy &amp; clipboard</string>
+    <string name="ui_nav_privacy_desc">Incognito, learning, clipboard, network</string>
+    <string name="ui_nav_packs">Packs</string>
+    <string name="ui_nav_packs_desc">Installed resources, import, registry</string>
+    <string name="ui_nav_backup">Backup &amp; about</string>
+    <string name="ui_nav_backup_desc">Export, restore, version, notices</string>
+
+    <string name="ui_languages_subtitle">Tap a style to type in it now. Tick Globe key for the styles you want to switch between.</string>
+    <string name="ui_globe_key">Globe key</string>
+    <string name="ui_globe_key_aria">Show %1$s %2$s on the globe key</string>
+    <string name="ui_globe_count">%1$d of %2$d on globe key</string>
+    <string name="ui_globe_last_style">Keep at least one style on the globe key</string>
+    <string name="ui_languages_footer">The globe key cycles through %1$d styles. With a physical keyboard, Shift + Space does the same.</string>
+    <string name="ui_add_language">Add a language</string>
+    <string name="ui_add_language_desc">Get packs for more languages and styles</string>
+    <string name="ui_android_setup">Android keyboard setup</string>
+    <string name="ui_android_setup_desc">Turn this keyboard on in Android</string>
+</resources>

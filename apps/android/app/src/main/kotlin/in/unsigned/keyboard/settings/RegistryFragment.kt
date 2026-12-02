@@ -1,6 +1,9 @@
 package `in`.unsigned.keyboard.settings
 
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
@@ -38,6 +41,9 @@ class RegistryFragment : PreferenceFragmentCompat() {
     private val origin get() = BuildConfig.REGISTRY_TEST_URL.ifEmpty { RegistryClient.DEFAULT_BASE }
     /** Voice and translation settings open this page for their model kind only. */
     private val kindFilter get() = arguments?.getString(ARG_KIND)
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), "Pack registry", "Optional downloads and update checks.")
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())

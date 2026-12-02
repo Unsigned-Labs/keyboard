@@ -24,22 +24,24 @@ class ToolbarActionsFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val context = requireContext()
-        val pad = (16 * resources.displayMetrics.density).toInt()
+        val palette = SettingsPalette.of(context)
+        val (scroll, content) = createSettingsScrollPage(context, palette)
+        content.addView(
+            createBackHeader(context, palette, getString(R.string.settings_toolbar_actions), "Choose and order the buttons above the keys.") {
+                requireActivity().onBackPressedDispatcher.onBackPressed()
+            },
+        )
         list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            val pad = context.dp(16)
             setPadding(pad, pad, pad, pad)
         }
+        content.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         render()
-        return ScrollView(context).apply {
-            addView(list)
-            arguments?.getString("search_key")?.let { key ->
-                post { list.findViewWithTag<View>(key)?.let { target ->
-                    val rect = android.graphics.Rect(); target.getDrawingRect(rect)
-                    target.requestRectangleOnScreen(rect, false)
-                    target.requestFocus()
-                } }
-            }
+        arguments?.getString("search_key")?.let { key ->
+            scrollToSearchTag(scroll, content, key)
         }
+        return scroll
     }
 
     private fun render() {

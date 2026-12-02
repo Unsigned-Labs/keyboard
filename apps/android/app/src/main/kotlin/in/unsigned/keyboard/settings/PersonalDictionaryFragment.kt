@@ -4,6 +4,9 @@ import android.os.Build
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -26,6 +29,9 @@ class PersonalDictionaryFragment : PreferenceFragmentCompat(), RefreshableSettin
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
         refresh()
     }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), getString(R.string.settings_personal_dictionary), "Words to suggest in English and phonetic styles.")
 
     override fun onResume() {
         super.onResume()
