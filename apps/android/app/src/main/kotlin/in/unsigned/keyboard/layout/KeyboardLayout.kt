@@ -5,7 +5,7 @@ import `in`.unsigned.keyboard.theme.KeyVisualStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_METHOD }
+enum class KeyAction { SHIFT, DELETE, ENTER, SPACE, PAGE, SYMBOLS, NEXT_INPUT_METHOD, EMOJI, ARROW }
 
 enum class LayoutInput { LATIN, DIRECT }
 
@@ -132,6 +132,27 @@ fun KeyboardLayout.withDigits(numberRow: Boolean, hints: Boolean): KeyboardLayou
         listOf(top.copy(keys = keys)) + first.rows.drop(1)
     }
     return copy(pages = listOf(first.copy(rows = rows)) + pages.drop(1))
+}
+
+/** Puts an emoji key right after the space bar on every page, taking one unit from the space bar. */
+fun KeyboardLayout.withEmojiKey(enabled: Boolean): KeyboardLayout {
+    if (!enabled) return this
+    return copy(pages = pages.map { page ->
+        page.copy(rows = page.rows.map { row ->
+            val space = row.keys.indexOfFirst { it.action == KeyAction.SPACE && it.width >= 3f }
+            if (space < 0 || row.keys.any { it.action == KeyAction.EMOJI }) row else row.copy(keys = row.keys.flatMapIndexed { i, key ->
+                if (i == space) listOf(key.copy(width = key.width - 1f), Key("", action = KeyAction.EMOJI)) else listOf(key)
+            })
+        })
+    })
+}
+
+/** Adds a row of ← ↑ ↓ → keys below the first page. */
+fun KeyboardLayout.withArrowRow(enabled: Boolean): KeyboardLayout {
+    if (!enabled) return this
+    val row = KeyRow(listOf("left", "up", "down", "right").map { Key("", action = KeyAction.ARROW, target = it) })
+    val first = pages.first()
+    return copy(pages = listOf(first.copy(rows = first.rows + row)) + pages.drop(1))
 }
 
 /** Numbers and symbols pages shared by every layout. */

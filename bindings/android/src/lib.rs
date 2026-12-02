@@ -6,12 +6,15 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use jni::objects::{JByteArray, JClass, JIntArray, JObjectArray, JString};
-use jni::sys::{jboolean, jint, jstring};
+use jni::sys::{jboolean, jint, jlong, jstring};
 use jni::JNIEnv;
 use serde::de::{Error, IgnoredAny, SeqAccess, Visitor};
 use serde::Deserialize;
 use serde_json::{json, value::RawValue, Value};
 use transliterator::dictionary::word_lookup_key;
+use transliterator::clipboard::ClipboardHistory;
+use transliterator::emoji::EmojiIndex;
+use transliterator::kaomoji::KAOMOJI;
 use transliterator::resources::{
     bundle::bundle_report, compare_versions, InputMethodModule, LanguageIdentity,
 };
@@ -1122,4 +1125,116 @@ mod tests {
         assert_eq!(personal.find(&store, "kotha", 8), ["কথাবোৰ"]);
         assert_eq!(personal.find(&store, "'nodi'", 8), ["'নদী'"]);
     }
+}
+
+/// Emoji groups in Unicode order: {"groups":[{"id","emoji":[{"e","n","t":[five tones]}]}]}.
+/// Names are in `language` when CLDR has it, else English.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiCatalog(
+    mut env: JNIEnv,
+    _class: JClass,
+    language: JString,
+) -> jstring {
+    let language = string(&mut env, &language);
+    let index = EmojiIndex::bundled();
+    let groups: Vec<Value> = index
+        .groups()
+        .iter()
+        .map(|group| {
+            let emoji: Vec<Value> = group
+                .entries
+                .iter()
+                .map(|entry| {
+                    let name = index
+                        .name(&entry.emoji, &language)
+                        .or_else(|| index.name(&entry.emoji, "en"))
+                        .unwrap_or_default();
+                    json!({"e": entry.emoji, "n": name, "t": entry.tones})
+                })
+                .collect();
+            json!({"id": group.id, "emoji": emoji})
+        })
+        .collect();
+    java_string(&mut env, json!({ "groups": groups }).to_string())
+}
+
+/// Emoji matching a search box query in any bundled language, best first, as a JSON array.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiSearch(
+    mut env: JNIEnv,
+    _class: JClass,
+    query: JString,
+    limit: jint,
+) -> jstring {
+    let query = string(&mut env, &query);
+    let found = EmojiIndex::bundled().search(&query, limit.clamp(0, 500) as usize);
+    java_string(&mut env, serde_json::to_string(&found).unwrap())
+}
+
+/// Emoji for a whole typed word in the style's language, as a JSON array.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_emojiSuggestions(
+    mut env: JNIEnv,
+    _class: JClass,
+    language: JString,
+    word: JString,
+    limit: jint,
+) -> jstring {
+    let language = string(&mut env, &language);
+    let word = string(&mut env, &word);
+    let found = EmojiIndex::bundled().suggestions(&language, &word, limit.clamp(0, 8) as usize);
+    java_string(&mut env, serde_json::to_string(&found).unwrap())
+}
+
+/// Kaomoji categories: [{"id","items":[...]}].
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_kaomojiCatalog(mut env: JNIEnv, _class: JClass) -> jstring {
+    let categories: Vec<Value> = KAOMOJI
+        .iter()
+        .map(|c| json!({"id": c.id, "items": c.items}))
+        .collect();
+    java_string(&mut env, Value::Array(categories).to_string())
+}
+
+/// Applies one edit to a stored clipboard history and returns the new JSON.
+/// `op`: add, pin, unpin, remove, clear (unpinned), expire (unpinned older than `max_age_ms`).
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_clipboardEdit(
+    mut env: JNIEnv,
+    _class: JClass,
+    state: JString,
+    op: JString,
+    text: JString,
+    now: jlong,
+    max_age_ms: jlong,
+) -> jstring {
+    let state = string(&mut env, &state);
+    let op = string(&mut env, &op);
+    let text = string(&mut env, &text);
+    let mut history = ClipboardHistory::from_json(&state);
+    let now = now.max(0) as u64;
+    match op.as_str() {
+        "add" => history.add(&text, now),
+        "pin" => history.set_pinned(&text, true),
+        "unpin" => history.set_pinned(&text, false),
+        "remove" => history.remove(&text),
+        "clear" => history.clear_unpinned(),
+        "expire" => history.expire(now, max_age_ms.max(0) as u64),
+        _ => false,
+    };
+    java_string(&mut env, history.to_json())
+}
+
+/// Clips matching a query (every word, any case), pinned first, as a JSON array of clips.
+#[no_mangle]
+pub extern "C" fn Java_in_unsigned_keyboard_Engine_clipboardSearch(
+    mut env: JNIEnv,
+    _class: JClass,
+    state: JString,
+    query: JString,
+) -> jstring {
+    let state = string(&mut env, &state);
+    let query = string(&mut env, &query);
+    let history = ClipboardHistory::from_json(&state);
+    java_string(&mut env, serde_json::to_string(&history.search(&query)).unwrap())
 }

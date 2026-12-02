@@ -18,6 +18,7 @@ import `in`.unsigned.keyboard.settings.ConfigureFragment
 import `in`.unsigned.keyboard.settings.LanguageResourcesFragment
 import `in`.unsigned.keyboard.settings.PersonalDictionaryFragment
 import `in`.unsigned.keyboard.settings.RefreshableSettings
+import `in`.unsigned.keyboard.settings.ToolbarActionsFragment
 import `in`.unsigned.keyboard.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -143,6 +144,8 @@ class SettingsActivity : AppCompatActivity() {
 
     internal fun showPersonalDictionary() = openSettingsPage(PersonalDictionaryFragment(), "personal_dictionary")
 
+    internal fun showToolbarActions() = openSettingsPage(ToolbarActionsFragment(), "toolbar_actions")
+
     private fun openSettingsPage(fragment: Fragment, name: String) {
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
@@ -155,6 +158,7 @@ class SettingsActivity : AppCompatActivity() {
         val title = when (supportFragmentManager.findFragmentById(R.id.settings_container)) {
             is LanguageResourcesFragment -> R.string.settings_resources
             is PersonalDictionaryFragment -> R.string.settings_personal_dictionary
+            is ToolbarActionsFragment -> R.string.settings_toolbar_actions
             else -> R.string.settings_configure
         }
         supportActionBar?.setTitle(title)

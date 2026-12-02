@@ -1,6 +1,7 @@
 package `in`.unsigned.keyboard
 
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -12,16 +13,36 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.view.View.MeasureSpec
 import androidx.annotation.RequiresApi
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.withDigits
+import `in`.unsigned.keyboard.layout.withEmojiKey
+import `in`.unsigned.keyboard.layout.withArrowRow
+import `in`.unsigned.keyboard.panels.CLIP_CHIP_MS
+import `in`.unsigned.keyboard.panels.ClipboardPanel
+import `in`.unsigned.keyboard.panels.EditCommand
+import `in`.unsigned.keyboard.panels.EditPanel
+import `in`.unsigned.keyboard.panels.EmojiCatalog
+import `in`.unsigned.keyboard.panels.EmojiHistory
+import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_CHIP
+import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_HISTORY
+import `in`.unsigned.keyboard.panels.SearchBar
+import `in`.unsigned.keyboard.panels.clipAllowed
+import `in`.unsigned.keyboard.panels.clipboardStore
+import `in`.unsigned.keyboard.panels.isSensitive
+import `in`.unsigned.keyboard.panels.plainText
+import `in`.unsigned.keyboard.panels.MediaPanel
+import `in`.unsigned.keyboard.panels.PanelUi
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.theme.AppTheme
@@ -33,6 +54,10 @@ import kotlin.math.abs
 class UnsignedKeyboardService : InputMethodService() {
 
     private lateinit var keyboardView: UnsignedKeyboardView
+    private lateinit var panelFrame: FrameLayout
+    private var mediaPanel: MediaPanel? = null
+    private var clipboardPanel: ClipboardPanel? = null
+    private var editPanel: EditPanel? = null
     private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
@@ -107,19 +132,358 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onInputMethodSelected(id: String) = activate(id)
             override fun onCandidateSelected(index: Int) = pickCandidate(index)
             override fun onToggleIncognito() = toggleIncognito()
+            override fun onToolbarAction(id: String) = toolbarAction(id)
+            override fun onEmojiKey() = showEmojiPanel()
+            override fun onArrowKey(direction: String) = arrowKey(direction)
+            override fun onClipChip() = pasteClipChip()
             override fun preferAdjacentLetter(primary: Char, alternate: Char): Boolean {
                 val im = inputMethod ?: return false
                 return suggestionsEnabled && english && prefs.getBoolean(PREF_SMART_HIT, false) &&
                     Engine.preferAdjacentLetter(im.id, composing.toString(), primary.code, alternate.code)
             }
         })
+        mediaPanel = null
+        clipboardPanel = null
+        editPanel = null
+        searchTarget = null
+        panelFrame = FrameLayout(this).apply { visibility = View.GONE }
         applyPreferences()
         (inlineAutofill.view.parent as? ViewGroup)?.removeView(inlineAutofill.view)
-        return FrameLayout(this).apply {
+        val keys = keyboardView
+        // Panels take exactly the keyboard's height, whatever their content would like.
+        val keysFrame = object : FrameLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                keys.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
+            }
+        }.apply {
             addView(keyboardView)
+            addView(panelFrame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             addView(inlineAutofill.view, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, (40 * resources.displayMetrics.density).toInt(), Gravity.TOP))
         }
+        searchFrame = FrameLayout(this).apply { visibility = View.GONE }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(searchFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(keysFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    private val panelUi get() = PanelUi(this, keyboardView.colors)
+
+    private val mediaListener = object : MediaPanel.Listener {
+        override fun onEmoji(emoji: String) = commitPanelText(emoji, recordEmoji = true)
+        override fun onKaomoji(text: String) = commitPanelText(text)
+        override fun onToneChosen(base: String, variant: String) {
+            if (incognito) return
+            prefs.edit().putString(EmojiHistory.PREF_TONES, EmojiHistory.withTone(prefs.getString(EmojiHistory.PREF_TONES, null), base, variant)).apply()
+        }
+        override fun onPanelDelete() = delete()
+        override fun onPanelClose() = hidePanel()
+        override fun onSearchEmoji() = startSearch(SEARCH_EMOJI)
+        override fun emojiRecents() = EmojiHistory.recents(prefs.getString(EmojiHistory.PREF_RECENT, null))
+        override fun preferredTone(base: String) = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[base]
+        override fun emojiLanguage() = inputMethod?.language ?: "en"
+    }
+
+    private val clipboardListener = object : ClipboardPanel.Listener {
+        override fun onPasteClip(text: String) = commitPanelText(text)
+        override fun onPanelDelete() = delete()
+        override fun onPanelClose() = hidePanel()
+        override fun onSearchClipboard() = startSearch(SEARCH_CLIPBOARD)
+        override fun clipboardHistoryOn() = clipboardHistoryOn
+        override fun onTurnOnClipboardHistory() { prefs.edit().putBoolean(PREF_CLIPBOARD_HISTORY, true).apply() }
+        override fun clipStore() = clipboardStore()
+    }
+
+    private val editListener = object : EditPanel.Listener {
+        override fun onEdit(command: EditCommand, selecting: Boolean) = editCommand(command, selecting)
+        override fun onPanelClose() = hidePanel()
+    }
+
+    private val clipboardHistoryOn get() = prefs.getBoolean(PREF_CLIPBOARD_HISTORY, true)
+
+    private fun showPanel(panel: View) {
+        endSearch()
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        clearInlineAutofill()
+        if (panel.parent !== panelFrame) {
+            panelFrame.removeAllViews()
+            (panel.parent as? ViewGroup)?.removeView(panel)
+            panelFrame.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        panelFrame.visibility = View.VISIBLE
+        // Invisible keys keep their size but leave touch and accessibility to the panel.
+        keyboardView.visibility = View.INVISIBLE
+    }
+
+    private fun hidePanel() {
+        endSearch()
+        if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
+        mediaPanel?.dismissPopups()
+        clipboardPanel?.dismissPopups()
+        editPanel?.setSelecting(false)
+        panelFrame.visibility = View.GONE
+        keyboardView.visibility = View.VISIBLE
+        updateShiftState()
+    }
+
+    private fun showEmojiPanel() {
+        val panel = mediaPanel ?: MediaPanel(this, panelUi, mediaListener).also { mediaPanel = it }
+        showPanel(panel)
+        panel.showEmoji()
+    }
+
+    private fun showClipboardPanel() {
+        val panel = clipboardPanel ?: ClipboardPanel(this, panelUi, clipboardListener).also { clipboardPanel = it }
+        showPanel(panel)
+        panel.refresh()
+    }
+
+    private fun showEditPanel() {
+        val panel = editPanel ?: EditPanel(this, panelUi, editListener).also { editPanel = it }
+        showPanel(panel)
+        panel.setSelecting(false)
+    }
+
+    /** Text from a panel goes in as typed: no composing, learning or autocorrect around it. */
+    private fun commitPanelText(text: String, recordEmoji: Boolean = false) {
+        val ic = currentInputConnection ?: return
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        lastSpaceAt = 0
+        punctuationTyped = false
+        ic.commitText(text, 1)
+        if (recordEmoji && !incognito) {
+            prefs.edit().putString(EmojiHistory.PREF_RECENT, EmojiHistory.used(prefs.getString(EmojiHistory.PREF_RECENT, null), text)).apply()
+        }
+    }
+
+    // Search box above the keys: the keys type the query instead of editing the field.
+    private lateinit var searchFrame: FrameLayout
+    private var searchBar: SearchBar? = null
+    private var searchTarget: String? = null
+    private val searchTyped = StringBuilder()
+
+    private fun startSearch(target: String) {
+        val bar = searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
+        if (bar.parent == null) searchFrame.addView(bar)
+        mediaPanel?.dismissPopups()
+        clipboardPanel?.dismissPopups()
+        searchTarget = target
+        searchTyped.clear()
+        panelFrame.visibility = View.GONE
+        keyboardView.visibility = View.VISIBLE
+        searchFrame.visibility = View.VISIBLE
+        keyboardView.setStripSuppressed(true)
+        updateSearch()
+    }
+
+    /** Back from the search box returns to the panel it came from. */
+    private fun closeSearch() {
+        val target = searchTarget ?: return
+        endSearch()
+        if (target == SEARCH_EMOJI) showEmojiPanel() else showClipboardPanel()
+    }
+
+    private fun endSearch() {
+        if (searchTarget == null) return
+        searchTarget = null
+        searchTyped.clear()
+        searchFrame.visibility = View.GONE
+        keyboardView.setStripSuppressed(false)
+    }
+
+    /** The query as the active style writes it: phonetic styles transliterate the typed Latin. */
+    private val searchQuery: String
+        get() {
+            val typed = searchTyped.toString()
+            val scheme = inputMethod?.transliterationId?.takeIf { layout?.input == LayoutInput.LATIN && editorLayout == null }
+            return if (scheme == null) typed else typed.split(' ').joinToString(" ") { word ->
+                if (word.isEmpty()) word else Engine.transliterate(scheme, word)
+            }
+        }
+
+    private fun searchType(text: String, afterConsonant: String?) {
+        val current = layout
+        val consonantBefore = searchTyped.isNotEmpty() && current?.input == LayoutInput.DIRECT &&
+            searchTyped.last().toString() in current.consonants
+        searchTyped.append(if (afterConsonant != null && consonantBefore) afterConsonant else text)
+        if (searchTyped.length > 64) searchTyped.setLength(64)
+        updateSearch()
+    }
+
+    private fun searchDelete(word: Boolean) {
+        if (searchTyped.isEmpty()) return
+        if (word) {
+            val trimmed = searchTyped.trimEnd()
+            searchTyped.setLength(trimmed.lastIndexOf(' ').let { if (it < 0) 0 else it + 1 })
+        } else {
+            searchTyped.setLength(searchTyped.length - Engine.backspaceLength(searchTyped.toString(), true).coerceIn(1, searchTyped.length))
+        }
+        updateSearch()
+    }
+
+    private fun updateSearch() {
+        val bar = searchBar ?: return
+        val query = searchQuery
+        if (searchTarget == SEARCH_EMOJI) {
+            val found = if (query.isBlank()) emptyList() else {
+                val json = JSONArray(Engine.emojiSearch(query, 80))
+                (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
+            }
+            val language = inputMethod?.language ?: "en"
+            bar.show(query, getString(R.string.emoji_search), found.map { emoji ->
+                val tone = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[emoji] ?: emoji
+                SearchBar.Result(tone, EmojiCatalog.item(emoji, language)?.name ?: emoji) { commitPanelText(tone, recordEmoji = true) }
+            }, getString(R.string.emoji_search_none), large = true)
+        } else {
+            val clips = if (clipboardHistoryOn) runCatching { clipboardStore().clips(query) }.getOrDefault(emptyList()) else emptyList()
+            bar.show(query, getString(R.string.clipboard_search), clips.map { clip ->
+                SearchBar.Result(clip.text.replace('\n', ' '), getString(R.string.clipboard_item, clip.text)) { commitPanelText(clip.text) }
+            }, getString(R.string.clipboard_search_none), large = false)
+        }
+    }
+
+    /** Editing-panel and arrow-key commands, sent the way a hardware keyboard would. */
+    private fun editCommand(command: EditCommand, selecting: Boolean) {
+        val ic = currentInputConnection ?: return
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        if (!selecting) selectAnchor = -1
+        when (command) {
+            EditCommand.LEFT -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_DPAD_LEFT, selecting)
+            EditCommand.RIGHT -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_DPAD_RIGHT, selecting)
+            EditCommand.UP -> moveKey(KeyEvent.KEYCODE_DPAD_UP, selecting)
+            EditCommand.DOWN -> moveKey(KeyEvent.KEYCODE_DPAD_DOWN, selecting)
+            EditCommand.HOME -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_MOVE_HOME, selecting)
+            EditCommand.END -> if (!selecting || !extendSelection(command)) moveKey(KeyEvent.KEYCODE_MOVE_END, selecting)
+            EditCommand.SELECT_ALL -> ic.performContextMenuAction(android.R.id.selectAll)
+            EditCommand.CUT -> ic.performContextMenuAction(android.R.id.cut)
+            EditCommand.COPY -> ic.performContextMenuAction(android.R.id.copy)
+            EditCommand.PASTE -> ic.performContextMenuAction(android.R.id.paste)
+            EditCommand.DELETE -> delete()
+            EditCommand.UNDO -> sendKey(KeyEvent.KEYCODE_Z, ctrl)
+            EditCommand.REDO -> sendKey(KeyEvent.KEYCODE_Z, ctrl or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
+        }
+    }
+
+    private var selectAnchor = -1
+    private var selectFocus = -1
+
+    /**
+     * Moves the selection's free end by one grapheme or to the line start/end, keeping the end where
+     * Select was turned on. Returns false when the editor doesn't share its text.
+     */
+    private fun extendSelection(command: EditCommand): Boolean {
+        val ic = currentInputConnection ?: return false
+        val extracted = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = MAX_EXTRACT }, 0) ?: return false
+        val text = extracted.text?.toString() ?: return false
+        if (extracted.startOffset != 0 || text.length >= MAX_EXTRACT) return false
+        val start = minOf(extracted.selectionStart, extracted.selectionEnd)
+        val end = maxOf(extracted.selectionStart, extracted.selectionEnd)
+        if (selectAnchor < 0 || minOf(selectAnchor, selectFocus) != start || maxOf(selectAnchor, selectFocus) != end) {
+            selectAnchor = start
+            selectFocus = end
+        }
+        val focus = selectFocus.coerceIn(0, text.length)
+        selectFocus = when (command) {
+            EditCommand.LEFT -> focus - Engine.graphemeLength(text.substring(0, focus), false, 1)
+            EditCommand.RIGHT -> focus + Engine.graphemeLength(text.substring(focus), true, 1)
+            EditCommand.HOME -> text.lastIndexOf('\n', focus - 1) + 1
+            EditCommand.END -> text.indexOf('\n', focus).let { if (it < 0) text.length else it }
+            else -> return false
+        }
+        ic.setSelection(selectAnchor, selectFocus)
+        return true
+    }
+
+    /**
+     * Selecting holds Shift around the move like a hardware keyboard: text views keep Shift in the
+     * text's meta state, other editors read it from the event.
+     */
+    private fun moveKey(code: Int, selecting: Boolean) {
+        if (!selecting) return sendKey(code, 0)
+        val shift = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        sendKeyAction(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, shift)
+        sendKey(code, shift)
+        sendKeyAction(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0)
+    }
+
+    private fun sendKey(code: Int, meta: Int) {
+        sendKeyAction(KeyEvent.ACTION_DOWN, code, meta)
+        sendKeyAction(KeyEvent.ACTION_UP, code, meta)
+    }
+
+    private fun sendKeyAction(action: Int, code: Int, meta: Int) {
+        val now = SystemClock.uptimeMillis()
+        val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        currentInputConnection?.sendKeyEvent(KeyEvent(now, now, action, code, 0, meta, -1, 0, flags))
+    }
+
+    private fun arrowKey(direction: String) {
+        val command = when (direction) {
+            "left" -> EditCommand.LEFT
+            "right" -> EditCommand.RIGHT
+            "up" -> EditCommand.UP
+            "down" -> EditCommand.DOWN
+            else -> return
+        }
+        if (searchTarget != null) return
+        editCommand(command, false)
+    }
+
+    // Clipboard watching: history and the recent-copy chip, never for sensitive or private copies.
+    private val clipboardManager by lazy { getSystemService(ClipboardManager::class.java) }
+    private var recentClip: String? = null
+    private var recentClipAt = 0L
+    private val chipExpiry = Runnable { updateClipChip() }
+    private val clipChanged = ClipboardManager.OnPrimaryClipChangedListener { onClipChanged() }
+
+    override fun onCreate() {
+        super.onCreate()
+        runCatching { clipboardManager?.addPrimaryClipChangedListener(clipChanged) }
+    }
+
+    override fun onDestroy() {
+        runCatching { clipboardManager?.removePrimaryClipChangedListener(clipChanged) }
+        super.onDestroy()
+    }
+
+    private fun onClipChanged() {
+        val clip = runCatching { clipboardManager?.primaryClip }.getOrNull() ?: return
+        val text = clip.plainText()
+        val allowed = clipAllowed(clip.description.isSensitive(), incognito, text)
+        recentClip = text?.takeIf { allowed }
+        recentClipAt = SystemClock.uptimeMillis()
+        if (allowed && clipboardHistoryOn) runCatching { clipboardStore().edit("add", text!!) }
+        updateClipChip()
+        if (clipboardPanel?.isShown == true) clipboardPanel?.refresh()
+    }
+
+    private fun updateClipChip() {
+        if (!::keyboardView.isInitialized) return
+        val handler = keyboardView.handler
+        handler?.removeCallbacks(chipExpiry)
+        val age = SystemClock.uptimeMillis() - recentClipAt
+        val show = recentClip?.takeIf {
+            prefs.getBoolean(PREF_CLIPBOARD_CHIP, true) && !incognito && age < CLIP_CHIP_MS
+        }
+        keyboardView.setClipChip(show)
+        if (show != null) handler?.postDelayed(chipExpiry, CLIP_CHIP_MS - age)
+    }
+
+    private fun pasteClipChip() {
+        val text = recentClip ?: return
+        recentClip = null
+        updateClipChip()
+        commitPanelText(text)
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -151,6 +515,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        hidePanel()
         clearInlineAutofill()
         resetEditorEdits()
         PackRepository.ensureLoaded(this)
@@ -184,6 +549,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        hidePanel()
         resetWordContext()
         pendingUndo = null
         finishComposing()
@@ -192,6 +558,8 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        // A copy made after leaving a private field is not attributed to it.
+        incognitoRequired = false
         clearInlineAutofill()
         resetEditorEdits()
         composing.clear()
@@ -225,7 +593,11 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (::keyboardView.isInitialized) applyPreferences()
+        if (::keyboardView.isInitialized) {
+            hidePanel()
+            mediaPanel = null
+            applyPreferences()
+        }
     }
 
     private fun applyPreferences() {
@@ -237,6 +609,7 @@ class UnsignedKeyboardService : InputMethodService() {
         keyboardView.setKeyPreview(prefs.getBoolean(PREF_KEY_PREVIEW, true))
         keyboardView.setGestureDelete(prefs.getBoolean(PREF_GESTURE_DELETE, true))
         keyboardView.setSpaceCursor(prefs.getBoolean(PREF_SPACE_CURSOR, true))
+        updateToolbar()
         val delaySteps = prefs.getInt(PREF_LONG_PRESS_DELAY, UnsignedKeyboardView.DEFAULT_LONG_PRESS_DELAY / LONG_PRESS_DELAY_STEP_MS)
         keyboardView.setLongPressDelay(delaySteps * LONG_PRESS_DELAY_STEP_MS)
     }
@@ -267,6 +640,34 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun updateSuggestionUi() {
         keyboardView.setPrivacyState(incognito, incognitoRequired)
         keyboardView.setSuggestionStripVisible(suggestionsEnabled)
+        updateToolbar()
+        updateClipChip()
+    }
+
+    private fun updateToolbar() {
+        if (!::keyboardView.isInitialized) return
+        keyboardView.setToolbar(ToolbarActions.pinned(prefs.getString(PREF_TOOLBAR_ACTIONS, null)).map { action ->
+            UnsignedKeyboardView.ToolbarItem(
+                action.id, getString(action.label), action.icon,
+                active = action == ToolbarAction.INCOGNITO && incognito,
+                enabled = action != ToolbarAction.INCOGNITO || !incognitoRequired
+            )
+        })
+    }
+
+    private fun toolbarAction(id: String) {
+        when (ToolbarAction.byId(id)) {
+            ToolbarAction.SETTINGS -> startActivity(
+                Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            )
+            ToolbarAction.INCOGNITO -> toggleIncognito()
+            ToolbarAction.EMOJI -> showEmojiPanel()
+            ToolbarAction.CLIPBOARD -> showClipboardPanel()
+            ToolbarAction.EDIT -> showEditPanel()
+            ToolbarAction.UNDO -> editCommand(EditCommand.UNDO, false)
+            ToolbarAction.REDO -> editCommand(EditCommand.REDO, false)
+            else -> {}
+        }
     }
 
     private fun enabledInputMethods(): List<InputMethodInfo> {
@@ -305,7 +706,8 @@ class UnsignedKeyboardService : InputMethodService() {
         if (remember && !incognito && !im.fallback) prefs.edit().putString(PREF_INPUT_METHOD, im.id).apply()
 
         keyboardView.setInputMethods(enabled, im.id)
-        keyboardView.setLayout(withDigitKeys(imLayout), im.shortLabel)
+        keyboardView.setLayout(withDigitKeys(imLayout).withEmojiKey(prefs.getBoolean(PREF_EMOJI_KEY, true))
+            .withArrowRow(prefs.getBoolean(PREF_ARROW_ROW, false)), im.shortLabel)
         updateSuggestionUi()
         updateShiftState()
     }
@@ -362,6 +764,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun typeText(text: String, afterConsonant: String?) {
+        if (searchTarget != null) return searchType(text, afterConsonant)
         pendingUndo = null
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
@@ -414,6 +817,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun delete() {
+        if (searchTarget != null) return searchDelete(word = false)
         resetWordContext()
         val ic = currentInputConnection ?: return
         lastSpaceAt = 0
@@ -465,6 +869,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Holding Backspace long enough deletes whole words. */
     private fun deleteWord() {
+        if (searchTarget != null) return searchDelete(word = true)
         resetWordContext()
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -482,6 +887,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun selectWordsBack(words: Int) {
+        if (searchTarget != null) return
         resetWordContext()
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -497,6 +903,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun moveCursor(graphemes: Int) {
+        if (searchTarget != null) return
         resetWordContext()
         pendingUndo = null
         val ic = currentInputConnection ?: return
@@ -562,13 +969,27 @@ class UnsignedKeyboardService : InputMethodService() {
                 }
             }.filter { it !in allowed && !blocked(other, it) }.distinct().take(2)
         }.orEmpty()
-        setCandidates((allowed.take(2) + otherWords + allowed.drop(2)).take(CANDIDATE_LIMIT),
+        val words = (allowed.take(2) + otherWords + allowed.drop(2)).take(CANDIDATE_LIMIT)
+        val emoji = emojiFor(im, shown).filter { it !in words }
+        setCandidates((words.take(1) + emoji + words.drop(1)).take(CANDIDATE_LIMIT),
             if (secondary == null) emptyMap() else otherWords.associateWith { secondary })
+        emojiCandidates = emoji.toSet()
         displayedComposition = shown
         ic.setComposingText(shown, 1)
     }
 
+    /** Emoji for a whole word in the style's language, never in private fields (suggestions are off there). */
+    private fun emojiFor(im: InputMethodInfo, word: String): List<String> {
+        if (!suggestionsEnabled || !prefs.getBoolean(PREF_EMOJI_SUGGESTIONS, true)) return emptyList()
+        val language = im.language ?: return emptyList()
+        val json = JSONArray(Engine.emojiSuggestions(language, word, 2))
+        return (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
+    }
+
+    private var emojiCandidates: Set<String> = emptySet()
+
     private fun setCandidates(list: List<String>, sources: Map<String, InputMethodInfo> = emptyMap()) {
+        emojiCandidates = emptySet()
         predictionSuffix = null
         candidateSources = sources
         candidates = list
@@ -577,6 +998,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** Commits a candidate from the strip, followed by a space. */
     private fun pickCandidate(index: Int) {
+        if (searchTarget != null) return
         pendingUndo = null
         if (!suggestionsEnabled) return
         val ic = currentInputConnection ?: return
@@ -586,6 +1008,14 @@ class UnsignedKeyboardService : InputMethodService() {
         if (composing.isEmpty()) {
             val suffix = predictionSuffix ?: return
             if (!ic.getSelectedText(0).isNullOrEmpty() || ic.getTextBeforeCursor(suffix.length, 0)?.toString() != suffix) return
+        }
+        if (text in emojiCandidates && composing.isNotEmpty()) {
+            // The word stays as typed and the emoji follows it.
+            commitWithSeparator(" ")
+            setCandidates(emptyList())
+            resetWordContext()
+            ic.commitText("$text ", 1)
+            return
         }
         if (method.id != inputMethod?.id) resetWordContext()
         composing.clear()
@@ -610,13 +1040,16 @@ class UnsignedKeyboardService : InputMethodService() {
         previousWord = key.takeIf { record }
         directWord = ""
         currentInputConnection?.let(::updateWordCursor)
-        if (!prefs.getBoolean(PREF_NEXT_WORD, true)) return
-        val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
-        val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
-        val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
-        val predictions = (0 until json.length()).asSequence().map(json::getString)
-            .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList()
-        setCandidates(predictions, if (im.id == inputMethod?.id) emptyMap() else predictions.associateWith { im })
+        val emoji = emojiFor(im, word)
+        val predictions = if (!prefs.getBoolean(PREF_NEXT_WORD, true)) emptyList() else {
+            val pairs = if (learningEnabled) runCatching { store.followers(scope, key) }.getOrDefault(emptyList()) else emptyList()
+            val local = JSONArray().apply { pairs.forEach { (next, count) -> put(JSONArray().put(next).put(count)) } }
+            val json = JSONArray(Engine.nextWords(im.id, word, local.toString(), CANDIDATE_LIMIT * 4))
+            (0 until json.length()).asSequence().map(json::getString)
+                .filterNot { blocked(im, it) }.take(CANDIDATE_LIMIT).toList()
+        }
+        val shown = (emoji + predictions).take(CANDIDATE_LIMIT)
+        setCandidates(shown, if (im.id == inputMethod?.id) emptyMap() else predictions.associateWith { im })
         if (candidates.isNotEmpty()) predictionSuffix = "$word "
     }
 
@@ -630,6 +1063,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
     private fun space() {
+        if (searchTarget != null) return searchType(" ", null)
         pendingUndo = null
         val ic = currentInputConnection ?: return
         punctuationTyped = false
@@ -681,6 +1115,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     private fun enter() {
+        if (searchTarget != null) return closeSearch()
         resetWordContext()
         pendingUndo = null
         val ic: InputConnection = currentInputConnection ?: return
@@ -703,5 +1138,8 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val WORD_CONTEXT = 1024
         private const val MAX_SWIPE_WORDS = 64
         private const val DOUBLE_SPACE_MS = 1100L
+        private const val MAX_EXTRACT = 100_000
+        private const val SEARCH_EMOJI = "emoji"
+        private const val SEARCH_CLIPBOARD = "clipboard"
     }
 }

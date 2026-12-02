@@ -57,6 +57,20 @@ object Engine {
 
     external fun latinPredictions(inputMethodId: String, typed: String, limit: Int): String
 
+    /** JSON {"groups":[{"id","emoji":[{"e","n","t"}]}]}: Unicode emoji with names in [language] or English. */
+    external fun emojiCatalog(language: String): String
+    /** JSON array of emoji matching a search query in any bundled language. */
+    external fun emojiSearch(query: String, limit: Int): String
+    /** JSON array of emoji for a whole typed word in [language]. */
+    external fun emojiSuggestions(language: String, word: String, limit: Int): String
+    /** JSON [{"id","items":[...]}]. */
+    external fun kaomojiCatalog(): String
+
+    /** Applies [op] (add, pin, unpin, remove, clear, expire) to a clipboard history JSON. */
+    external fun clipboardEdit(state: String, op: String, text: String, now: Long, maxAgeMs: Long): String
+    /** JSON array of {text, time, pinned} matching [query], pinned first. */
+    external fun clipboardSearch(state: String, query: String): String
+
     external fun setPersonalWords(schemeId: String, words: Array<String>)
     external fun personalCandidates(schemeId: String, input: String, limit: Int): String
 }
