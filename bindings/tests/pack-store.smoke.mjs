@@ -57,3 +57,16 @@ assert.throws(() => store.planImport(bytes(tampered)), (error) => {
   console.log(`a damaged pack is refused: ${error.message ?? error}`);
   return true;
 });
+
+if (wasm) {
+  const enPreds = JSON.parse(store.latinPredictions("in.unsigned.input.en", "hel", 5));
+  assert(enPreds.length > 0, "expected English latinPredictions for hel");
+  const enNext = JSON.parse(store.nextWords("in.unsigned.input.en", "thank", JSON.stringify([["unsigned", 5]]), 5));
+  assert(enNext.includes("unsigned"), "expected learned nextWord to appear");
+  assert.equal(typeof store.blockedWord("in.unsigned.input.en", "hello", true), "boolean");
+  const darkTheme = store.theme("dark");
+  if (darkTheme) {
+    assert(JSON.parse(darkTheme).colors["md.sys.color.surface-container"] !== undefined);
+  }
+  console.log("wasm typing helpers (latinPredictions, nextWords, blockedWord, theme) passed");
+}

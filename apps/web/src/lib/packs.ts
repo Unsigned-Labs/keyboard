@@ -35,7 +35,12 @@ export interface Candidate {
   kind: "word" | "transliteration" | "completion" | "latin";
 }
 
+export type InputStyle = "phonetic" | "latin";
+
 const STATE_KEY = "unsigned-keyboard.pack-state";
+const LEARNED_KEY = "unsigned-keyboard.learned";
+const MAX_LEARNED_PREV = 200;
+const MAX_LEARNED_NEXT = 16;
 
 let indexPromise: Promise<PackIndex> | null = null;
 
@@ -61,6 +66,82 @@ export function saveState(store: PackStore) {
   }
 }
 
+type LearnedMap = Record<string, Record<string, Record<string, number>>>;
+
+function readLearnedAll(): LearnedMap {
+  try {
+    const raw = localStorage.getItem(LEARNED_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as LearnedMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLearnedAll(map: LearnedMap) {
+  try {
+    localStorage.setItem(LEARNED_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors in private browsing.
+  }
+}
+
+export function learnedPairs(methodId: string, previous: string): [string, number][] {
+  const key = previous.trim().toLowerCase();
+  if (!key) return [];
+  const all = readLearnedAll();
+  const next = all[methodId]?.[key];
+  if (!next) return [];
+  return Object.entries(next).filter(([, count]) => typeof count === "number" && count > 0);
+}
+
+export function learnedCount(methodId?: string): number {
+  const all = readLearnedAll();
+  const methods = methodId ? [all[methodId] ?? {}] : Object.values(all);
+  let total = 0;
+  for (const prevMap of methods) {
+    for (const nextMap of Object.values(prevMap)) {
+      total += Object.keys(nextMap).length;
+    }
+  }
+  return total;
+}
+
+export function recordLearnedPair(methodId: string, previous: string, word: string) {
+  const prev = previous.trim().toLowerCase();
+  const next = word.trim();
+  if (!prev || !next || next.length > 40) return;
+  const all = readLearnedAll();
+  const byMethod = (all[methodId] ??= {});
+  const keys = Object.keys(byMethod);
+  if (!byMethod[prev] && keys.length >= MAX_LEARNED_PREV) {
+    delete byMethod[keys[0]];
+  }
+  const followers = (byMethod[prev] ??= {});
+  followers[next] = Math.min(1000, (followers[next] ?? 0) + 1);
+  const followerEntries = Object.entries(followers);
+  if (followerEntries.length > MAX_LEARNED_NEXT) {
+    followerEntries.sort((a, b) => b[1] - a[1]);
+    byMethod[prev] = Object.fromEntries(followerEntries.slice(0, MAX_LEARNED_NEXT));
+  }
+  writeLearnedAll(all);
+}
+
+export function clearLearnedPairs(methodId?: string) {
+  if (!methodId) {
+    try {
+      localStorage.removeItem(LEARNED_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+    return;
+  }
+  const all = readLearnedAll();
+  delete all[methodId];
+  writeLearnedAll(all);
+}
+
 const catalogs = new WeakMap<PackStore, Promise<void>>();
 
 /** File IO only: all dependency, version and enabled-state policy is in the core. */
@@ -84,15 +165,42 @@ async function ensureCatalog(store: PackStore): Promise<void> {
   return pending;
 }
 
-/** Only active phonetic methods; the core decides which installed packs are usable. */
+export function inputMethodStyle(store: PackStore, id: string): InputStyle {
+  const raw = store.packJson(id);
+  if (!raw) return "latin";
+  const parsed = JSON.parse(raw) as { input_method?: { transliteration?: string | null } };
+  return parsed.input_method?.transliteration ? "phonetic" : "latin";
+}
+
+/**
+ * Active hardware-keyboard typing methods (phonetic, Romanized Latin, and English);
+ * the core decides which installed packs are usable.
+ */
 export async function typingInputMethods(store: PackStore): Promise<PackIndexEntry[]> {
   await ensureCatalog(store);
   const index = await packIndex();
-  const active = new Set<string>(JSON.parse(store.list())
-    .filter((p: { id: string; kind: string; active: boolean }) =>
-      p.kind === "input_method" && p.active && JSON.parse(store.packJson(p.id)!).input_method.transliteration)
-    .map((p: { id: string }) => p.id));
-  return index.packs.filter((entry) => active.has(entry.id));
+  const active = new Map<string, InputStyle>();
+  for (const p of JSON.parse(store.list()) as { id: string; kind: string; active: boolean }[]) {
+    if (p.kind !== "input_method" || !p.active) continue;
+    const detail = JSON.parse(store.packJson(p.id)!) as {
+      script?: string;
+      input_method?: { transliteration?: string | null };
+    };
+    if (detail.input_method?.transliteration) {
+      active.set(p.id, "phonetic");
+    } else if (detail.script?.toLowerCase() === "latn") {
+      active.set(p.id, "latin");
+    }
+  }
+  const order = (entry: PackIndexEntry) => {
+    const style = active.get(entry.id);
+    if (style === "phonetic") return 0;
+    if (entry.language === "en") return 2;
+    return 1;
+  };
+  return index.packs
+    .filter((entry) => active.has(entry.id))
+    .sort((a, b) => order(a) - order(b) || a.id.localeCompare(b.id));
 }
 
 export async function ensurePack(store: PackStore, id: string): Promise<void> {
@@ -102,7 +210,34 @@ export async function ensurePack(store: PackStore, id: string): Promise<void> {
 }
 
 export function candidates(store: PackStore, inputMethodId: string, word: string, limit = 8): Candidate[] {
-  return JSON.parse(store.candidates(inputMethodId, word, limit));
+  if (inputMethodStyle(store, inputMethodId) === "phonetic") {
+    return (JSON.parse(store.candidates(inputMethodId, word, limit)) as Candidate[])
+      .filter((c) => !store.blockedWord(inputMethodId, c.text, true));
+  }
+  const words = JSON.parse(store.latinPredictions(inputMethodId, word, limit)) as string[];
+  return words
+    .filter((w) => !store.blockedWord(inputMethodId, w, true))
+    .map((text) => ({ text, kind: "word" as const }));
+}
+
+export function autocorrect(store: PackStore, inputMethodId: string, word: string): string | undefined {
+  const style = inputMethodStyle(store, inputMethodId);
+  const corrected = style === "phonetic"
+    ? store.phoneticCorrection(inputMethodId, word)
+    : store.latinCorrection(inputMethodId, word);
+  return corrected ?? undefined;
+}
+
+export function nextWords(
+  store: PackStore,
+  inputMethodId: string,
+  previous: string,
+  learned: [string, number][],
+  limit = 6
+): string[] {
+  if (!previous.trim()) return [];
+  const words = JSON.parse(store.nextWords(inputMethodId, previous, JSON.stringify(learned), limit + 4)) as string[];
+  return words.filter((w) => !store.blockedWord(inputMethodId, w, true)).slice(0, limit);
 }
 
 /** Converts typed text word by word with each word's best candidate (see PackStore::convert). */
@@ -110,17 +245,19 @@ export function convertText(store: PackStore, entry: PackIndexEntry, text: strin
   return store.convert(entry.id, text);
 }
 
-/** "অসমীয়া · Assamese": the language's own name and its English name, from CLDR via Intl. */
+/** "অসমীয়া · Assamese (Phonetic)" / "অসমীয়া · Assamese (Latin)" / "English". */
 export function languageLabel(entry: PackIndexEntry): string {
   if (!entry.language) return entry.name;
+  const isLatinVariant = entry.id.endsWith(".latin");
+  const isPhoneticVariant = entry.id.endsWith(".phonetic");
+  const suffix = isPhoneticVariant ? " (Phonetic)" : isLatinVariant ? " (Latin)" : "";
   try {
     const native = new Intl.DisplayNames([entry.language], { type: "language" }).of(entry.language);
     const english = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language);
-    // Browsers without the language's own CLDR names return the English name; the pack's name is
-    // in the language itself.
     const own = native && native !== english ? native : entry.name;
-    return english && own !== english ? `${own} · ${english}` : own;
+    const base = english && own !== english ? `${own} · ${english}` : own;
+    return `${base}${suffix}`;
   } catch {
-    return entry.name;
+    return `${entry.name}${suffix}`;
   }
 }

@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 const styles = [
-  { id: "phonetic", title: "Phonetic", platform: "Web and Android" },
+  { id: "phonetic", title: "Phonetic", platform: "Web, Extension, Linux, and Android" },
   { id: "native", title: "Native", platform: "Android" },
-  { id: "latin", title: "Latin", platform: "Android" },
+  { id: "latin", title: "Latin", platform: "Web, Extension, Linux, and Android" },
 ] as const;
 
 const languages = [
@@ -55,10 +55,12 @@ export default function TypingGuide() {
       <h1 className="site-title">Typing Guide</h1>
       <p className="mt-4">
         Phonetic input turns Latin keystrokes into Assamese, Bangla, or Hindi script. Native input puts
-        the script on the keys. Latin input leaves your letters as typed.
+        the script on the keys. Latin input keeps your Latin letters with Romanized suggestions and next-word prediction.
       </p>
       <p className="mt-3">
-        The browser demo supports phonetic input only. The Android app supports all the styles in this guide, including English.
+        The browser demo, browser extension, and Linux IBus engine support phonetic, Romanized Latin, and English styles
+        with optional autocorrect, next-word predictions, and private on-device learning. The Android app adds native layouts,
+        swipe typing, offline voice input, and offline translation.
       </p>
 
       <nav aria-labelledby="contents" className="my-7 border-y py-4 text-sm">
@@ -84,12 +86,13 @@ export default function TypingGuide() {
       <section>
         <h2 className="site-heading">Switch typing styles</h2>
         <p className="mt-2">
-          In the browser demo, choose a language from the <strong>Language</strong> menu. On Android, tap the globe key
+          In the browser demo, choose a language and style from the <strong>Language</strong> menu. On Android, tap the globe key
           (it shows the current style’s label) to cycle through enabled styles, or hold it to pick one.
-          Choose which styles appear in <strong>Configure → Languages &amp; typing styles → Styles on the globe key</strong>.
+          Choose which styles appear in <strong>Settings → Languages</strong>.
         </p>
         <p className="mt-2 flex flex-wrap gap-x-5">
           <Link href="/try" prefetch={false} className="site-link inline-flex min-h-8 items-center">Try in browser</Link>
+          <Link href="/studio" prefetch={false} className="site-link inline-flex min-h-8 items-center">Pack Studio</Link>
           <Link href="/download/android" prefetch={false} className="site-link inline-flex min-h-8 items-center">Android setup instructions</Link>
         </p>
       </section>
@@ -107,7 +110,8 @@ export default function TypingGuide() {
               </h3>
               <p className="mt-1">
                 {style.id === "latin" ? <>
-                  Use QWERTY to write {language.name} in Latin letters. <code>{language.latinExample}</code> stays <code>{language.latinExample}</code>.
+                  Use QWERTY to write {language.name} in Latin letters. <code>{language.latinExample}</code> stays <code>{language.latinExample}</code>,
+                  with Romanized completions and next-word predictions from the language’s Latin dictionary.
                 </> : language[style.id]}
               </p>
             </div>
@@ -116,11 +120,11 @@ export default function TypingGuide() {
       ))}
 
       <section className="mt-8 border-t pt-5">
-        <h2 id="english" className="site-heading scroll-mt-4">English <span className="text-sm font-normal text-muted-foreground">· Android</span></h2>
+        <h2 id="english" className="site-heading scroll-mt-4">English <span className="text-sm font-normal text-muted-foreground">· All platforms</span></h2>
         <p className="mt-2">
           Type on QWERTY. When word suggestions are on, the keyboard offers completions and spellings above the keys.
-          Tap a suggestion to use it. If you type <code>helo</code> and press Space, you still get <code>helo</code>:
-          suggestions aren’t autocorrect.
+          Tap a suggestion to use it. If autocorrect is off, typing <code>helo</code> and pressing Space keeps <code>helo</code>:
+          suggestions aren’t autocorrect unless you enable autocorrect on Space.
         </p>
       </section>
     </article>
