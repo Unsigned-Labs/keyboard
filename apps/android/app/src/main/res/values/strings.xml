@@ -63,4 +63,12 @@
     <string name="settings_autospace_summary">Add a space after , . ? ! : ; when you start the next word</string>
     <string name="settings_double_space_summary">Two taps on the space bar type a full stop and a space (। in Indic scripts)</string>
     <string name="settings_backup_restore">Backup and restore</string>
+    <string name="hardware_title">Physical keyboard</string>
+    <string name="hardware_show_soft">Show on-screen keyboard with physical keyboard</string>
+    <string name="hardware_show_soft_summary">Off follows Android’s keyboard visibility setting. Physical typing still uses the selected style.</string>
+    <string name="hardware_shortcuts">Shift + Space: next typing style. Language key: next style if Android forwards it. Shift + Language: system keyboard picker. Symbol key: emoji. While composing, Up/Down selects a candidate and Enter chooses it. Ctrl/Alt/Meta shortcuts remain with the editor.</string>
+    <string name="hardware_language">Next typing style</string>
+    <string name="hardware_system_ime">System keyboard picker</string>
+    <string name="hardware_emoji">Open emoji</string>
+    <string name="hardware_candidate">Candidate</string>
 </resources>

@@ -169,7 +169,142 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
+    private var inputRoot: View? = null
+    private var inputSession = false
+    private val hardware = HardwareKeyboard()
+    private var hardwareSession = false
+    private var hardwareChoice = -1
+    private var hardwareStrip: LinearLayout? = null
+    private var hardwareCandidatesShown = false
+
+    override fun onEvaluateInputViewShown(): Boolean {
+        val standard = super.onEvaluateInputViewShown()
+        return standard || (resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY &&
+            prefs.getBoolean("show_soft_keyboard_hardware", false))
+    }
+
+    override fun onCreateCandidatesView(): View = android.widget.HorizontalScrollView(this).also { scroll ->
+        scroll.isHorizontalScrollBarEnabled = false
+        hardwareStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scroll.addView(hardwareStrip)
+        updateHardwareStrip()
+    }
+
+    private fun updateHardwareStrip() {
+        if (::keyboardView.isInitialized) keyboardView.setHardwareCandidate(hardwareChoice)
+        hardwareStrip?.let { strip ->
+            strip.removeAllViews()
+            fun button(label: String, description: String = label, selected: Boolean = false, action: () -> Unit) {
+                strip.addView(android.widget.Button(this).apply {
+                    text = if (selected) "› $label" else label
+                    contentDescription = description
+                    isSelected = selected
+                    setOnClickListener { action() }
+                })
+            }
+            button(inputMethod?.shortLabel ?: "🌐", getString(R.string.hardware_language)) { switchToNext() }
+            button("🌐", getString(R.string.hardware_system_ime)) { systemImePicker() }
+            button("☺", getString(R.string.hardware_emoji)) { showHardwareEmoji() }
+            candidates.forEachIndexed { index, text ->
+                button(text, "${getString(R.string.hardware_candidate)}: $text", index == hardwareChoice) { pickCandidate(index) }
+            }
+        }
+        // isInputViewShown() includes a candidates-only window on Android; it cannot
+        // distinguish soft keys from this strip. Use the actual full-input request/policy.
+        val softKeys = isShowInputRequested && onEvaluateInputViewShown()
+        val shown = inputSession && hardwareSession && !softKeys && suggestionsEnabled
+        if (shown != hardwareCandidatesShown) {
+            // This call may synchronously finish/hide views and reenter us. Record first.
+            hardwareCandidatesShown = shown
+            setCandidatesViewShown(shown)
+        }
+    }
+
+    private fun showHardwareEmoji() {
+        if (Build.VERSION.SDK_INT >= 28) requestShowSelf(0) else showWindow(true)
+        showEmojiPanel()
+    }
+
+    private fun systemImePicker() {
+        finishComposing()
+        resetEditorEdits()
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = hardwareKey(event) || super.onKeyDown(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = hardwareKey(event) || super.onKeyUp(keyCode, event)
+
+    private fun hardwareKey(event: KeyEvent): Boolean {
+        val device = event.device
+        val keyboard = event.isFromSource(android.view.InputDevice.SOURCE_KEYBOARD) &&
+            device?.keyboardType == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
+            event.flags and KeyEvent.FLAG_SOFT_KEYBOARD == 0
+        val enabled = inputSession && currentInputConnection != null && editorLayout == null &&
+            currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && searchTarget == null
+        val result = hardware.route(HardwareStroke(event.keyCode, event.unicodeChar, event.metaState,
+            event.action == KeyEvent.ACTION_DOWN, event.deviceId, event.downTime, keyboard),
+            enabled, candidates.size, composing.isNotEmpty())
+        if (result == HardwareAction.Pass) {
+            if (event.action == KeyEvent.ACTION_DOWN && keyboard && inputSession && !KeyEvent.isModifierKey(event.keyCode)) {
+                // Resolve text before the editor handles shortcuts, navigation, dead keys or Tab/Enter.
+                finishComposing()
+                resetEditorEdits()
+            }
+            return false
+        }
+        if (result == HardwareAction.Consumed) return true
+        hardwareSession = true
+        if (resources.configuration.keyboard == Configuration.KEYBOARD_QWERTY && !isShowInputRequested) {
+            // Modern Android controls the IME surface independently from our candidate frame.
+            // Request its window, but let onEvaluateInputViewShown keep the soft keys hidden.
+            if (Build.VERSION.SDK_INT >= 28) requestShowSelf(0) else showWindow(true)
+        }
+        when (result) {
+            is HardwareAction.Text -> typeText(result.text, null)
+            HardwareAction.Space -> space(physical = true)
+            HardwareAction.Delete -> delete()
+            is HardwareAction.NextCandidate -> {
+                hardwareChoice = if (hardwareChoice < 0) {
+                    if (result.delta > 0) 0 else candidates.lastIndex
+                } else Math.floorMod(hardwareChoice + result.delta, candidates.size)
+            }
+            HardwareAction.ChooseCandidate -> pickCandidate(hardwareChoice.coerceAtLeast(0))
+            HardwareAction.Language -> if (event.repeatCount == 0) {
+                if (event.keyCode == KeyEvent.KEYCODE_LANGUAGE_SWITCH && event.isShiftPressed) systemImePicker() else switchToNext()
+            }
+            HardwareAction.Emoji -> if (event.repeatCount == 0) { showHardwareEmoji() }
+            else -> Unit
+        }
+        updateHardwareStrip()
+        return true
+    }
+
+    private var pendingSubtype: String? = null
+
+    override fun onCurrentInputMethodSubtypeChanged(subtype: android.view.inputmethod.InputMethodSubtype?) {
+        super.onCurrentInputMethodSubtypeChanged(subtype)
+        PackRepository.ensureLoaded(this)
+        val selected = subtypeMethod(subtype?.getExtraValueOf("pack"), enabledInputMethods())
+        pendingSubtype = selected
+        if (inputSession && ::keyboardView.isInitialized) {
+            activate(selected ?: prefs.getString(PREF_INPUT_METHOD, null), remember = selected != null)
+            pendingSubtype = null
+            updateHardwareStrip()
+        }
+    }
+
+    override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(info, restarting)
+        inputSession = true
+        hardwareSession = false
+        hardware.resetSession()
+        // Hardware-only sessions never receive onStartInputView. Build the same shared renderer/model once.
+        if (inputRoot == null) onCreateInputView()
+        initializeEditor(info)
+    }
+
     override fun onCreateInputView(): View {
+        inputRoot?.let { return it }
         PackRepository.ensureLoaded(this)
         keyboardView = UnsignedKeyboardView(this)
         keyboardView.setOnKeyboardActionListener(object : UnsignedKeyboardView.Listener {
@@ -183,6 +318,7 @@ class UnsignedKeyboardService : InputMethodService() {
             override fun onSpace() = space()
             override fun onEnter() = enter()
             override fun onNextInputMethod() = switchToNext()
+            override fun onSystemInputMethod() = systemImePicker()
             override fun onInputMethodSelected(id: String) = activate(id)
             override fun onCandidateSelected(index: Int) = pickCandidate(index)
             override fun onToggleIncognito() = toggleIncognito()
@@ -225,7 +361,7 @@ class UnsignedKeyboardService : InputMethodService() {
             addView(searchFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(keysFrame, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        return `in`.unsigned.keyboard.layout.KeyboardModeFrame(this, content).also { modeFrame = it }
+        return `in`.unsigned.keyboard.layout.KeyboardModeFrame(this, content).also { modeFrame = it; inputRoot = it }
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -611,6 +747,12 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        applyPreferences()
+        updateShiftState()
+        updateHardwareStrip()
+    }
+
+    private fun initializeEditor(info: EditorInfo?) {
         hidePanel()
         clearInlineAutofill()
         resetEditorEdits()
@@ -634,7 +776,8 @@ class UnsignedKeyboardService : InputMethodService() {
             Engine.setPersonalWords("", emptyArray())
         }
         if (temporaryLayout == null) {
-            activate(prefs.getString(PREF_INPUT_METHOD, null) ?: PackRepository.defaultInputMethod(), remember = false)
+            activate(pendingSubtype ?: prefs.getString(PREF_INPUT_METHOD, null) ?: PackRepository.defaultInputMethod(), remember = pendingSubtype != null)
+            pendingSubtype = null
         } else {
             setCandidates(emptyList())
             keyboardView.setInputMethods(emptyList(), null)
@@ -642,6 +785,7 @@ class UnsignedKeyboardService : InputMethodService() {
             updateSuggestionUi()
         }
         updateShiftState()
+        updateHardwareStrip()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -651,12 +795,24 @@ class UnsignedKeyboardService : InputMethodService() {
         hidePanel()
         resetWordContext()
         pendingUndo = null
+        hardwareSession = false
         finishComposing()
         super.onFinishInputView(finishingInput)
     }
 
+    override fun onFinishCandidatesView(finishingInput: Boolean) {
+        hardwareSession = false
+        hardwareCandidatesShown = false
+        finishComposing()
+        resetEditorEdits()
+        super.onFinishCandidatesView(finishingInput)
+    }
+
     override fun onFinishInput() {
         super.onFinishInput()
+        inputSession = false
+        hardwareSession = false
+        hardware.resetSession()
         // A copy made after leaving a private field is not attributed to it.
         incognitoRequired = false
         clearInlineAutofill()
@@ -703,6 +859,10 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        // InputMethodService recreates its window frames; do not reparent a cached old tree.
+        inputRoot = null
+        hardwareStrip = null
+        hardwareCandidatesShown = false
         super.onConfigurationChanged(newConfig)
         if (::keyboardView.isInitialized) {
             hidePanel()
@@ -1162,7 +1322,9 @@ class UnsignedKeyboardService : InputMethodService() {
         predictionSuffix = null
         candidateSources = sources
         candidates = list
+        hardwareChoice = -1
         if (::keyboardView.isInitialized) keyboardView.setCandidates(list)
+        updateHardwareStrip()
     }
 
     /** Commits a candidate from the strip, followed by a space. */
@@ -1239,7 +1401,7 @@ class UnsignedKeyboardService : InputMethodService() {
     }
 
     /** A second space soon after the first, right after a word, types the style's full stop. */
-    private fun space() {
+    private fun space(physical: Boolean = false) {
         clearSwipe()
         resetDirectContext()
         if (searchTarget != null) return searchType(" ", null)
@@ -1247,7 +1409,7 @@ class UnsignedKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         punctuationTyped = false
         val now = SystemClock.uptimeMillis()
-        val doubled = composing.isEmpty() && now - lastSpaceAt < DOUBLE_SPACE_MS
+        val doubled = !physical && composing.isEmpty() && now - lastSpaceAt < DOUBLE_SPACE_MS
         lastSpaceAt = now
         if (doubled && editorLayout == null && prefs.getBoolean(PREF_DOUBLE_SPACE, true)) {
             val before = ic.getTextBeforeCursor(CAPS_CONTEXT, 0)?.toString()

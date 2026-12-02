@@ -85,6 +85,7 @@ android {
         main {
             jniLibs.srcDirs = ['src/main/jniLibs']
             assets.srcDirs += "$buildDir/generated/packAssets"
+            res.srcDirs += "$buildDir/generated/subtypeResources"
         }
     }
 }
@@ -99,7 +100,16 @@ def copyPacks = tasks.register('copyPacks', Exec) {
     commandLine 'cargo', 'run', '--quiet', '--manifest-path', 'crates/packtool/Cargo.toml', '--',
         'build', 'packs', "$buildDir/generated/packAssets/packs", '--platform', 'android'
 }
-tasks.named('preBuild') { dependsOn copyPacks }
+def generateSubtypes = tasks.register('generateSubtypes', Exec) {
+    dependsOn copyPacks
+    workingDir "${rootDir}/../.."
+    inputs.dir "$buildDir/generated/packAssets/packs"
+    inputs.file "${rootDir}/../../tools/generate-android-subtypes.py"
+    outputs.dir "$buildDir/generated/subtypeResources"
+    commandLine 'python3', 'tools/generate-android-subtypes.py',
+        "$buildDir/generated/packAssets/packs", "$buildDir/generated/subtypeResources"
+}
+tasks.named('preBuild') { dependsOn generateSubtypes }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
