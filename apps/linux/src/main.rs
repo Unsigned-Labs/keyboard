@@ -167,11 +167,12 @@ fn read_index(dir: &Path) -> Option<Index> {
 fn load_from(dirs: &[PathBuf], imported: Option<&Path>, state_path: Option<&Path>) -> (Engine, Option<String>) {
     let mut engine = Engine::new();
     let mut default = None;
+    let mut loaded_any_index = false;
     for dir in dirs {
         let Some(index) = read_index(dir) else {
-            eprintln!("{}: no index.json", dir.display());
             continue;
         };
+        loaded_any_index = true;
         default.get_or_insert(index.default_input_method.clone());
         for entry in &index.packs {
             match std::fs::read(dir.join(&entry.file)) {
@@ -183,6 +184,9 @@ fn load_from(dirs: &[PathBuf], imported: Option<&Path>, state_path: Option<&Path
                 Err(e) => eprintln!("{}: {e}", entry.file),
             }
         }
+    }
+    if !loaded_any_index && !dirs.is_empty() {
+        eprintln!("{}: no index.json", dirs[0].display());
     }
     if let Some(dir) = imported {
         if let Ok(entries) = std::fs::read_dir(dir) {
