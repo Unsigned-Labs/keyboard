@@ -1,0 +1,144 @@
+# Maintainer Runbook
+
+Minimal reference for signing, NIP-46 bunker setup, static R2 registry publishing, multi-platform releases, NIP-34, and CI workflows.
+
+> **Security rule**: Never put the Android release keystore, keystore passwords, or the organization Nostr `nsec` in CI or git. CI only ever receives dedicated, kind-restricted NIP-46 **client keys** and secret-less `bunker://` URLs.
+
+---
+
+## 1. CI Workflows & Secrets
+
+| Workflow | Trigger | Purpose | Required GitHub Secrets |
+|---|---|---|---|
+| `build-android.yml` | Tag `v*` or manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
+| `release-assets.yml` | GitHub Release published or manual (`tag`) | Builds & attaches Linux `.run` / `.deb` / `.rpm` / `.tar.gz`, Chrome/Firefox ZIPs, and SHA-256 sums | *(none; uses `GITHUB_TOKEN`)* |
+| `zapstore.yml` | GitHub Release published or manual (`dry_run`) | Publishes signed release APK (`keyboard-<ver>-release.apk`) to Zapstore via patched `zsp` | `ZSP_BUNKER_URL`, `ZSP_BUNKER_CLIENT_KEY` |
+| `nip34.yml` | Push to `main` or manual (`action`, `dry_run`) | Publishes NIP-34 kind `30618` repo state (or `30617` announcement) to Nostr relays | `NIP34_BUNKER_URL`, `NIP34_BUNKER_CLIENT_KEY` |
+| `nextjs.yml` | Push to `main` or manual | Builds WASM + Next.js static export and deploys to GitHub Pages | *(none)* |
+
+All workflows fetch verified default packs directly from `https://registry.keyboard.unsigned.in` via `tools/fetch-pack-sources.sh` (no repository variables required unless overriding with a custom archive URL/SHA-256).
+
+---
+
+## 2. NIP-46 Bunker Setup (Signet or any NIP-46 Signer)
+
+Create a **separate client key** per purpose and keep signer trust on **Always Ask** (never blanket trust, never kind `1`).
+
+| Purpose | GitHub Secrets | Local Client Key Path | Allowed Kinds (Strict) |
+|---|---|---|---|
+| **Zapstore CI** (`zapstore.yml`) | `ZSP_BUNKER_URL`, `ZSP_BUNKER_CLIENT_KEY` | `~/.config/zsp/bunker-keys/<ORG_PUBKEY>.key` | `32267`, `30063`, `3063`, `24242` *(plus one-time local `30509` NIP-C1 proof)* |
+| **NIP-34 CI** (`nip34.yml`) | `NIP34_BUNKER_URL`, `NIP34_BUNKER_CLIENT_KEY` | `~/.config/unsigned-nip34/bunker-keys/<ORG_PUBKEY>.key` | `30617`, `30618` |
+| **Registry catalog signing** (`tools/sign-registry`) | *(local only — never in CI)* | Reuses `~/.config/zsp/bunker-keys/<ORG_PUBKEY>.key` or `--client-key` | `30078` |
+
+### Pairing a new CI client key
+
+1. Generate a fresh 32-byte hex client key locally (never an `nsec`):
+   ```sh
+   CLIENT_KEY=$(openssl rand -hex 32)
+   ```
+2. Create a new bunker connection URL in your NIP-46 signer (`bunker://<ORG_PUBKEY>?relay=wss%3A%2F%2F<RELAY>&secret=<ONE_TIME_SECRET>`).
+3. Pair once before the single-use `secret=` expires (~60s):
+   - **Zapstore**:
+     ```sh
+     mkdir -p ~/.config/zsp/bunker-keys && chmod 700 ~/.config/zsp ~/.config/zsp/bunker-keys
+     printf '%s\n' "$CLIENT_KEY" > ~/.config/zsp/bunker-keys/<ORG_PUBKEY>.key
+     chmod 600 ~/.config/zsp/bunker-keys/<ORG_PUBKEY>.key
+     SIGN_WITH="bunker://<ORG_PUBKEY>?relay=...&secret=<ONE_TIME_SECRET>" zsp check zapstore.yaml
+     ```
+   - **NIP-34**:
+     ```sh
+     cd tools/publish-nip34
+     SIGN_WITH="bunker://<ORG_PUBKEY>?relay=...&secret=<ONE_TIME_SECRET>" \
+       NIP34_BUNKER_CLIENT_KEY="$CLIENT_KEY" \
+       go run . state --repo ../.. --dry-run
+     ```
+4. In the signer, restrict permissions to **only the exact kinds in the table above** (auto-approve only the unattended CI kinds).
+5. **Strip `&secret=...`** from the `bunker://` URL (single-use secrets cannot be replayed) and re-run the check above to confirm secret-less reconnect works.
+6. Save the secret-less URL and client key in **GitHub → Settings → Secrets and variables → Actions**:
+   ```sh
+   gh secret set <PREFIX>_BUNKER_URL --repo Unsigned-Labs/keyboard --body "bunker://<ORG_PUBKEY>?relay=..."
+   gh secret set <PREFIX>_BUNKER_CLIENT_KEY --repo Unsigned-Labs/keyboard --body "$CLIENT_KEY"
+   ```
+7. Verify CI connectivity with `workflow_dispatch` (`dry_run=true`).
+
+### Rotation & known gotchas
+
+- **Rotating a client key**: Revoke the old client pubkey in your NIP-46 signer, repeat steps 1–7, and overwrite the two GitHub Secrets.
+- **Single-use secret reconnect**: Some bunkers (including Signet) return `"Not authorized"` if a client sends `connect` again after the one-time secret is consumed. `tools/sign-registry`, `tools/publish-nip34`, and the patched `zsp` build in `.github/workflows/zapstore.yml` handle this automatically by falling back to a secret-less session and verifying via `get_public_key`.
+- **Zapstore APK filename rule**: `zsp` v2.1.0 ignores any APK filename containing the standalone word `unsigned`. Always name signed release APKs **`keyboard-<version>-release.apk`** (matched by `zapstore.yaml`).
+
+---
+
+## 3. Static Pack Registry (Cloudflare R2) & Catalog Signing
+
+Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (Nostr kind `30078`, BIP-340 Schnorr) using the pinned organization pubkey and anti-rollback `created_at` check.
+
+1. Build the static registry locally from `$UNSIGNED_PACK_SOURCES`:
+   ```sh
+   cargo run --release --manifest-path crates/packtool/Cargo.toml -- \
+     registry /path/to/keyboard-registry \
+     "$UNSIGNED_PACK_SOURCES/default" "$UNSIGNED_PACK_SOURCES/extras"
+   ```
+2. Sign `catalog.json` via NIP-46 bunker (writes `catalog.json.sig`):
+   ```sh
+   (cd tools/sign-registry && \
+     SIGN_WITH="bunker://<ORG_PUBKEY>?relay=..." go run . /path/to/keyboard-registry/catalog.json)
+   ```
+3. Verify offline before uploading:
+   ```sh
+   cargo run --release --manifest-path crates/packtool/Cargo.toml -- \
+     verify-catalog /path/to/keyboard-registry/catalog.json
+   ```
+4. Upload immutable `objects/*.zip` first, then `catalog.json` and `catalog.json.sig` to your R2 bucket (`<R2_BUCKET>`):
+   ```sh
+   cd /path/to/keyboard-registry
+   export CLOUDFLARE_ACCOUNT_ID="<CLOUDFLARE_ACCOUNT_ID>"
+   for f in objects/*.zip; do
+     wrangler r2 object put "<R2_BUCKET>/$f" --file="./$f" --content-type=application/zip --remote
+   done
+   wrangler r2 object put "<R2_BUCKET>/catalog.json" --file=./catalog.json --content-type=application/json --remote
+   wrangler r2 object put "<R2_BUCKET>/catalog.json.sig" --file=./catalog.json.sig --content-type=application/json --remote
+   ```
+
+---
+
+## 4. Cutting a Release (`vX.Y.Z`)
+
+1. **Bump version**: Increment `versionCode` and `versionName` in `apps/android/app/build.gradle`, add a `## [X.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
+   *(Zapstore refuses to publish if `versionCode` is not strictly greater than the previously published code.)*
+2. **Build unsigned APK in CI**:
+   ```sh
+   gh workflow run build-android.yml --repo Unsigned-Labs/keyboard --ref main -f mode=release
+   ```
+   Download the workflow artifact (`unsigned-keyboard-<ver>-release-unsigned.apk` + `.sha256`) and verify with `sha256sum -c`.
+3. **Sign APK locally** (keystore stays on your machine):
+   ```sh
+   tools/sign-release-apk.sh \
+     unsigned-keyboard-<ver>-release-unsigned.apk \
+     keyboard-<ver>-release.apk
+   ```
+   *(First-time Zapstore onboarding only: run `zsp` interactively once locally with your release keystore to publish the NIP-C1 kind `30509` certificate proof.)*
+4. **Publish GitHub Release**:
+   ```sh
+   gh release create v<ver> \
+     keyboard-<ver>-release.apk keyboard-<ver>-release.apk.sha256 \
+     --repo Unsigned-Labs/keyboard --title "v<ver>" --notes-from-tag
+   ```
+5. **Confirm automation**:
+   - `release-assets.yml` builds and attaches `unsigned-keyboard-linux-x86_64.run`, `.deb`, `.rpm`, `.tar.gz`, `extension-chrome.zip`, `extension-firefox.zip`, and `SHA256SUMS-desktop-and-browser.txt`.
+   - `zapstore.yml` verifies `keyboard-<ver>-release.apk` against the C1 proof and publishes to Zapstore via Signet.
+
+---
+
+## 5. NIP-34 Repository Announcement & State
+
+GitHub remains the Git host. `nip34.yml` automatically publishes kind `30618` (`HEAD`, `refs/heads/main`, peeled `refs/tags/v*`) on every push to `main` to the org's NIP-65 write relays (`wss://relay.unsigned.in`, `wss://relay.damus.io`, `wss://nos.lol`).
+
+To publish or update the kind `30617` repository announcement (one-time, or when metadata/relays change):
+
+```sh
+cd tools/publish-nip34
+SIGN_WITH="bunker://<ORG_PUBKEY>?relay=..." \
+  NIP34_BUNKER_CLIENT_KEY="<CLIENT_KEY>" \
+  go run . announce --repo ../..
+```

@@ -219,14 +219,16 @@ public key (`573010eb0f43fcfc253c2895828d30bf6939b056384e2cc6648f40096acaef4e`,
   pinned pubkey, NIP-01 event id, BIP-340 Schnorr signature, exact `catalog.json` SHA-256, and
   monotonic `created_at` anti-rollback timestamp before accepting any catalog pack metadata.
 
-To sign `catalog.json` using your Signet NIP-46 bunker and verify it before uploading to R2:
+To sign `catalog.json` via your NIP-46 bunker and verify it before uploading to R2 (see
+[maintainer.md](maintainer.md#3-static-pack-registry-cloudflare-r2--catalog-signing)):
 
 ```sh
-SIGN_WITH="bunker://573010eb0f43fcfc253c2895828d30bf6939b056384e2cc6648f40096acaef4e?relay=wss%3A%2F%2Frelay.nip46.com" \
-  go run ./tools/sign-registry /path/to/keyboard-registry/catalog.json
+(cd tools/sign-registry && \
+  SIGN_WITH="bunker://<ORG_PUBKEY>?relay=wss%3A%2F%2F<RELAY>" \
+  go run . /path/to/keyboard-registry/catalog.json)
 
 cargo run --manifest-path crates/packtool/Cargo.toml -- \
   verify-catalog /path/to/keyboard-registry/catalog.json
 ```
 
-Then upload both `catalog.json` and `catalog.json.sig` to the R2 bucket (`unsigned-keyboard-registry`).
+Then upload both `catalog.json` and `catalog.json.sig` to your R2 bucket.
