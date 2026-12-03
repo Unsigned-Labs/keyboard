@@ -10,11 +10,16 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import `in`.unsigned.keyboard.LanguageMemory
+import `in`.unsigned.keyboard.LanguageMemoryEntry
+import `in`.unsigned.keyboard.PREF_LANGUAGE_MEMORY
 import `in`.unsigned.keyboard.PersonalDictionary
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.WordScope
@@ -65,6 +70,31 @@ class PersonalDictionaryFragment : PreferenceFragmentCompat(), RefreshableSettin
                     true
                 }
             })
+            val memoryPrefs = PreferenceManager.getDefaultSharedPreferences(context)
+            val memoryEntries = LanguageMemory.decode(memoryPrefs.getString(PREF_LANGUAGE_MEMORY, null))
+            val memoryCategory = PreferenceCategory(context).apply {
+                title = "Private language memory"
+                isIconSpaceReserved = false
+            }
+            addPreference(memoryCategory)
+            memoryCategory.addPreference(Preference(context).apply {
+                title = "Add preferred spelling or term"
+                summary = "Names, spellings, and shortcuts kept only on this device (ignored in incognito)."
+                isIconSpaceReserved = false
+                setOnPreferenceClickListener { addMemoryEntry(memoryPrefs); true }
+            })
+            for (entry in memoryEntries) {
+                memoryCategory.addPreference(Preference(context).apply {
+                    title = if (entry.trigger.equals(entry.preferred, ignoreCase = true)) {
+                        entry.preferred
+                    } else {
+                        "${entry.trigger} → ${entry.preferred}"
+                    }
+                    summary = if (entry.scope == LanguageMemory.SCOPE_ALL) "All languages · tap to remove" else "${entry.scope} · tap to remove"
+                    isIconSpaceReserved = false
+                    setOnPreferenceClickListener { removeMemoryEntry(memoryPrefs, entry); true }
+                })
+            }
             for (scope in scopes) {
                 val category = PreferenceCategory(context).apply {
                     title = scopeLabel(scope)
@@ -169,6 +199,67 @@ class PersonalDictionaryFragment : PreferenceFragmentCompat(), RefreshableSettin
         input.requestFocus()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         dialog.show()
+    }
+
+    private fun addMemoryEntry(prefs: android.content.SharedPreferences) {
+        val context = requireContext()
+        val preferredInput = EditText(context).apply {
+            setSingleLine(true)
+            hint = "Preferred spelling (e.g. Unsigned, গুৱাহাটী)"
+            filters = arrayOf(InputFilter.LengthFilter(LanguageMemory.MAX_FIELD_LEN))
+        }
+        val triggerInput = EditText(context).apply {
+            setSingleLine(true)
+            hint = "Trigger shortcut (optional, e.g. ghy)"
+            filters = arrayOf(InputFilter.LengthFilter(LanguageMemory.MAX_FIELD_LEN))
+        }
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(preferredInput)
+            addView(triggerInput)
+        }
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle("Add preferred spelling")
+            .setMessage("Saved only on this device. Ignored in incognito and private fields.")
+            .setView(box)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_personal_save, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                runCatching {
+                    val updated = LanguageMemory.upsert(
+                        prefs.getString(PREF_LANGUAGE_MEMORY, null),
+                        LanguageMemory.SCOPE_ALL,
+                        triggerInput.text.toString(),
+                        preferredInput.text.toString(),
+                    )
+                    prefs.edit().putString(PREF_LANGUAGE_MEMORY, updated).apply()
+                }.onSuccess {
+                    dialog.dismiss()
+                    refresh()
+                }.onFailure { error ->
+                    preferredInput.error = error.message ?: getString(R.string.settings_personal_invalid)
+                }
+            }
+        }
+        preferredInput.requestFocus()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
+    }
+
+    private fun removeMemoryEntry(prefs: android.content.SharedPreferences, entry: LanguageMemoryEntry) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Remove \"${entry.preferred}\"?")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_resource_remove) { _, _ ->
+                val updated = LanguageMemory.remove(prefs.getString(PREF_LANGUAGE_MEMORY, null), entry.scope, entry.trigger)
+                prefs.edit().putString(PREF_LANGUAGE_MEMORY, updated).apply()
+                refresh()
+            }
+            .show()
     }
 
     private fun removeWord(dictionary: PersonalDictionary, scope: WordScope, word: String) {

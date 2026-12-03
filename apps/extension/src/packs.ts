@@ -23,8 +23,25 @@ export interface Candidate {
   kind: "word" | "transliteration" | "completion" | "latin";
 }
 
+export type InputStyle = "phonetic" | "latin";
+
+export interface ExtensionSettings {
+  isEnabled: boolean;
+  autocorrect: boolean;
+  nextWord: boolean;
+  incognito: boolean;
+}
+
+export const DEFAULT_SETTINGS: ExtensionSettings = {
+  isEnabled: true,
+  autocorrect: true,
+  nextWord: true,
+  incognito: false,
+};
+
 /** chrome.storage.local key of the core's state.json (removed and switched-off packs). */
 export const STATE_KEY = "packState";
+export const LEARNED_KEY = "learnedPairs";
 
 let indexPromise: Promise<PackIndex> | null = null;
 
@@ -39,23 +56,31 @@ export function savedState(): Promise<string> {
 
 /** Ask the background core rather than duplicating its dependency and enabled-state resolver. */
 export function typingInputMethods(): Promise<PackIndexEntry[]> {
-  return new Promise((resolve, reject) => chrome.runtime.sendMessage({ action: "inputMethods" }, (response) => {
-    if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-    else if (response?.error) reject(new Error(response.error));
-    else resolve(response.inputMethods);
-  }));
+  return new Promise((resolve, reject) =>
+    chrome.runtime.sendMessage({ action: "inputMethods" }, (response) => {
+      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+      else if (response?.error) reject(new Error(response.error));
+      else resolve(response.inputMethods);
+    })
+  );
 }
 
-/** The language's own name and its English name, from CLDR via Intl. */
+/** The language's own name and its English name (with style suffix), from CLDR via Intl. */
 export function languageNames(entry: PackIndexEntry): { name: string; nativeName: string } {
-  if (!entry.language) return { name: entry.name, nativeName: entry.name };
+  const suffix = entry.id.endsWith(".phonetic")
+    ? " (Phonetic)"
+    : entry.id.endsWith(".latin")
+      ? " (Latin)"
+      : "";
+  if (!entry.language) return { name: `${entry.name}${suffix}`, nativeName: entry.name };
   try {
-    const name = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language) ?? entry.name;
+    const baseName = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language) ?? entry.name;
     const native = new Intl.DisplayNames([entry.language], { type: "language" }).of(entry.language);
-    // Without the language's own CLDR names the browser returns the English one; the pack's name
-    // is in the language itself.
-    return { name, nativeName: native && native !== name ? native : entry.name };
+    return {
+      name: `${baseName}${suffix}`,
+      nativeName: native && native !== baseName ? native : entry.name,
+    };
   } catch {
-    return { name: entry.name, nativeName: entry.name };
+    return { name: `${entry.name}${suffix}`, nativeName: entry.name };
   }
 }

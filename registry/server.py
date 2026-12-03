@@ -171,6 +171,22 @@ def create_app(root: Path) -> FastAPI:
         except (OSError, ValueError) as exc:
             raise HTTPException(503, "Registry catalog unavailable") from exc
 
+    @app.get("/catalog.json.sig")
+    def static_catalog_signature():
+        try:
+            sig_path = root / "catalog.json.sig"
+            if sig_path.is_symlink() or not sig_path.is_file():
+                raise HTTPException(404, "Catalog signature not found")
+            data = sig_path.read_bytes()
+            if len(data) > 16384:
+                raise ValueError("oversized signature")
+            json.loads(data)
+            return Response(content=data, media_type="application/json", headers={"Cache-Control": "no-cache"})
+        except HTTPException:
+            raise
+        except (OSError, ValueError) as exc:
+            raise HTTPException(503, "Catalog signature unavailable") from exc
+
     @app.get("/objects/{sha256}.zip")
     def static_object(sha256: str = PathParam(pattern=r"^[0-9a-f]{64}$")):
         pack = next((p for p in catalog() if p.sha256 == sha256), None)

@@ -50,12 +50,27 @@ internal object EmojiCatalog {
 }
 
 internal object KaomojiCatalog {
-    fun load(): List<Pair<String, List<String>>> {
+    fun load(): List<Pair<String, List<String>>> =
+        loadDetailed().map { it.id to it.items }
+
+    fun loadDetailed(): List<KaomojiCategoryData> {
         val json = JSONArray(Engine.kaomojiCatalog())
         return (0 until json.length()).map { i ->
             val category = json.getJSONObject(i)
             val items = category.getJSONArray("items")
-            category.getString("id") to (0 until items.length()).map(items::getString)
+            val names = mutableListOf<String>()
+            category.optJSONObject("name")?.let { nameMap ->
+                val keys = nameMap.keys()
+                while (keys.hasNext()) {
+                    val v = nameMap.optString(keys.next())
+                    if (v.isNotBlank()) names += v
+                }
+            }
+            KaomojiCategoryData(
+                id = category.getString("id"),
+                names = names,
+                items = (0 until items.length()).map(items::getString),
+            )
         }
     }
 }

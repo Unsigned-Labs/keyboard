@@ -12,8 +12,14 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use unsigned_resource_format::container::{build_pack, split_packs, write_zip};
 use unsigned_resource_format::{
-    combined, layout, DictionaryOptions, KeyboardLayout, Manifest, Pack, Payload, ResourceKind, TransliterationSchema,
+    combined, layout, DictionaryOptions, KeyboardLayout, Manifest, Pack, Payload, ResourceKind, Theme, TransliterationSchema,
 };
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ThemeDraft {
+    pub manifest: Manifest,
+    pub theme: Theme,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LayoutDraft {
@@ -41,6 +47,92 @@ pub struct Draft {
     pub scheme: Option<SchemeDraft>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dictionary: Option<DictionaryDraft>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub themes: Vec<ThemeDraft>,
+}
+
+fn round4(v: f64) -> f64 {
+    (v * 10000.0).round() / 10000.0
+}
+
+fn insert_token(root: &mut serde_json::Map<String, serde_json::Value>, path: &str, token: serde_json::Value) -> Result<(), String> {
+    let parts: Vec<&str> = path.split('.').collect();
+    if parts.is_empty() || parts.iter().any(|p| p.is_empty() || p.starts_with('$')) {
+        return Err(format!("invalid token name {path}"));
+    }
+    let mut node = root;
+    for part in &parts[..parts.len() - 1] {
+        let entry = node
+            .entry((*part).to_string())
+            .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+        node = entry
+            .as_object_mut()
+            .ok_or_else(|| format!("token path conflict at {path}"))?;
+    }
+    node.insert(parts[parts.len() - 1].to_string(), token);
+    Ok(())
+}
+
+/// Serialize a resolved Theme to W3C Design Tokens Format (DTCG 2025.10) `tokens.json`.
+pub fn write_theme_dtcg(theme: &Theme) -> Result<Vec<u8>, String> {
+    let mut root = serde_json::Map::new();
+    for (name, &argb) in &theme.colors {
+        let a = (argb >> 24) & 0xFF;
+        let r = (argb >> 16) & 0xFF;
+        let g = (argb >> 8) & 0xFF;
+        let b = argb & 0xFF;
+        let mut val = serde_json::Map::new();
+        val.insert("colorSpace".into(), serde_json::json!("srgb"));
+        val.insert(
+            "components".into(),
+            serde_json::json!([round4(r as f64 / 255.0), round4(g as f64 / 255.0), round4(b as f64 / 255.0)]),
+        );
+        if a < 255 {
+            val.insert("alpha".into(), serde_json::json!(round4(a as f64 / 255.0)));
+        }
+        val.insert("hex".into(), serde_json::json!(format!("#{r:02x}{g:02x}{b:02x}")));
+        insert_token(
+            &mut root,
+            name,
+            serde_json::json!({ "$type": "color", "$value": serde_json::Value::Object(val) }),
+        )?;
+    }
+    for (name, &value) in &theme.dimensions {
+        insert_token(
+            &mut root,
+            name,
+            serde_json::json!({ "$type": "dimension", "$value": { "value": value, "unit": "px" } }),
+        )?;
+    }
+    if let Some(bg) = &theme.background {
+        root.insert(
+            "$extensions".into(),
+            serde_json::json!({ "in.unsigned.keyboard": { "background": bg } }),
+        );
+    }
+    serde_json::to_vec_pretty(&serde_json::Value::Object(root)).map_err(message)
+}
+
+fn theme_part(theme_draft: &ThemeDraft) -> Result<(String, Vec<u8>), String> {
+    let mut manifest = theme_draft.manifest.clone();
+    manifest.kind = ResourceKind::Theme;
+    if manifest.theme.is_none() {
+        return Err(format!("{}: theme manifest needs theme.appearance (light or dark)", manifest.id));
+    }
+    let tokens = write_theme_dtcg(&theme_draft.theme)?;
+    part(manifest, vec![("tokens.json".into(), tokens)])
+}
+
+/// Build a ZIP of one or more standalone DTCG theme packs.
+pub fn build_themes(themes: &[ThemeDraft]) -> Result<Vec<u8>, String> {
+    if themes.is_empty() {
+        return Err("Include at least one theme.".into());
+    }
+    let mut packs = Vec::with_capacity(themes.len());
+    for theme in themes {
+        packs.push(theme_part(theme)?);
+    }
+    write_zip(&packs).map_err(message)
 }
 
 fn message(e: impl std::fmt::Display) -> String {
@@ -84,6 +176,9 @@ pub fn build_draft(draft: &Draft) -> Result<Vec<u8>, String> {
     let mut method = draft.method.clone();
     method.kind = ResourceKind::InputMethod;
     packs.push(part(method, vec![])?);
+    for theme in &draft.themes {
+        packs.push(theme_part(theme)?);
+    }
     write_zip(&packs).map_err(message)
 }
 
@@ -109,8 +204,10 @@ pub fn open_draft(bytes: &[u8]) -> Result<Draft, String> {
     let layout = find(Some(&im.layout), ResourceKind::KeyboardLayout).ok_or("The file must hold the method's layout.")?;
     let scheme = find(im.transliteration.as_ref(), ResourceKind::Transliteration);
     let dictionary = find(im.dictionary.as_ref(), ResourceKind::Dictionary);
-    if packs.len() != 2 + usize::from(scheme.is_some()) + usize::from(dictionary.is_some()) {
-        return Err("Open a single input method with only its layout, scheme and word list.".into());
+    let mut themes: Vec<&Pack> = packs.iter().filter(|p| p.kind() == ResourceKind::Theme).collect();
+    themes.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+    if packs.len() != 2 + usize::from(scheme.is_some()) + usize::from(dictionary.is_some()) + themes.len() {
+        return Err("Open a single input method with only its layout, scheme, word list and themes.".into());
     }
     let Payload::KeyboardLayout(projection) = &layout.payload else { unreachable!() };
     Ok(Draft {
@@ -124,6 +221,13 @@ pub fn open_draft(bytes: &[u8]) -> Result<Draft, String> {
             Payload::Dictionary(d) => DictionaryDraft { manifest: p.manifest.clone(), words: d.words.clone() },
             _ => unreachable!(),
         }),
+        themes: themes
+            .into_iter()
+            .map(|p| match &p.payload {
+                Payload::Theme(theme) => ThemeDraft { manifest: p.manifest.clone(), theme: theme.clone() },
+                _ => unreachable!(),
+            })
+            .collect(),
     })
 }
 
@@ -161,6 +265,29 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(open_draft(&bundle).unwrap_err(), "Open a file with exactly one input method.");
+    }
+
+    #[test]
+    fn themes_round_trip_deterministically_through_dtcg_tokens() {
+        let mut draft = fixture_draft();
+        let dark = Pack::from_zip(&fixture("org.example.theme.dark")).unwrap();
+        let Payload::Theme(mut theme) = dark.payload else { unreachable!() };
+        theme.dimensions.insert("keyboard.key.radius".into(), 8.0);
+        theme.dimensions.insert("keyboard.border.width".into(), 1.0);
+        draft.themes.push(ThemeDraft { manifest: dark.manifest, theme });
+        let first = build_draft(&draft).unwrap();
+        let reopened = open_draft(&first).unwrap();
+        assert_eq!(reopened.themes.len(), 1);
+        assert_eq!(reopened.themes[0].theme.dimensions["keyboard.key.radius"], 8.0);
+        assert_eq!(reopened.themes[0].theme.dimensions["keyboard.border.width"], 1.0);
+        assert_eq!(reopened.themes[0].theme.colors["md.sys.color.surface-container"], 0xFF111111);
+        assert_eq!(build_draft(&reopened).unwrap(), first);
+
+        let standalone = build_themes(&draft.themes).unwrap();
+        let packs = split_packs(&standalone).unwrap();
+        assert_eq!(packs.len(), 1);
+        let parsed = Pack::from_zip(&packs[0]).unwrap();
+        assert_eq!(parsed.kind(), ResourceKind::Theme);
     }
 }
 

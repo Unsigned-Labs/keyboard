@@ -7,7 +7,7 @@ echo ""
 
 # Package name and version
 PACKAGE_NAME="unsigned-keyboard-linux"
-VERSION="1.0.0"
+VERSION="${VERSION:-1.2.0}"
 PACKAGE_DIR="package/${PACKAGE_NAME}"
 
 # Clean previous package
@@ -21,9 +21,12 @@ cp target/release/ibus-engine-unsigned "$PACKAGE_DIR/"
 # Copy packs
 cp -r packs "$PACKAGE_DIR/"
 
-# Copy Python wrapper
-echo "Copying IBus engine wrapper..."
+# Copy Python wrappers (IBus + Fcitx5 bridge)
+echo "Copying IBus & Fcitx5 engine wrappers..."
 cp ibus-engine-unsigned.py "$PACKAGE_DIR/"
+if [ -f fcitx5-engine-unsigned.py ]; then
+  cp fcitx5-engine-unsigned.py "$PACKAGE_DIR/"
+fi
 
 # Copy XML component
 echo "Copying IBus component..."
@@ -116,6 +119,7 @@ EOF
 chmod +x "$PACKAGE_DIR/install.sh"
 chmod +x "$PACKAGE_DIR/uninstall.sh"
 chmod +x "$PACKAGE_DIR/ibus-engine-unsigned.py"
+[ -f "$PACKAGE_DIR/fcitx5-engine-unsigned.py" ] && chmod +x "$PACKAGE_DIR/fcitx5-engine-unsigned.py"
 
 # Create tarball
 echo ""
