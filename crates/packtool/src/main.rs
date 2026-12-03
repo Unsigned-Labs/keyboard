@@ -28,6 +28,7 @@ use serde::Deserialize;
 use unsigned_resource_format::container::{build_pack, manifest_json, sha256_hex, write_zip_storing};
 use unsigned_resource_format::{sources, speech, translation};
 use unsigned_resource_format::index::{Index, IndexEntry};
+use unsigned_resource_format::registry_sig::{verify_catalog_signature, UNSIGNED_REGISTRY_PUBKEY};
 use unsigned_resource_format::{version_matches, Manifest, Pack, ResourceKind, FORMAT_VERSION, MANIFEST};
 
 #[derive(Deserialize)]
@@ -198,10 +199,31 @@ fn packs_dir(explicit: Option<&String>) -> Result<PathBuf, String> {
     }
 }
 
+fn verify_catalog_cmd(catalog_path: &Path, sig_path: &Path, pubkey: &str) -> Result<(), String> {
+    let catalog = fs::read(catalog_path).map_err(|e| format!("{}: {e}", catalog_path.display()))?;
+    let sig_json = fs::read_to_string(sig_path).map_err(|e| format!("{}: {e}", sig_path.display()))?;
+    let verified = verify_catalog_signature(&catalog, &sig_json, pubkey, 0)?;
+    println!(
+        "OK: catalog {} verified (event {}, pubkey {}, created_at {})",
+        verified.catalog_sha256, verified.event_id, verified.pubkey, verified.created_at
+    );
+    Ok(())
+}
+
 fn run(args: &[String]) -> Result<(), String> {
-    let usage = "usage: packtool build <out-dir> --platform <name> [--packs <packs-dir>] | check [<packs-dir>] | hash <pack-dir>... | zip <pack-dir> <out.zip> | registry <out-dir> <source-dir-or-zip>...";
+    let usage = "usage: packtool build <out-dir> --platform <name> [--packs <packs-dir>] | check [<packs-dir>] | hash <pack-dir>... | zip <pack-dir> <out.zip> | registry <out-dir> <source-dir-or-zip>... | verify-catalog <catalog.json> [<catalog.json.sig>] [--pubkey <hex>]";
     match (args.first().map(String::as_str), &args.get(1..).unwrap_or_default()[..]) {
         (Some("registry"), [out, sources @ ..]) if !sources.is_empty() => registry::build(Path::new(out), sources),
+        (Some("verify-catalog"), [catalog]) => {
+            let sig = PathBuf::from(format!("{catalog}.sig"));
+            verify_catalog_cmd(Path::new(catalog), &sig, UNSIGNED_REGISTRY_PUBKEY)
+        }
+        (Some("verify-catalog"), [catalog, sig]) => {
+            verify_catalog_cmd(Path::new(catalog), Path::new(sig), UNSIGNED_REGISTRY_PUBKEY)
+        }
+        (Some("verify-catalog"), [catalog, sig, flag, pubkey]) if flag == "--pubkey" => {
+            verify_catalog_cmd(Path::new(catalog), Path::new(sig), pubkey)
+        }
         (Some("build"), [out, flag, platform]) if flag == "--platform" => build(&packs_dir(None)?, Path::new(out), platform),
         (Some("build"), [out, flag, platform, packs_flag, packs]) if flag == "--platform" && packs_flag == "--packs" => {
             build(&packs_dir(Some(packs))?, Path::new(out), platform)

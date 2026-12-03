@@ -8,10 +8,22 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Settings-only static registry transport (GET-only: `/catalog.json` and `/objects/<sha256>.zip`).
+ * Settings-only static registry transport (GET-only: `/catalog.json`, `/catalog.json.sig`,
+ * and `/objects/<sha256>.zip`). Verifies the BIP-340 Nostr kind 30078 catalog signature before
+ * returning any catalog pack metadata.
  * No constructor request, POST body, redirects, cookies, credentials or retry timer.
  */
-internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val consent: () -> Boolean) {
+internal class RegistryClient(
+    base: String,
+    allowLocalHttp: Boolean,
+    private val expectedPubkey: String = CatalogSignature.UNSIGNED_REGISTRY_PUBKEY,
+    private val consent: () -> Boolean,
+) {
+    data class VerifiedCatalog(
+        val packs: List<RegistryPack>,
+        val signature: CatalogSignature.Verified,
+    )
+
     private val base = validateBase(base, allowLocalHttp)
     private val cancelled = AtomicBoolean(false)
     @Volatile private var active: HttpURLConnection? = null
@@ -22,9 +34,19 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
         if (cancelled.get()) throw CancellationException("Cancelled")
     }
 
-    fun getJson(path: String): String = request(path, MAX_INDEX_BYTES, null) {}.decodeToString(throwOnInvalidSequence = true)
+    fun getBytes(path: String, limit: Int = MAX_INDEX_BYTES): ByteArray = request(path, limit, null) {}
 
-    fun fetchCatalog(): List<RegistryPack> = RegistryPack.parseCatalog(getJson(CATALOG_PATH))
+    fun getJson(path: String): String = getBytes(path, MAX_INDEX_BYTES).decodeToString(throwOnInvalidSequence = true)
+
+    fun fetchVerifiedCatalog(minCreatedAt: Long = 0L): VerifiedCatalog {
+        val catalogBytes = getBytes(CATALOG_PATH, MAX_INDEX_BYTES)
+        val sigJson = getBytes(CATALOG_SIG_PATH, MAX_SIG_BYTES).decodeToString(throwOnInvalidSequence = true)
+        val verified = CatalogSignature.verify(catalogBytes, sigJson, expectedPubkey, minCreatedAt)
+        val packs = RegistryPack.parseCatalog(catalogBytes.decodeToString(throwOnInvalidSequence = true))
+        return VerifiedCatalog(packs, verified)
+    }
+
+    fun fetchCatalog(minCreatedAt: Long = 0L): List<RegistryPack> = fetchVerifiedCatalog(minCreatedAt).packs
 
     fun download(hash: String, size: Int, progress: (Int) -> Unit): ByteArray {
         require(size in 1..MAX_BYTES && validHash(hash)) { "Invalid download metadata" }
@@ -105,7 +127,9 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
     companion object {
         const val DEFAULT_BASE = "https://registry.keyboard.unsigned.in"
         const val CATALOG_PATH = "/catalog.json"
+        const val CATALOG_SIG_PATH = "/catalog.json.sig"
         const val MAX_INDEX_BYTES = 4 * 1024 * 1024
+        const val MAX_SIG_BYTES = 16 * 1024
         const val MAX_BYTES = 32 * 1024 * 1024
         private val HASH_RE = Regex("^[0-9a-f]{64}$")
         private val OBJECT_PATH_RE = Regex("^/objects/[0-9a-f]{64}\\.zip$")
@@ -115,7 +139,8 @@ internal class RegistryClient(base: String, allowLocalHttp: Boolean, private val
             require(validHash(hash)) { "Invalid SHA-256" }
             return "/objects/$hash.zip"
         }
-        fun validStaticPath(path: String) = path == CATALOG_PATH || OBJECT_PATH_RE.matches(path)
+        fun validStaticPath(path: String) =
+            path == CATALOG_PATH || path == CATALOG_SIG_PATH || OBJECT_PATH_RE.matches(path)
         fun validId(id: String) = id.length in 3..128 && id.matches(Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)+"))
         fun validVersion(version: String) = version.length in 5..128 && version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?"))
         fun validateBase(value: String, allowLocalHttp: Boolean): String {

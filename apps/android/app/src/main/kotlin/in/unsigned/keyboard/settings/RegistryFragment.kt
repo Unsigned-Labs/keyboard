@@ -12,6 +12,7 @@ import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.BuildConfig
 import `in`.unsigned.keyboard.packs.PackRepository
+import `in`.unsigned.keyboard.registry.CatalogSignature
 import `in`.unsigned.keyboard.registry.RegistryClient
 import `in`.unsigned.keyboard.registry.RegistryPack
 import `in`.unsigned.keyboard.translate.TranslationModels
@@ -69,7 +70,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
             }
             isChecked = enabled
         })
-        preferenceScreen.addPreference(row("Registry", origin + "\nSHA-256 detects corruption, not publisher identity. Review licences and provenance."))
+        preferenceScreen.addPreference(row("Registry", origin + "\nCatalog signed by Unsigned Labs (${CatalogSignature.UNSIGNED_REGISTRY_NPUB_SHORT}) via Nostr kind 30078 and verified on this device."))
         preferenceScreen.addPreference(row("Status", status).apply { key = "registry_progress" })
         if (!enabled) return
         if (job?.isActive == true) {
@@ -141,13 +142,15 @@ class RegistryFragment : PreferenceFragmentCompat() {
     }
 
     private fun browse() = request({ transport ->
-        val catalog = transport.fetchCatalog()
-        val latest = RegistryPack.latestStable(catalog).filter { kindFilter == null || it.kind == kindFilter }
-        catalog to latest
+        val minTs = prefs.getLong(LAST_VERIFIED_CREATED_AT, 0L)
+        val verified = transport.fetchVerifiedCatalog(minTs)
+        prefs.edit().putLong(LAST_VERIFIED_CREATED_AT, verified.signature.createdAt).apply()
+        val latest = RegistryPack.latestStable(verified.packs).filter { kindFilter == null || it.kind == kindFilter }
+        verified.packs to latest
     }, { (catalog, latest) ->
         allPacks = catalog
         packs = latest
-        status = "${latest.size} catalog packs. Search filters locally."
+        status = "${latest.size} verified catalog packs. Search filters locally."
         render()
     }, ::browse)
 
@@ -155,7 +158,10 @@ class RegistryFragment : PreferenceFragmentCompat() {
         val installed = PackRepository.packs().filterNot { it.removed }.map { it.id to it.version } +
             installedModels().map { (id, version) -> id to version }
         request({ transport ->
-            val catalog = transport.fetchCatalog()
+            val minTs = prefs.getLong(LAST_VERIFIED_CREATED_AT, 0L)
+            val verified = transport.fetchVerifiedCatalog(minTs)
+            prefs.edit().putLong(LAST_VERIFIED_CREATED_AT, verified.signature.createdAt).apply()
+            val catalog = verified.packs
             val results = RegistryPack.checkUpdates(installed, catalog)
             val found = results.mapNotNull { it.pack }.distinctBy { it.id }
             val counts = results.groupingBy { it.status.name.lowercase().replace('_', ' ') }.eachCount()
@@ -289,6 +295,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
 
     companion object {
         private const val CONSENT = "registry_access"
+        private const val LAST_VERIFIED_CREATED_AT = "registry_last_verified_created_at"
         const val ARG_KIND = "kind"
     }
 }

@@ -16,22 +16,44 @@ class RegistryClientTest {
         }
     }
 
-    @Test fun fetches_static_catalog_json() {
-        val socket = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
-        val line = java.util.concurrent.atomic.AtomicReference<String>()
+    @Test fun fetches_and_verifies_signed_static_catalog_json() {
+        val socket = ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))
+        val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
         val catalogBody = """{"schema_version":1,"packs":[{"id":"org.example.pack","version":"1.0.0","kind":"theme","name":"Example","languages":[],"dependencies":[],"size":12,"sha256":"${"a".repeat(64)}","license":"MIT","attribution":"Test","install":[{"id":"org.example.pack","version":"1.0.0"}]}]}""".toByteArray()
-        val worker = thread(isDaemon = true) { socket.accept().use { connection ->
-            val reader = connection.getInputStream().bufferedReader()
-            line.set(reader.readLine())
-            while (!reader.readLine().isNullOrEmpty()) { /* headers */ }
-            connection.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${catalogBody.size}\r\nConnection: close\r\n\r\n".toByteArray() + catalogBody)
-        } }
+        val (pubkey, sigJson) = CatalogSignatureTest.signTestCatalog(catalogBody, createdAt = 1_765_000_000L)
+        val sigBody = sigJson.toByteArray()
+        val worker = thread(isDaemon = true) {
+            try { while (!socket.isClosed) socket.accept().use { connection ->
+                val reader = connection.getInputStream().bufferedReader()
+                val req = reader.readLine() ?: return@use
+                seen += req
+                while (!reader.readLine().isNullOrEmpty()) { /* headers */ }
+                val body = when (req) {
+                    "GET /catalog.json HTTP/1.1" -> catalogBody
+                    "GET /catalog.json.sig HTTP/1.1" -> sigBody
+                    else -> null
+                }
+                if (body != null) {
+                    connection.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray() + body)
+                } else {
+                    connection.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                }
+            } } catch (_: java.net.SocketException) { /* closed */ }
+        }
         try {
-            val client = RegistryClient("http://127.0.0.1:${socket.localPort}", true) { true }
-            val packs = client.fetchCatalog()
-            assertEquals("GET /catalog.json HTTP/1.1", line.get())
-            assertEquals(1, packs.size)
-            assertEquals("org.example.pack", packs[0].id)
+            val client = RegistryClient("http://127.0.0.1:${socket.localPort}", true, expectedPubkey = pubkey) { true }
+            val verified = client.fetchVerifiedCatalog()
+            assertEquals(listOf("GET /catalog.json HTTP/1.1", "GET /catalog.json.sig HTTP/1.1"), seen)
+            assertEquals(1, verified.packs.size)
+            assertEquals("org.example.pack", verified.packs[0].id)
+            assertEquals(1_765_000_000L, verified.signature.createdAt)
+
+            // Wrong pinned pubkey rejects the catalog
+            val wrongKey = RegistryClient("http://127.0.0.1:${socket.localPort}", true, expectedPubkey = CatalogSignature.UNSIGNED_REGISTRY_PUBKEY) { true }
+            assertThrows(IllegalArgumentException::class.java) { wrongKey.fetchCatalog() }
+
+            // Rollback timestamp rejects the catalog
+            assertThrows(IllegalArgumentException::class.java) { client.fetchCatalog(minCreatedAt = 1_765_000_001L) }
         } finally { socket.close(); worker.join(2000) }
     }
 

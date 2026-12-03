@@ -1,5 +1,6 @@
 package `in`.unsigned.keyboard
 
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -21,6 +22,10 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.view.View.MeasureSpec
 import androidx.annotation.RequiresApi
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.layout.EditorLayouts
 import `in`.unsigned.keyboard.layout.KeyboardLayout
@@ -34,9 +39,25 @@ import `in`.unsigned.keyboard.panels.EditCommand
 import `in`.unsigned.keyboard.panels.EditPanel
 import `in`.unsigned.keyboard.panels.EmojiCatalog
 import `in`.unsigned.keyboard.panels.EmojiHistory
+import `in`.unsigned.keyboard.panels.KaomojiCatalog
+import `in`.unsigned.keyboard.panels.KaomojiCategoryData
+import `in`.unsigned.keyboard.panels.KaomojiSearch
+import `in`.unsigned.keyboard.panels.MediaResultKind
+import `in`.unsigned.keyboard.panels.MediaSearchFilter
+import `in`.unsigned.keyboard.panels.MediaSearchResult
 import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_CHIP
 import `in`.unsigned.keyboard.panels.PREF_CLIPBOARD_HISTORY
 import `in`.unsigned.keyboard.panels.SearchBar
+import `in`.unsigned.keyboard.panels.SelectionActionBar
+import `in`.unsigned.keyboard.panels.SelectionActionPolicy
+import `in`.unsigned.keyboard.panels.SelectionSnapshot
+import `in`.unsigned.keyboard.panels.UnifiedMediaSearch
+import `in`.unsigned.keyboard.panels.WORDSTYLE_MAX_CHARS
+import `in`.unsigned.keyboard.panels.WORDSTYLE_MIME_PNG
+import `in`.unsigned.keyboard.panels.WordStyleBar
+import `in`.unsigned.keyboard.panels.WordStylePolicy
+import `in`.unsigned.keyboard.panels.WordStylePreset
+import `in`.unsigned.keyboard.panels.WordStyleRenderer
 import `in`.unsigned.keyboard.panels.clipAllowed
 import `in`.unsigned.keyboard.panels.clipboardStore
 import `in`.unsigned.keyboard.panels.isSensitive
@@ -412,7 +433,11 @@ class UnsignedKeyboardService : InputMethodService() {
         }
         override fun onPanelDelete() = delete()
         override fun onPanelClose() = hidePanel()
-        override fun onSearchEmoji() = startSearch(SEARCH_EMOJI)
+        override fun onSearchEmoji(initialFilter: MediaSearchFilter) {
+            mediaSearchFilter = initialFilter
+            startSearch(SEARCH_EMOJI)
+        }
+        override fun onWordStyles() = startWordStyles()
         override fun emojiRecents() = EmojiHistory.recents(prefs.getString(EmojiHistory.PREF_RECENT, null))
         override fun preferredTone(base: String) = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[base]
         override fun emojiLanguage() = inputMethod?.language ?: "en"
@@ -502,17 +527,23 @@ class UnsignedKeyboardService : InputMethodService() {
     // Search box above the keys: the keys type the query instead of editing the field.
     private lateinit var searchFrame: FrameLayout
     private var searchBar: SearchBar? = null
+    private var wordStyleBar: WordStyleBar? = null
+    private var selectionActionBar: SelectionActionBar? = null
+    private var selectionSnapshot: SelectionSnapshot? = null
     private var searchTarget: String? = null
+    private var mediaSearchFilter = MediaSearchFilter.ALL
+    private var kaomojiSearchCategories: List<KaomojiCategoryData>? = null
     private val searchTyped = StringBuilder()
 
     private fun startSearch(target: String) {
         clearSwipe()
         keyboardView.setSwipeTyping(false, false, 100)
         resetDirectContext()
-        val bar: View = if (target == SEARCH_TRANSLATE) {
-            translateBar ?: TranslateBar(this, panelUi, translateBarListener).also { translateBar = it }
-        } else {
-            searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
+        val bar: View = when (target) {
+            SEARCH_TRANSLATE -> translateBar ?: TranslateBar(this, panelUi, translateBarListener).also { translateBar = it }
+            SEARCH_WORDSTYLE -> wordStyleBar ?: WordStyleBar(this, panelUi, wordStyleBarListener).also { wordStyleBar = it }
+            SEARCH_SELECTION -> selectionActionBar ?: SelectionActionBar(this, panelUi, selectionActionListener).also { selectionActionBar = it }
+            else -> searchBar ?: SearchBar(this, panelUi) { closeSearch() }.also { searchBar = it }
         }
         if (bar.parent !== searchFrame) {
             searchFrame.removeAllViews()
@@ -534,13 +565,27 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun closeSearch() {
         val target = searchTarget ?: return
         if (target == SEARCH_TRANSLATE) return endTranslate()
+        if (target == SEARCH_SELECTION) return endSelectionActions()
+        if (target == SEARCH_WORDSTYLE) {
+            endWordStyles()
+            showEmojiPanel()
+            return
+        }
+        val backToKaomoji = target == SEARCH_EMOJI && mediaSearchFilter == MediaSearchFilter.KAOMOJI
         endSearch()
-        if (target == SEARCH_EMOJI) showEmojiPanel() else showClipboardPanel()
+        if (target == SEARCH_EMOJI) {
+            showEmojiPanel()
+            if (backToKaomoji) mediaPanel?.showKaomoji()
+        } else {
+            showClipboardPanel()
+        }
     }
 
     private fun endSearch() {
         searchDirectContext = ""
         if (searchTarget == SEARCH_TRANSLATE) return endTranslate()
+        if (searchTarget == SEARCH_SELECTION) return endSelectionActions()
+        if (searchTarget == SEARCH_WORDSTYLE) return endWordStyles()
         if (searchTarget == null) return
         searchTarget = null
         searchTyped.clear()
@@ -550,14 +595,14 @@ class UnsignedKeyboardService : InputMethodService() {
 
     /**
      * The query as the active style writes it: phonetic styles transliterate the typed Latin. The
-     * translate bar writes each word as the field would show it (the top dictionary-ranked
-     * candidate, else the scheme's output), so `ja` gives जा there too.
+     * translate and styled-text bars write each word as the field would show it (the top
+     * dictionary-ranked candidate, else the scheme's output), so `ja` gives जा there too.
      */
     private val searchQuery: String
         get() {
             val typed = searchTyped.toString()
             val scheme = inputMethod?.transliterationId?.takeIf { layout?.input == LayoutInput.LATIN && editorLayout == null }
-            val ranked = inputMethod?.takeIf { searchTarget == SEARCH_TRANSLATE }
+            val ranked = inputMethod?.takeIf { searchTarget == SEARCH_TRANSLATE || searchTarget == SEARCH_WORDSTYLE }
             return if (scheme == null) typed else typed.split(' ').joinToString(" ") { word ->
                 when {
                     word.isEmpty() -> word
@@ -617,28 +662,156 @@ class UnsignedKeyboardService : InputMethodService() {
         updateSearch()
     }
 
-    private val searchLimit get() = if (searchTarget == SEARCH_TRANSLATE) TRANSLATE_MAX_CHARS else 64
+    private val searchLimit get() = when (searchTarget) {
+        SEARCH_TRANSLATE -> TRANSLATE_MAX_CHARS
+        SEARCH_WORDSTYLE -> WORDSTYLE_MAX_CHARS
+        else -> 64
+    }
+
+    private fun kaomojiCategoriesForSearch(): List<KaomojiCategoryData> {
+        kaomojiSearchCategories?.let { return it }
+        return KaomojiCatalog.loadDetailed().map { cat ->
+            val localized = getString(MediaPanel.kaomojiLabel(cat.id))
+            cat.copy(names = (listOf(localized) + cat.names).distinct())
+        }.also { kaomojiSearchCategories = it }
+    }
 
     private fun updateSearch() {
         if (searchTarget == SEARCH_TRANSLATE) return updateTranslate()
+        if (searchTarget == SEARCH_WORDSTYLE) return updateWordStyles()
+        if (searchTarget == SEARCH_SELECTION) return
         val bar = searchBar ?: return
         val query = searchQuery
         if (searchTarget == SEARCH_EMOJI) {
-            val found = if (query.isBlank()) emptyList() else {
-                val json = JSONArray(Engine.emojiSearch(query, 80))
-                (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender)
-            }
             val language = inputMethod?.language ?: "en"
-            bar.show(query, getString(R.string.emoji_search), found.map { emoji ->
-                val tone = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))[emoji] ?: emoji
-                SearchBar.Result(tone, EmojiCatalog.item(emoji, language)?.name ?: emoji) { commitPanelText(tone, recordEmoji = true) }
-            }, getString(R.string.emoji_search_none), large = true)
+            val tones = EmojiHistory.tones(prefs.getString(EmojiHistory.PREF_TONES, null))
+            val emojiResults = if (query.isBlank() || mediaSearchFilter == MediaSearchFilter.KAOMOJI) emptyList() else {
+                val json = JSONArray(Engine.emojiSearch(query, 64))
+                (0 until json.length()).map(json::getString).filter(EmojiCatalog::canRender).map { emoji ->
+                    val tone = tones[emoji] ?: emoji
+                    MediaSearchResult(MediaResultKind.EMOJI, tone, EmojiCatalog.item(emoji, language)?.name ?: emoji)
+                }
+            }
+            val kaomojiResults = if (query.isBlank() || mediaSearchFilter == MediaSearchFilter.EMOJI) emptyList() else {
+                KaomojiSearch.search(kaomojiCategoriesForSearch(), query, 32)
+            }
+            val merged = UnifiedMediaSearch.merge(emojiResults, kaomojiResults, mediaSearchFilter, 80)
+            val filters = listOf(
+                SearchBar.Filter(getString(R.string.media_filter_all), mediaSearchFilter == MediaSearchFilter.ALL) {
+                    mediaSearchFilter = MediaSearchFilter.ALL
+                    updateSearch()
+                },
+                SearchBar.Filter(getString(R.string.media_filter_emoji), mediaSearchFilter == MediaSearchFilter.EMOJI) {
+                    mediaSearchFilter = MediaSearchFilter.EMOJI
+                    updateSearch()
+                },
+                SearchBar.Filter(getString(R.string.media_filter_kaomoji), mediaSearchFilter == MediaSearchFilter.KAOMOJI) {
+                    mediaSearchFilter = MediaSearchFilter.KAOMOJI
+                    updateSearch()
+                },
+            )
+            bar.show(
+                text = query,
+                hint = getString(R.string.emoji_search),
+                found = merged.map { item ->
+                    SearchBar.Result(
+                        label = item.text,
+                        description = item.label,
+                        large = item.kind == MediaResultKind.EMOJI,
+                    ) {
+                        commitPanelText(item.text, recordEmoji = item.kind == MediaResultKind.EMOJI)
+                    }
+                },
+                emptyText = getString(R.string.emoji_search_none),
+                large = false,
+                filters = filters,
+            )
         } else {
             val clips = if (clipboardHistoryOn) runCatching { clipboardStore().clips(query) }.getOrDefault(emptyList()) else emptyList()
             bar.show(query, getString(R.string.clipboard_search), clips.map { clip ->
                 SearchBar.Result(clip.text.replace('\n', ' '), getString(R.string.clipboard_item, clip.text)) { commitPanelText(clip.text) }
             }, getString(R.string.clipboard_search_none), large = false)
         }
+    }
+
+    private val wordStyleBarListener = object : WordStyleBar.Listener {
+        override fun onWordStyleClose() = closeSearch()
+        override fun onWordStylePick(preset: WordStylePreset, text: String) = commitWordStyle(preset, text)
+    }
+
+    private fun wordStyleBlocked(): String? {
+        val info = currentInputEditorInfo
+        val mimes = info?.let { EditorInfoCompat.getContentMimeTypes(it) }
+        return WordStylePolicy.blockedReason(info?.inputType ?: InputType.TYPE_NULL, mimes, inputSession)
+    }
+
+    private fun startWordStyles() {
+        hidePanel()
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        translateWords.clear()
+        startSearch(SEARCH_WORDSTYLE)
+        // Pre-fill with any selected text in non-sensitive editors for instant 1-tap styling.
+        if (wordStyleBlocked() == null) {
+            val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
+            val normalized = WordStylePolicy.normalizeText(selected)
+            if (normalized.isNotEmpty() && searchTyped.isEmpty()) {
+                searchTyped.append(normalized)
+                updateWordStyles()
+            }
+        }
+    }
+
+    private fun updateWordStyles() {
+        val bar = wordStyleBar ?: return
+        bar.show(searchQuery, wordStyleBlocked())
+    }
+
+    private fun commitWordStyle(preset: WordStylePreset, text: String) {
+        val blocked = wordStyleBlocked()
+        if (blocked != null) {
+            wordStyleBar?.show(text, blocked)
+            return
+        }
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo ?: return
+        val file = runCatching { WordStyleRenderer.renderToPngFile(this, text, preset, keyboardView.colors) }.getOrNull()
+        if (file == null) {
+            wordStyleBar?.show(text, getString(R.string.wordstyle_send_failed))
+            return
+        }
+        val committed = runCatching {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val contentInfo = InputContentInfoCompat(
+                uri,
+                ClipDescription(text, arrayOf(WORDSTYLE_MIME_PNG)),
+                null,
+            )
+            var flags = 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                flags = flags or InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+            } else if (!info.packageName.isNullOrEmpty()) {
+                grantUriPermission(info.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            InputConnectionCompat.commitContent(ic, info, contentInfo, flags, null)
+        }.getOrDefault(false)
+        if (committed) {
+            endWordStyles()
+        } else {
+            wordStyleBar?.show(text, getString(R.string.wordstyle_send_failed))
+        }
+    }
+
+    private fun endWordStyles() {
+        wordStyleBar?.release()
+        if (incognito) WordStyleRenderer.clearCache(this)
+        if (searchTarget != SEARCH_WORDSTYLE) return
+        searchTarget = null
+        searchTyped.clear()
+        searchDirectContext = ""
+        searchFrame.visibility = View.GONE
+        keyboardView.setStripSuppressed(false)
     }
 
     /** Editing-panel and arrow-key commands, sent the way a hardware keyboard would. */
@@ -664,6 +837,7 @@ class UnsignedKeyboardService : InputMethodService() {
             EditCommand.DELETE -> delete()
             EditCommand.UNDO -> sendKey(KeyEvent.KEYCODE_Z, ctrl)
             EditCommand.REDO -> sendKey(KeyEvent.KEYCODE_Z, ctrl or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)
+            EditCommand.SELECTION_ACTIONS -> startSelectionActions()
         }
     }
 
@@ -748,6 +922,9 @@ class UnsignedKeyboardService : InputMethodService() {
         voice?.release()
         voice = null
         endTranslate()
+        endSelectionActions()
+        endWordStyles()
+        WordStyleRenderer.clearCache(this)
         translateSession?.shutdown()
         translateSession = null
         runCatching { clipboardManager?.removePrimaryClipChangedListener(clipChanged) }
@@ -880,6 +1057,8 @@ class UnsignedKeyboardService : InputMethodService() {
         super.onFinishInput()
         cancelVoice()
         endTranslate()
+        endSelectionActions()
+        endWordStyles()
         inputGeneration++
         inputSession = false
         hardwareSession = false
@@ -935,6 +1114,11 @@ class UnsignedKeyboardService : InputMethodService() {
         voicePanel = null
         endTranslate()
         translateBar = null
+        endSelectionActions()
+        selectionActionBar = null
+        endWordStyles()
+        wordStyleBar = null
+        kaomojiSearchCategories = null
         // InputMethodService recreates its window frames; do not reparent a cached old tree.
         inputRoot = null
         hardwareStrip = null
@@ -1026,7 +1210,13 @@ class UnsignedKeyboardService : InputMethodService() {
             ToolbarAction.UNDO -> editCommand(EditCommand.UNDO, false)
             ToolbarAction.REDO -> editCommand(EditCommand.REDO, false)
             ToolbarAction.VOICE -> startVoice()
-            ToolbarAction.TRANSLATE -> if (searchTarget == SEARCH_TRANSLATE) closeSearch() else startTranslate()
+            ToolbarAction.TRANSLATE -> when (searchTarget) {
+                SEARCH_TRANSLATE, SEARCH_SELECTION -> closeSearch()
+                else -> {
+                    val selected = SelectionActionPolicy.extractSelection(currentInputConnection?.getSelectedText(0))
+                    if (selected != null) startSelectionActions() else startTranslate()
+                }
+            }
             else -> {}
         }
     }
@@ -1123,6 +1313,19 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private val translateListener = object : TranslateSession.Listener {
         override fun onTranslateState(request: Long, state: TranslateSession.State) {
+            if (searchTarget == SEARCH_SELECTION) {
+                val bar = selectionActionBar ?: return
+                when (state) {
+                    TranslateSession.State.Loading -> bar.showTranslationStatus(getString(R.string.translate_loading))
+                    TranslateSession.State.Translating -> bar.showTranslationStatus(getString(R.string.translate_working))
+                    is TranslateSession.State.Failed -> bar.showTranslationStatus(state.message, state.needsModels)
+                    is TranslateSession.State.Done -> {
+                        if (!inputSession || state.target != translateTarget() || state.target != translateTargetField) return
+                        bar.showTranslationResult(state.text)
+                    }
+                }
+                return
+            }
             val bar = translateBar ?: return
             if (searchTarget != SEARCH_TRANSLATE) return
             when (state) {
@@ -1138,6 +1341,86 @@ class UnsignedKeyboardService : InputMethodService() {
                 }
             }
         }
+    }
+
+    private val selectionActionListener = object : SelectionActionBar.Listener {
+        override fun onSelectionActionClose() = endSelectionActions()
+        override fun onSelectionTranslatePair(pair: LanguagePair) {
+            translatePair = pair
+            prefs.edit().putString(PREF_TRANSLATE_PAIR, pair.serialize()).apply()
+            val snap = selectionSnapshot ?: return
+            val target = translateTargetField ?: return
+            if (translateBlocked() != null) {
+                selectionActionBar?.showTranslationStatus(translateBlocked()!!)
+                return
+            }
+            if (translateSession == null) translateSession = TranslateSession(applicationContext, translateListener)
+            translateSession?.request(target, snap.original, pair)
+        }
+        override fun onSelectionTranslateModels() {
+            endSelectionActions()
+            startActivity(Intent(this@UnsignedKeyboardService, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_PAGE, SettingsActivity.PAGE_TRANSLATE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        }
+        override fun onSelectionReplace(proposed: String) {
+            val snap = selectionSnapshot ?: return
+            val ic = currentInputConnection ?: return
+            if (!SelectionActionPolicy.selectionMatches(ic.getSelectedText(0), snap)) {
+                endSelectionActions()
+                return
+            }
+            ic.commitText(proposed, 1)
+            endSelectionActions()
+        }
+        override fun onSelectionInsertAfter(proposed: String) {
+            val snap = selectionSnapshot ?: return
+            val ic = currentInputConnection ?: return
+            if (!SelectionActionPolicy.selectionMatches(ic.getSelectedText(0), snap)) {
+                endSelectionActions()
+                return
+            }
+            ic.commitText(SelectionActionPolicy.insertAfterText(snap.original, proposed), 1)
+            endSelectionActions()
+        }
+        override fun onSelectionSaveMemory(text: String) {
+            if (!incognito) {
+                val scopeKey = LanguageMemory.scopeKey(inputMethod?.personalWordScope)
+                runCatching {
+                    val updated = LanguageMemory.upsert(prefs.getString(PREF_LANGUAGE_MEMORY, null), scopeKey, "", text)
+                    prefs.edit().putString(PREF_LANGUAGE_MEMORY, updated).apply()
+                }
+            }
+            endSelectionActions()
+        }
+    }
+
+    private fun startSelectionActions() {
+        val blocked = SelectionActionPolicy.blockedReason(currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL, inputSession)
+        if (blocked != null) return
+        val ic = currentInputConnection ?: return
+        val selected = SelectionActionPolicy.extractSelection(ic.getSelectedText(0)) ?: return
+        hidePanel()
+        finishComposing()
+        resetWordContext()
+        pendingUndo = null
+        selectionSnapshot = SelectionSnapshot(selected, selectionStart, selectionEnd)
+        translatePair = LanguagePair.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
+        translateTargetField = translateTarget()
+        startSearch(SEARCH_SELECTION)
+        selectionActionBar?.open(selected, translatePair, incognito)
+    }
+
+    private fun endSelectionActions() {
+        if (searchTarget != SEARCH_SELECTION) return
+        translateSession?.release()
+        selectionSnapshot = null
+        translateTargetField = null
+        searchTarget = null
+        searchTyped.clear()
+        searchDirectContext = ""
+        searchFrame.visibility = View.GONE
+        keyboardView.setStripSuppressed(false)
     }
 
     private fun startTranslate() {
@@ -1535,8 +1818,10 @@ class UnsignedKeyboardService : InputMethodService() {
                 }
             }
         }
-        val allowed = list.filterNot { blocked(im, it) }
-        val shown = if (english) typed else (list.firstOrNull()?.takeIf { it in allowed }
+        val memoryEntries = if (suggestionsEnabled) LanguageMemory.decode(prefs.getString(PREF_LANGUAGE_MEMORY, null)) else emptyList()
+        val memoryMatches = if (suggestionsEnabled) LanguageMemory.matches(memoryEntries, scopedWords, typed, 2) else emptyList()
+        val allowed = (memoryMatches + list).distinct().filterNot { blocked(im, it) }
+        val shown = if (english) typed else (allowed.firstOrNull()
             ?: im.transliterationId?.let { Engine.transliterate(it, typed) }
             ?: typed)
         val secondary = secondaryMethod?.takeIf { suggestionsEnabled && typed.length in 2..24 }
@@ -1675,22 +1960,39 @@ class UnsignedKeyboardService : InputMethodService() {
         if (expectedCursor >= 0 && !withinWordContext(ic)) resetWordContext()
         val typed = composing.toString()
         val im = inputMethod
-        if (suggestionsEnabled && typed.isNotEmpty() && im != null &&
-            prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
-            val correction = if (english) Engine.latinCorrection(im.id, typed)
-                else Engine.phoneticCorrection(im.id, typed)
-            if (correction != null && !blocked(im, correction) && !blocked(im, typed) &&
-                (im.id to displayedComposition) !in rejectedCorrections) {
+        if (suggestionsEnabled && typed.isNotEmpty() && im != null) {
+            val memoryEntries = LanguageMemory.decode(prefs.getString(PREF_LANGUAGE_MEMORY, null))
+            val memoryPreferred = LanguageMemory.exactPreferred(memoryEntries, im.personalWordScope, typed)
+            if (memoryPreferred != null && memoryPreferred != displayedComposition && !blocked(im, memoryPreferred)) {
                 val before = ic.snapshot()
                 val old = displayedComposition
-                val inserted = "$correction "
+                val inserted = "$memoryPreferred "
                 composing.clear()
                 setCandidates(emptyList())
                 if (ic.commitText(inserted, 1)) {
                     pendingUndo = VerifiedEdit.create(before, ic.snapshot(), old, inserted, old)
-                    wordCommitted(correction, learn = false)
+                    wordCommitted(memoryPreferred, learn = false)
                 }
                 return
+            }
+            val protectedByMemory = LanguageMemory.isProtected(memoryEntries, im.personalWordScope, typed) ||
+                LanguageMemory.isProtected(memoryEntries, im.personalWordScope, displayedComposition)
+            if (!protectedByMemory && prefs.getBoolean(PREF_AUTOCORRECT, true) && personalWords.none { it.equals(typed, true) }) {
+                val correction = if (english) Engine.latinCorrection(im.id, typed)
+                    else Engine.phoneticCorrection(im.id, typed)
+                if (correction != null && !blocked(im, correction) && !blocked(im, typed) &&
+                    (im.id to displayedComposition) !in rejectedCorrections) {
+                    val before = ic.snapshot()
+                    val old = displayedComposition
+                    val inserted = "$correction "
+                    composing.clear()
+                    setCandidates(emptyList())
+                    if (ic.commitText(inserted, 1)) {
+                        pendingUndo = VerifiedEdit.create(before, ic.snapshot(), old, inserted, old)
+                        wordCommitted(correction, learn = false)
+                    }
+                    return
+                }
             }
         }
         commitWithSeparator(" ")
@@ -1735,6 +2037,8 @@ class UnsignedKeyboardService : InputMethodService() {
         private const val SEARCH_EMOJI = "emoji"
         private const val SEARCH_CLIPBOARD = "clipboard"
         private const val SEARCH_TRANSLATE = "translate"
+        private const val SEARCH_WORDSTYLE = "wordstyle"
+        private const val SEARCH_SELECTION = "selection"
         /** Pause in typing before the panel's text is translated again. */
         private const val TRANSLATE_DEBOUNCE_MS = 300L
     }

@@ -19,9 +19,18 @@ IBUS_ENGINE_DIR="/usr/libexec"
 mkdir -p "$IBUS_COMPONENT_DIR"
 mkdir -p "$IBUS_ENGINE_DIR"
 
-# Install Rust backend
+# Install Rust backend (works both from an extracted tarball and from a source checkout)
 echo "Installing engine backend..."
-install -Dm755 target/release/ibus-engine-unsigned /usr/local/bin/ibus-engine-unsigned
+if [ -f "./ibus-engine-unsigned" ]; then
+    BIN_SRC="./ibus-engine-unsigned"
+elif [ -f "target/release/ibus-engine-unsigned" ]; then
+    BIN_SRC="target/release/ibus-engine-unsigned"
+else
+    echo "Error: ibus-engine-unsigned binary not found. Run ./build.sh first." >&2
+    exit 1
+fi
+install -Dm755 "$BIN_SRC" /usr/local/bin/ibus-engine-unsigned
+ln -sf /usr/local/bin/ibus-engine-unsigned /usr/local/bin/unsigned-keyboard
 
 # Install the bundled packs (built by build.sh with packtool)
 echo "Installing packs..."
@@ -29,9 +38,12 @@ rm -rf /usr/share/unsigned-keyboard/packs
 install -d /usr/share/unsigned-keyboard/packs
 install -m644 packs/* /usr/share/unsigned-keyboard/packs/
 
-# Install Python wrapper
-echo "Installing IBus engine wrapper..."
+# Install Python wrappers (IBus & Fcitx5 bridge)
+echo "Installing IME wrappers..."
 install -Dm755 ibus-engine-unsigned.py "$IBUS_ENGINE_DIR/ibus-engine-unsigned.py"
+if [ -f "fcitx5-engine-unsigned.py" ]; then
+    install -Dm755 fcitx5-engine-unsigned.py "$IBUS_ENGINE_DIR/fcitx5-engine-unsigned.py"
+fi
 
 # Install component XML
 echo "Installing IBus component..."

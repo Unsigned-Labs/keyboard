@@ -1,0 +1,55 @@
+# Builds .deb and .rpm packages from the same compiled Linux binary & packs via nFPM:
+#   nfpm package -f apps/linux/nfpm.yaml -p deb -t apps/linux/package/
+#   nfpm package -f apps/linux/nfpm.yaml -p rpm -t apps/linux/package/
+name: "unsigned-keyboard"
+arch: "amd64"
+platform: "linux"
+version: "${VERSION:-1.2.0}"
+section: "utils"
+priority: "optional"
+maintainer: "Unsigned Labs <hello@unsigned.in>"
+description: |
+  Offline Indian-language keyboard engine & companion CLI for Linux (IBus & Fcitx5).
+  Supports Assamese, Bangla, Hindi (phonetic & Romanized Latin), English, and
+  Nostr-verified offline speech & translation models from registry.keyboard.unsigned.in.
+homepage: "https://keyboard.unsigned.in"
+license: "MIT"
+
+overrides:
+  deb:
+    depends:
+      - ibus | fcitx5
+      - python3
+    recommends:
+      - python3-gi
+      - curl
+  rpm:
+    depends:
+      - (ibus or fcitx5)
+      - python3
+    recommends:
+      - python3-gobject
+      - curl
+
+contents:
+  - src: ./target/release/ibus-engine-unsigned
+    dst: /usr/bin/ibus-engine-unsigned
+    file_info:
+      mode: 0755
+  - src: /usr/bin/ibus-engine-unsigned
+    dst: /usr/bin/unsigned-keyboard
+    type: symlink
+  - src: ./ibus-engine-unsigned.py
+    dst: /usr/libexec/ibus-engine-unsigned.py
+    file_info:
+      mode: 0755
+  - src: ./fcitx5-engine-unsigned.py
+    dst: /usr/libexec/fcitx5-engine-unsigned.py
+    file_info:
+      mode: 0755
+  - src: ./packs/
+    dst: /usr/share/unsigned-keyboard/packs/
+  - src: ./unsigned.xml
+    dst: /usr/share/ibus/component/unsigned.xml
+    file_info:
+      mode: 0644
