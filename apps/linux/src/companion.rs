@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 use transliterator::format::registry_sig::{
@@ -65,6 +65,8 @@ fn write_min_verified_ts(user_root: &Path, ts: u64) {
 fn command_exists(name: &str) -> bool {
     Command::new("sh")
         .args(["-c", &format!("command -v {name} >/dev/null 2>&1")])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -73,6 +75,8 @@ fn command_exists(name: &str) -> bool {
 fn process_running(name: &str) -> bool {
     Command::new("pgrep")
         .args(["-x", name])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -81,6 +85,8 @@ fn process_running(name: &str) -> bool {
 fn python_has_gi_ibus() -> bool {
     Command::new("python3")
         .args(["-c", "import gi; gi.require_version('IBus', '1.0'); from gi.repository import IBus"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -139,7 +145,14 @@ pub fn doctor_report(engine: &Engine, user_root: &Path) -> String {
 
     let mut hints = Vec::new();
     if !has_ibus && !has_fcitx5 {
-        hints.push("Neither IBus nor Fcitx5 was detected. Install one (e.g. `sudo apt install ibus python3-gi` or `sudo pacman -S fcitx5`).");
+        if distro.to_ascii_lowercase().contains("arch") {
+            hints.push("Neither IBus nor Fcitx5 was detected. On Arch/Wayland, install Fcitx5 (`sudo pacman -S fcitx5 fcitx5-configtool`) or IBus (`sudo pacman -S ibus python-gobject`), then re-run `unsigned-keyboard setup`.");
+        } else {
+            hints.push("Neither IBus nor Fcitx5 was detected. Install IBus (`sudo apt install ibus python3-gi`) or Fcitx5 (`sudo pacman -S fcitx5 fcitx5-configtool`), then re-run `unsigned-keyboard setup`.");
+        }
+    }
+    if desktop.to_ascii_lowercase().contains("hyprland") && !fcitx5_running && !ibus_running {
+        hints.push("Hyprland detected: add `exec-once = fcitx5 -d` (or `ibus-daemon -drx`) to your Hyprland config after installing an IME framework.");
     }
     if has_ibus && !has_py_gi {
         hints.push("IBus is installed but `python3-gi` (IBus GI bindings) is missing. Install `python3-gi` (Debian/Ubuntu), `python3-gobject` (Fedora), or `python-gobject` (Arch).");

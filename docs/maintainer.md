@@ -122,7 +122,7 @@ Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (No
    ```sh
    gh release create v<ver> \
      keyboard-<ver>-release.apk keyboard-<ver>-release.apk.sha256 \
-     --repo Unsigned-Labs/keyboard --title "v<ver>" --notes-from-tag
+     --repo Unsigned-Labs/keyboard --title "v<ver>" --generate-notes
    ```
 5. **Confirm automation**:
    - `release-assets.yml` builds and attaches `unsigned-keyboard-linux-x86_64.run`, `.deb`, `.rpm`, `.tar.gz`, `extension-chrome.zip`, `extension-firefox.zip`, and `SHA256SUMS-desktop-and-browser.txt`.
