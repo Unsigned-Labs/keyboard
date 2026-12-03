@@ -1,0 +1,118 @@
+name: Build Release Assets (Linux & Browser)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach assets to (e.g. v1.2.0); leave blank to upload as workflow artifact only"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-assets-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Resolve release tag and version
+        id: meta
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          ver="${tag#v}"
+          if [ -z "$ver" ]; then
+            ver="1.2.0"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch pack sources
+        env:
+          URL: ${{ vars.UNSIGNED_PACK_SOURCES_URL }}
+          SHA256: ${{ vars.UNSIGNED_PACK_SOURCES_SHA256 }}
+        run: |
+          dir=$(tools/fetch-pack-sources.sh "$URL" "$SHA256" "$RUNNER_TEMP/pack-sources")
+          echo "UNSIGNED_PACK_SOURCES=$dir" >> "$GITHUB_ENV"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Build WASM bindings
+        working-directory: bindings/wasm
+        run: wasm-pack build --target web --out-dir pkg
+
+      - name: Package Chrome and Firefox extensions
+        working-directory: apps/extension
+        run: npm ci && npm run package
+
+      - name: Build Linux engine, tarball, and universal .run installer
+        working-directory: apps/linux
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          ./build.sh
+          ./package.sh
+          ./build-installer.sh
+
+      - name: Build .deb and .rpm packages with nFPM
+        working-directory: apps/linux
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          NFPM_VER="2.41.1"
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VER}/nfpm_${NFPM_VER}_Linux_x86_64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" nfpm
+          "$RUNNER_TEMP/nfpm" package -f nfpm.yaml -p deb -t package/
+          "$RUNNER_TEMP/nfpm" package -f nfpm.yaml -p rpm -t package/
+
+      - name: Collect release assets and checksums
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          cp apps/linux/package/unsigned-keyboard-linux-x86_64.run "$RUNNER_TEMP/release-assets/"
+          cp apps/linux/package/unsigned-keyboard-linux-*.tar.gz "$RUNNER_TEMP/release-assets/"
+          cp apps/linux/package/*.deb "$RUNNER_TEMP/release-assets/"
+          cp apps/linux/package/*.rpm "$RUNNER_TEMP/release-assets/"
+          cp apps/extension/package/extension-chrome.zip "$RUNNER_TEMP/release-assets/"
+          cp apps/extension/package/extension-firefox.zip "$RUNNER_TEMP/release-assets/"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum * > SHA256SUMS-desktop-and-browser.txt)
+          ls -lh "$RUNNER_TEMP/release-assets"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-and-browser-release-${{ steps.meta.outputs.version }}
+          path: ${{ runner.temp }}/release-assets/*
+          if-no-files-found: error
+
+      - name: Attach assets to GitHub Release
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP"/release-assets/* --clobber
