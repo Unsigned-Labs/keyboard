@@ -40,6 +40,8 @@ use transliterator::format::index::Index;
 use transliterator::format::{Payload, ResourceKind};
 use transliterator::Engine;
 
+mod companion;
+
 const SYSTEM_PACKS: &str = "/usr/share/unsigned-keyboard/packs";
 const CANDIDATE_LIMIT: usize = 9;
 const MAX_LEARNED_PREV: usize = 300;
@@ -71,7 +73,7 @@ type LearnedStore = BTreeMap<String, BTreeMap<String, BTreeMap<String, u32>>>;
 fn bundled_dirs() -> Vec<PathBuf> {
     match std::env::var("UNSIGNED_KEYBOARD_PACKS") {
         Ok(v) => v.split(':').filter(|s| !s.is_empty()).map(PathBuf::from).collect(),
-        Err(_) => vec![PathBuf::from(SYSTEM_PACKS)],
+        Err(_) => vec![user_dir().join("bundled-packs"), PathBuf::from(SYSTEM_PACKS)],
     }
 }
 
@@ -571,25 +573,92 @@ fn serve() {
     }
 }
 
+fn print_help() {
+    print!(
+        "Unsigned Keyboard — Linux IME & Companion CLI\n\n\
+Commands:\n\
+  unsigned-keyboard doctor                               Diagnose distro, Wayland/X11, IBus/Fcitx5, packs & models\n\
+  unsigned-keyboard setup [--framework auto|ibus|fcitx5] Configure IBus and/or Fcitx5 integration\n\
+  unsigned-keyboard packs [list|import|enable|disable|remove|restore]\n\
+  unsigned-keyboard settings [show|set <key> <on|off>|clear-learned]\n\
+  unsigned-keyboard registry [list [--kind <kind>]|install <pack-id>]\n\
+  unsigned-keyboard models [list|remove <id>]\n\
+  unsigned-keyboard translate --from <lang> --to <lang> <text>\n\
+  unsigned-keyboard transcribe <audio.wav>\n\
+  unsigned-keyboard --ibus-xml                           Print IBus engines XML\n\
+  unsigned-keyboard --fcitx5-conf                        Print Fcitx5 input method configs\n"
+    );
+}
+
+fn setup_command(args: &[String]) -> Result<String, String> {
+    let mut framework = "auto".to_string();
+    let mut bin_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("/usr/local/bin/ibus-engine-unsigned"));
+    let mut wrapper_dir = user_dir().join("libexec");
+    if !wrapper_dir.is_dir() {
+        wrapper_dir = PathBuf::from("/usr/libexec");
+    }
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--framework" if i + 1 < args.len() => {
+                framework = args[i + 1].clone();
+                i += 2;
+            }
+            "--bin" if i + 1 < args.len() => {
+                bin_path = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--wrappers" if i + 1 < args.len() => {
+                wrapper_dir = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            other => return Err(format!("unknown setup option: {other}")),
+        }
+    }
+    let (engine, _) = load();
+    let methods = input_methods(&engine);
+    companion::setup_framework(&methods, &framework, &bin_path, &wrapper_dir, &user_dir())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.first().map(String::as_str) {
-        Some("--ibus-xml") => print!("{}", ibus_engines_xml(&load().0)),
-        Some("packs") => match packs_command(&args[1..]) {
-            Ok(text) => print!("{text}"),
-            Err(e) => {
-                eprintln!("{e}");
-                std::process::exit(1);
+    let run_result: Option<Result<String, String>> = match args.first().map(String::as_str) {
+        Some("--help" | "-h" | "help") => {
+            print_help();
+            return;
+        }
+        Some("--ibus-xml") => {
+            print!("{}", ibus_engines_xml(&load().0));
+            return;
+        }
+        Some("--fcitx5-conf") => {
+            let (engine, _) = load();
+            let methods = input_methods(&engine);
+            for (name, body) in companion::fcitx5_input_methods_conf(&methods) {
+                println!("# {name}\n{body}");
             }
-        },
-        Some("settings") => match settings_command(&args[1..]) {
-            Ok(text) => print!("{text}"),
-            Err(e) => {
-                eprintln!("{e}");
-                std::process::exit(1);
-            }
-        },
-        _ => serve(),
+            return;
+        }
+        Some("doctor") => Some(Ok(companion::doctor_report(&load().0, &user_dir()))),
+        Some("setup") => Some(setup_command(&args[1..])),
+        Some("packs") => Some(packs_command(&args[1..])),
+        Some("settings") => Some(settings_command(&args[1..])),
+        Some("registry") => {
+            let (mut engine, _) = load();
+            Some(companion::registry_command(&args[1..], &mut engine, &user_dir()))
+        }
+        Some("models") => Some(companion::models_command(&args[1..], &user_dir())),
+        Some("translate") => Some(companion::translate_cli_command(&args[1..], &user_dir())),
+        Some("transcribe") => Some(companion::transcribe_cli_command(&args[1..], &user_dir())),
+        _ => None,
+    };
+    match run_result {
+        Some(Ok(text)) => print!("{text}"),
+        Some(Err(e)) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        None => serve(),
     }
 }
 
@@ -665,5 +734,14 @@ mod tests {
         let hidden = handle_command(&mut engine, &mut settings, &mut learned, &mut current, "NEXT_WORDS hello", false).unwrap();
         assert!(!hidden.contains("unsigned"), "incognito must not expose learned words: {hidden}");
         assert!(!learned.get("org.example.input.latin").is_some_and(|m| m.contains_key("secret")));
+
+        // Companion Fcitx5 config generation & doctor diagnostics
+        let fcitx = companion::fcitx5_input_methods_conf(&list);
+        assert!(fcitx.iter().any(|(f, _)| f == "org-example-input-toy.conf"));
+        assert!(fcitx.iter().any(|(f, _)| f == "org-example-input-latin.conf"));
+        let tmp_user = std::env::temp_dir().join(format!("unsigned-companion-test-{}", std::process::id()));
+        let report = companion::doctor_report(&engine, &tmp_user);
+        assert!(report.contains("Unsigned Keyboard · Linux Diagnostics"));
+        assert!(report.contains("Active packs:"));
     }
 }

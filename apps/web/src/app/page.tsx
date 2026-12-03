@@ -1,12 +1,31 @@
 import Link from "next/link";
 
-const actions = [
-  { href: "/try", title: "Try in browser", description: "Type with phonetic, Romanized Latin, or English input without installing anything." },
-  { href: "/download/android", title: "Download for Android", description: "Use the keyboard in any Android app." },
-  { href: "/download/linux", title: "Download for Linux", description: "Add a system-wide input method through IBus." },
-  { href: "/download/browser", title: "Browser extension", description: "Install the extension for Chromium or Firefox." },
-  { href: "/studio", title: "Pack Studio", description: "Design layouts, themes, and transliteration rules, and export standard packs." },
-  { href: "/browse", title: "Browse packs", description: "Inspect and download bundled language, layout, dictionary, and theme packs." },
+const platforms = [
+  {
+    href: "/download/android",
+    title: "Android",
+    tag: "Zapstore & APK",
+    description: "Full offline keyboard with swipe, autocorrect, emoji/kaomoji search, WordStyles, and optional offline voice & translation.",
+  },
+  {
+    href: "/download/linux",
+    title: "Linux",
+    tag: "Universal installer",
+    description: "Single-file installer that sets up IBus or Fcitx5 and loads signed offline voice & translation models.",
+  },
+  {
+    href: "/download/browser",
+    title: "Browser extension",
+    tag: "Chrome & Firefox",
+    description: "Type across web pages with phonetic, Romanized Latin, and English suggestions.",
+  },
+];
+
+const explore = [
+  { href: "/guide", title: "Typing Guide", description: "Key tables and rules for Assamese, Bangla, Hindi, and English." },
+  { href: "/browse", title: "Browse Packs", description: "Inspect bundled layouts, dictionaries, transliteration schemes, and themes." },
+  { href: "/studio", title: "Pack Studio", description: "Design custom layouts, themes, and rules and export standard pack ZIPs." },
+  { href: "/docs", title: "Documentation", description: "Pack formats, signed registry verification, and build details." },
 ];
 
 export default function Home() {
@@ -14,20 +33,43 @@ export default function Home() {
     <div className="site-width site-page">
       <h1 className="site-title">Type in Indian languages</h1>
       <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
-        Keyboard by Unsigned turns what you type in Latin letters into Assamese, Bangla, or Hindi.
-        Use it in your browser or install it to type in other apps.
+        Keyboard by Unsigned turns what you type into Assamese, Bangla, Hindi, or English — offline by default, with no cloud typing or tracking.
       </p>
       <p className="native-text mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xl" aria-label="Assamese, Bangla, Hindi">
         <span lang="as">অসমীয়া</span><span lang="bn">বাংলা</span><span lang="hi">हिन्दी</span>
       </p>
-      <ul className="mt-7 divide-y border-y">
-        {actions.map(({ href, title, description }) => (
-          <li key={href} className="flex flex-wrap items-baseline gap-x-4 gap-y-0 pb-2.5 text-sm sm:pb-0">
-            <Link href={href} className="site-link inline-flex min-h-11 shrink-0 items-center font-semibold sm:w-44">{title}</Link>
-            <span className="block w-full text-muted-foreground sm:w-auto">{description}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href="/download" className="site-control site-primary">Download</Link>
+        <Link href="/try" className="site-control">Try in browser</Link>
+        <Link href="/guide" className="site-control">Typing Guide</Link>
+      </div>
+
+      <section className="mt-10 border-t pt-6">
+        <h2 className="site-heading">Install on your device</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {platforms.map(({ href, title, tag, description }) => (
+            <Link key={href} href={href} className="group block rounded border p-4 transition-colors hover:border-foreground hover:bg-muted/40">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-semibold group-hover:underline">{title}</span>
+                <span className="site-mono text-[11px] text-muted-foreground">{tag}</span>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10 border-t pt-6">
+        <h2 className="site-heading">Learn, browse, and customize</h2>
+        <ul className="mt-4 divide-y border-y">
+          {explore.map(({ href, title, description }) => (
+            <li key={href} className="flex flex-wrap items-baseline gap-x-4 gap-y-0 pb-2.5 text-sm sm:pb-0">
+              <Link href={href} className="site-link inline-flex min-h-11 shrink-0 items-center font-semibold sm:w-44">{title}</Link>
+              <span className="block w-full text-muted-foreground sm:w-auto">{description}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

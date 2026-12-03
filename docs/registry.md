@@ -205,3 +205,28 @@ before atomic catalog replacement. Server tests exercise HTTP routing/OpenAPI an
 mixed updates. Android transport tests use real loopback sockets, not mocked client methods.
 Device evidence and remaining limitations are recorded separately under
 `builds/keyboard/chunk5-registry-qa/`; unit/build tests alone are not real-touch verification.
+
+## Signed Catalog (`catalog.json.sig`)
+
+Every published `catalog.json` is accompanied by `catalog.json.sig`: a Nostr kind `30078`
+(NIP-78 application-specific data) event signed via BIP-340 Schnorr by the pinned Unsigned Labs
+public key (`573010eb0f43fcfc253c2895828d30bf6939b056384e2cc6648f40096acaef4e`,
+`npub12ucpp6c0g070cffu9z2c9rfsha5nnvzk8p8ze3ny3aqqj6k2aa8q0c52sm`).
+
+- Tags: `["d", "unsigned-keyboard-registry-catalog"]`, `["x", "<sha256-of-catalog.json>"]`, `["v", "1"]`
+- Content: `{"catalog_sha256":"<sha256>","schema_version":1,"packs":<count>}`
+- Clients (Android `CatalogSignature` & Rust `unsigned_resource_format::registry_sig`) verify the
+  pinned pubkey, NIP-01 event id, BIP-340 Schnorr signature, exact `catalog.json` SHA-256, and
+  monotonic `created_at` anti-rollback timestamp before accepting any catalog pack metadata.
+
+To sign `catalog.json` using your Signet NIP-46 bunker and verify it before uploading to R2:
+
+```sh
+SIGN_WITH="bunker://573010eb0f43fcfc253c2895828d30bf6939b056384e2cc6648f40096acaef4e?relay=wss%3A%2F%2Frelay.nip46.com" \
+  go run ./tools/sign-registry /path/to/keyboard-registry/catalog.json
+
+cargo run --manifest-path crates/packtool/Cargo.toml -- \
+  verify-catalog /path/to/keyboard-registry/catalog.json
+```
+
+Then upload both `catalog.json` and `catalog.json.sig` to the R2 bucket (`unsigned-keyboard-registry`).

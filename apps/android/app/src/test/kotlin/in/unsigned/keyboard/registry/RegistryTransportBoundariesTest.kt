@@ -19,7 +19,7 @@ class RegistryTransportBoundariesTest {
                 connection.getOutputStream().write(("HTTP/1.1 $header\r\nConnection: close\r\n\r\n").toByteArray() + body)
             } } catch (_: java.net.SocketException) { /* test closed listener */ }
         }
-        try { action(RegistryClient("http://127.0.0.1:${socket.localPort}", true, consent)) }
+        try { action(RegistryClient("http://127.0.0.1:${socket.localPort}", true, consent = consent)) }
         finally { socket.close(); worker.join(2000); assertFalse("HTTP fixture worker still running", worker.isAlive) }
     }
     @Test fun refuses_an_oversized_response_before_returning_bytes() {

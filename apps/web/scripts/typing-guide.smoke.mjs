@@ -76,6 +76,15 @@ try {
   }
 
   await page.goto(base);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Download", exact: true }).click();
+  await page.waitForURL(`${base}/download`);
+  await page.getByRole("link", { name: "Get for Linux", exact: true }).click();
+  await page.waitForURL(`${base}/download/linux`);
+  await page.getByRole("link", { name: /Universal Installer/ }).waitFor();
+  await page.getByText(/Looking for distro-specific options/).click();
+  await page.getByText(/\.deb/).first().waitFor();
+
+  await page.goto(base);
   await page.getByRole("link", { name: "Try in browser", exact: true }).click();
   await page.waitForURL(`${base}/try`);
   await page.getByRole("link", { name: "← Overview" }).click();

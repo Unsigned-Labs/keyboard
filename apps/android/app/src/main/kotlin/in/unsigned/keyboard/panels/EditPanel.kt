@@ -8,7 +8,7 @@ import android.widget.LinearLayout
 import `in`.unsigned.keyboard.R
 
 /** Text editing commands the panel sends; the service turns them into editor operations. */
-enum class EditCommand { LEFT, RIGHT, UP, DOWN, HOME, END, SELECT_ALL, CUT, COPY, PASTE, DELETE, UNDO, REDO }
+enum class EditCommand { LEFT, RIGHT, UP, DOWN, HOME, END, SELECT_ALL, CUT, COPY, PASTE, DELETE, UNDO, REDO, SELECTION_ACTIONS }
 
 /** Gboard-style text editing panel: arrows around a Select toggle, clipboard actions on the right. */
 @SuppressLint("ViewConstructor")
@@ -63,7 +63,7 @@ internal class EditPanel(context: Context, private val ui: PanelUi, private val 
             background = ui.pressable(10, ui.colors.keyFunctional)
         }, 3, 0)
         cell(command(R.drawable.ic_kb_backspace, R.string.key_delete, EditCommand.DELETE, repeat = true), 3, 1)
-        cell(View(context), 3, 2)
+        cell(word(R.string.edit_selection_actions, EditCommand.SELECTION_ACTIONS), 3, 2)
         cell(word(R.string.edit_paste, EditCommand.PASTE), 3, 3)
         addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
             setMargins(ui.dp(4f), ui.dp(4f), ui.dp(4f), ui.dp(4f))
