@@ -1,11 +1,12 @@
 import Link from "next/link";
 
 const actions = [
-  { href: "/try", title: "Try in browser", description: "Type and copy text without installing anything." },
+  { href: "/try", title: "Try in browser", description: "Type with phonetic, Romanized Latin, or English input without installing anything." },
   { href: "/download/android", title: "Download for Android", description: "Use the keyboard in any Android app." },
   { href: "/download/linux", title: "Download for Linux", description: "Add a system-wide input method through IBus." },
   { href: "/download/browser", title: "Browser extension", description: "Install the extension for Chromium or Firefox." },
-  { href: "/pack-editor", title: "Pack Editor", description: "Create or edit a language pack." },
+  { href: "/studio", title: "Pack Studio", description: "Design layouts, themes, and transliteration rules, and export standard packs." },
+  { href: "/browse", title: "Browse packs", description: "Inspect and download bundled language, layout, dictionary, and theme packs." },
 ];
 
 export default function Home() {

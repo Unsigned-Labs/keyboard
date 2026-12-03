@@ -10,8 +10,10 @@ export default function Header() {
           <span>Keyboard by Unsigned</span>
         </Link>
         <nav aria-label="Main navigation" className="site-nav">
-          <Link href="/typing-info">Typing Guide</Link>
-          <Link href="/pack-editor">Pack Editor</Link>
+          <Link href="/try">Try</Link>
+          <Link href="/guide">Typing Guide</Link>
+          <Link href="/studio">Pack Studio</Link>
+          <Link href="/browse">Browse Packs</Link>
         </nav>
       </div>
     </header>
