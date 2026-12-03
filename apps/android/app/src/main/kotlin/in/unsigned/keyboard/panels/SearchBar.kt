@@ -15,12 +15,29 @@ import `in`.unsigned.keyboard.R
  */
 @SuppressLint("ViewConstructor")
 internal class SearchBar(context: Context, private val ui: PanelUi, private val onClose: () -> Unit) : LinearLayout(context) {
-    data class Result(val label: String, val description: String, val onClick: () -> Unit)
+    data class Result(
+        val label: String,
+        val description: String,
+        val large: Boolean = false,
+        val onClick: () -> Unit,
+    )
+
+    data class Filter(
+        val label: String,
+        val selected: Boolean,
+        val onClick: () -> Unit,
+    )
 
     private val results = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val scroller = HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled = false
         addView(results)
+    }
+    private val filterRow = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(ui.dp(8f), ui.dp(2f), ui.dp(8f), ui.dp(2f))
+        visibility = GONE
     }
     private val query = TextView(context).apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -42,6 +59,7 @@ internal class SearchBar(context: Context, private val ui: PanelUi, private val 
             addView(scroller, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
             addView(empty, LayoutParams(0, LayoutParams.MATCH_PARENT, 0f))
         }, LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(48f)))
+        addView(filterRow, LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(34f)))
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -51,20 +69,43 @@ internal class SearchBar(context: Context, private val ui: PanelUi, private val 
         }, LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(42f)))
     }
 
-    fun show(text: String, hint: String, found: List<Result>, emptyText: String, large: Boolean) {
+    fun show(
+        text: String,
+        hint: String,
+        found: List<Result>,
+        emptyText: String,
+        large: Boolean,
+        filters: List<Filter> = emptyList(),
+    ) {
         query.text = text
         query.hint = hint
         query.contentDescription = if (text.isEmpty()) hint else context.getString(R.string.search_query, hint, text)
+        filterRow.removeAllViews()
+        if (filters.isEmpty()) {
+            filterRow.visibility = GONE
+        } else {
+            filterRow.visibility = VISIBLE
+            for (filter in filters) {
+                filterRow.addView(ui.text(filter.label, 13f) { filter.onClick() }.apply {
+                    isSelected = filter.selected
+                    setPadding(ui.dp(12f), ui.dp(2f), ui.dp(12f), ui.dp(2f))
+                    background = ui.pressable(14, if (filter.selected) ui.colors.keyFunctional else ui.colors.keyNormal)
+                }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply {
+                    marginEnd = ui.dp(6f)
+                })
+            }
+        }
         results.removeAllViews()
         for (result in found) {
-            results.addView(ui.text(result.label, if (large) 26f else 14f) { result.onClick() }.apply {
+            val isLarge = result.large || large
+            results.addView(ui.text(result.label, if (isLarge) 26f else 14f) { result.onClick() }.apply {
                 contentDescription = result.description
                 maxLines = 1
-                maxWidth = ui.dp(if (large) 64f else 180f)
+                maxWidth = ui.dp(if (isLarge) 64f else 180f)
                 ellipsize = TextUtils.TruncateAt.END
-                if (!large) background = ui.pressable(14, ui.colors.keyNormal)
-            }, LayoutParams(if (large) ui.dp(52f) else LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply {
-                if (!large) setMargins(ui.dp(4f), ui.dp(6f), ui.dp(4f), ui.dp(6f))
+                if (!isLarge) background = ui.pressable(14, ui.colors.keyNormal)
+            }, LayoutParams(if (isLarge) ui.dp(52f) else LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply {
+                if (!isLarge) setMargins(ui.dp(4f), ui.dp(6f), ui.dp(4f), ui.dp(6f))
             })
         }
         scroller.scrollTo(0, 0)
