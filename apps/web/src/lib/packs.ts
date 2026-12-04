@@ -1,51 +1,43 @@
 import type { PackStore } from "@unsigned/transliterator-wasm";
+import {
+  addLearnedPair,
+  countLearnedPairs,
+  getLearnedPairs,
+  indexTypingInputMethods,
+  languageLabel,
+  resolvePackClosure,
+  type Candidate,
+  type InputStyle,
+  type LearnedMap,
+  type PackIndex,
+  type PackIndexEntry,
+  type PackState,
+} from "@unsigned/pack-client";
 
-/** public/packs/index.json, written by packtool (`packtool build … --platform web`). */
-export interface PackIndex {
-  format_version: number;
-  platform: string;
-  default_input_method: string;
-  packs: PackIndexEntry[];
-}
-
-export interface PackIndexEntry {
-  id: string;
-  kind: string;
-  version: string;
-  name: string;
-  language?: string;
-  script?: string;
-  requires?: { id: string; version: string; optional?: boolean }[];
-  file: string;
-  size: number;
-  sha256: string;
-  removable: boolean;
-}
-
-/** state.json kept by the core: packs the user removed or switched off. */
-export interface PackState {
-  format: string;
-  version: number;
-  removed: string[];
-  disabled: string[];
-}
-
-export interface Candidate {
-  text: string;
-  kind: "word" | "transliteration" | "completion" | "latin";
-}
-
-export type InputStyle = "phonetic" | "latin";
+export {
+  languageLabel,
+  type Candidate,
+  type InputStyle,
+  type PackIndex,
+  type PackIndexEntry,
+  type PackState,
+};
 
 const STATE_KEY = "unsigned-keyboard.pack-state";
 const LEARNED_KEY = "unsigned-keyboard.learned";
-const MAX_LEARNED_PREV = 200;
-const MAX_LEARNED_NEXT = 16;
 
 let indexPromise: Promise<PackIndex> | null = null;
 
 export function packIndex(): Promise<PackIndex> {
-  indexPromise ??= fetch("/packs/index.json").then((r) => r.json());
+  if (!indexPromise) {
+    indexPromise = fetch("/packs/index.json").then((r) => {
+      if (!r.ok) throw new Error(`Pack index fetch failed: ${r.status}`);
+      return r.json() as Promise<PackIndex>;
+    });
+    indexPromise.catch(() => {
+      indexPromise = null;
+    });
+  }
   return indexPromise;
 }
 
@@ -65,8 +57,6 @@ export function saveState(store: PackStore) {
     // Private mode: changes last for this page only.
   }
 }
-
-type LearnedMap = Record<string, Record<string, Record<string, number>>>;
 
 function readLearnedAll(): LearnedMap {
   try {
@@ -88,44 +78,18 @@ function writeLearnedAll(map: LearnedMap) {
 }
 
 export function learnedPairs(methodId: string, previous: string): [string, number][] {
-  const key = previous.trim().toLowerCase();
-  if (!key) return [];
-  const all = readLearnedAll();
-  const next = all[methodId]?.[key];
-  if (!next) return [];
-  return Object.entries(next).filter(([, count]) => typeof count === "number" && count > 0);
+  return getLearnedPairs(readLearnedAll(), methodId, previous);
 }
 
 export function learnedCount(methodId?: string): number {
-  const all = readLearnedAll();
-  const methods = methodId ? [all[methodId] ?? {}] : Object.values(all);
-  let total = 0;
-  for (const prevMap of methods) {
-    for (const nextMap of Object.values(prevMap)) {
-      total += Object.keys(nextMap).length;
-    }
-  }
-  return total;
+  return countLearnedPairs(readLearnedAll(), methodId);
 }
 
 export function recordLearnedPair(methodId: string, previous: string, word: string) {
-  const prev = previous.trim().toLowerCase();
-  const next = word.trim();
-  if (!prev || !next || next.length > 40) return;
   const all = readLearnedAll();
-  const byMethod = (all[methodId] ??= {});
-  const keys = Object.keys(byMethod);
-  if (!byMethod[prev] && keys.length >= MAX_LEARNED_PREV) {
-    delete byMethod[keys[0]];
+  if (addLearnedPair(all, methodId, previous, word)) {
+    writeLearnedAll(all);
   }
-  const followers = (byMethod[prev] ??= {});
-  followers[next] = Math.min(1000, (followers[next] ?? 0) + 1);
-  const followerEntries = Object.entries(followers);
-  if (followerEntries.length > MAX_LEARNED_NEXT) {
-    followerEntries.sort((a, b) => b[1] - a[1]);
-    byMethod[prev] = Object.fromEntries(followerEntries.slice(0, MAX_LEARNED_NEXT));
-  }
-  writeLearnedAll(all);
 }
 
 export function clearLearnedPairs(methodId?: string) {
@@ -142,27 +106,55 @@ export function clearLearnedPairs(methodId?: string) {
   writeLearnedAll(all);
 }
 
-const catalogs = new WeakMap<PackStore, Promise<void>>();
+interface StoreLoadState {
+  loaded: Set<string>;
+  inflight: Map<string, Promise<void>>;
+  lastState: string | null;
+}
 
-/** File IO only: all dependency, version and enabled-state policy is in the core. */
-async function ensureCatalog(store: PackStore): Promise<void> {
-  let pending = catalogs.get(store);
-  if (!pending) {
-    pending = (async () => {
-      const index = await packIndex();
-      const files = await Promise.all(index.packs.map(async (entry) => {
-        const response = await fetch(`/packs/${entry.file}`);
-        if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
-        return { entry, bytes: new Uint8Array(await response.arrayBuffer()) };
-      }));
-      for (const { entry, bytes } of files) store.addBundled(bytes, entry.removable);
-      store.setState(savedState());
-      store.rebuild();
-    })();
-    pending.catch(() => catalogs.delete(store));
-    catalogs.set(store, pending);
+const storeStates = new WeakMap<PackStore, StoreLoadState>();
+
+function getStoreState(store: PackStore): StoreLoadState {
+  let state = storeStates.get(store);
+  if (!state) {
+    state = { loaded: new Set(), inflight: new Map(), lastState: null };
+    storeStates.set(store, state);
   }
-  return pending;
+  return state;
+}
+
+async function loadPackClosure(store: PackStore, targetIds: string[]): Promise<void> {
+  const index = await packIndex();
+  const closure = resolvePackClosure(index, targetIds);
+  const st = getStoreState(store);
+  let addedAny = false;
+
+  await Promise.all(
+    closure.map(async (entry) => {
+      if (st.loaded.has(entry.id)) return;
+      let pending = st.inflight.get(entry.id);
+      if (!pending) {
+        pending = (async () => {
+          const response = await fetch(`/packs/${entry.file}`);
+          if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          store.addBundled(bytes, entry.removable);
+          st.loaded.add(entry.id);
+          addedAny = true;
+        })();
+        st.inflight.set(entry.id, pending);
+        pending.finally(() => st.inflight.delete(entry.id));
+      }
+      await pending;
+    })
+  );
+
+  const state = savedState();
+  if (addedAny || state !== st.lastState) {
+    store.setState(state);
+    store.rebuild();
+    st.lastState = state;
+  }
 }
 
 export function inputMethodStyle(store: PackStore, id: string): InputStyle {
@@ -173,38 +165,17 @@ export function inputMethodStyle(store: PackStore, id: string): InputStyle {
 }
 
 /**
- * Active hardware-keyboard typing methods (phonetic, Romanized Latin, and English);
- * the core decides which installed packs are usable.
+ * Active hardware-keyboard typing methods (phonetic, Romanized Latin, and English),
+ * resolved from packs/index.json + saved state without fetching all pack ZIPs upfront.
  */
-export async function typingInputMethods(store: PackStore): Promise<PackIndexEntry[]> {
-  await ensureCatalog(store);
+export async function typingInputMethods(): Promise<PackIndexEntry[]> {
   const index = await packIndex();
-  const active = new Map<string, InputStyle>();
-  for (const p of JSON.parse(store.list()) as { id: string; kind: string; active: boolean }[]) {
-    if (p.kind !== "input_method" || !p.active) continue;
-    const detail = JSON.parse(store.packJson(p.id)!) as {
-      script?: string;
-      input_method?: { transliteration?: string | null };
-    };
-    if (detail.input_method?.transliteration) {
-      active.set(p.id, "phonetic");
-    } else if (detail.script?.toLowerCase() === "latn") {
-      active.set(p.id, "latin");
-    }
-  }
-  const order = (entry: PackIndexEntry) => {
-    const style = active.get(entry.id);
-    if (style === "phonetic") return 0;
-    if (entry.language === "en") return 2;
-    return 1;
-  };
-  return index.packs
-    .filter((entry) => active.has(entry.id))
-    .sort((a, b) => order(a) - order(b) || a.id.localeCompare(b.id));
+  return indexTypingInputMethods(index, savedState());
 }
 
+/** Lazy-load only the requested pack and its transitive `requires` closure. */
 export async function ensurePack(store: PackStore, id: string): Promise<void> {
-  await ensureCatalog(store);
+  await loadPackClosure(store, [id]);
   const info = JSON.parse(store.list()).find((p: { id: string }) => p.id === id);
   if (!info?.active) throw new Error(info?.problem ?? `Unavailable input method: ${id}`);
 }
@@ -243,21 +214,4 @@ export function nextWords(
 /** Converts typed text word by word with each word's best candidate (see PackStore::convert). */
 export function convertText(store: PackStore, entry: PackIndexEntry, text: string): string {
   return store.convert(entry.id, text);
-}
-
-/** "অসমীয়া · Assamese (Phonetic)" / "অসমীয়া · Assamese (Latin)" / "English". */
-export function languageLabel(entry: PackIndexEntry): string {
-  if (!entry.language) return entry.name;
-  const isLatinVariant = entry.id.endsWith(".latin");
-  const isPhoneticVariant = entry.id.endsWith(".phonetic");
-  const suffix = isPhoneticVariant ? " (Phonetic)" : isLatinVariant ? " (Latin)" : "";
-  try {
-    const native = new Intl.DisplayNames([entry.language], { type: "language" }).of(entry.language);
-    const english = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language);
-    const own = native && native !== english ? native : entry.name;
-    const base = english && own !== english ? `${own} · ${english}` : own;
-    return `${base}${suffix}`;
-  } catch {
-    return `${entry.name}${suffix}`;
-  }
 }

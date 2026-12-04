@@ -12,8 +12,10 @@ const outputDir = path.join(rootDir, "unpacked");
 
 fs.emptyDirSync(outputDir);
 
+const isProd = process.env.NODE_ENV !== "development";
+
 const createWebpackConfig = (browser) => ({
-  mode: "development",
+  mode: isProd ? "production" : "development",
   entry: {
     background: path.join(srcDir, "background.ts"),
     content: path.join(srcDir, "content.tsx"),
@@ -95,16 +97,17 @@ const createWebpackConfig = (browser) => ({
       filename: "globals.css",
     }),
   ],
-  stats: "verbose",
-  devtool: "source-map",
+  stats: "minimal",
+  devtool: isProd ? false : "source-map",
 });
 
 function runWebpack(browser) {
   return new Promise((resolve, reject) => {
     webpack(createWebpackConfig(browser), (err, stats) => {
-      if (err || stats.hasErrors()) {
+      if (err || stats?.hasErrors()) {
+        const msg = err ? err.message : stats.toString({ chunks: false, colors: false });
         console.error(err || stats.toString({ chunks: false, colors: true }));
-        reject(err);
+        reject(err || new Error(`Webpack build failed for ${browser}: ${msg}`));
       } else {
         console.log(stats.toString({ chunks: false, colors: true }));
         resolve();
@@ -159,6 +162,7 @@ async function build() {
     console.log("Build process completed successfully.");
   } catch (error) {
     console.error("Build process failed:", error);
+    process.exit(1);
   }
 }
 

@@ -21,12 +21,9 @@ cp target/release/ibus-engine-unsigned "$PACKAGE_DIR/"
 # Copy packs
 cp -r packs "$PACKAGE_DIR/"
 
-# Copy Python wrappers (IBus + Fcitx5 bridge)
-echo "Copying IBus & Fcitx5 engine wrappers..."
+# Copy Python IBus wrapper
+echo "Copying IBus engine wrapper..."
 cp ibus-engine-unsigned.py "$PACKAGE_DIR/"
-if [ -f fcitx5-engine-unsigned.py ]; then
-  cp fcitx5-engine-unsigned.py "$PACKAGE_DIR/"
-fi
 
 # Copy XML component
 echo "Copying IBus component..."
@@ -119,7 +116,6 @@ EOF
 chmod +x "$PACKAGE_DIR/install.sh"
 chmod +x "$PACKAGE_DIR/uninstall.sh"
 chmod +x "$PACKAGE_DIR/ibus-engine-unsigned.py"
-[ -f "$PACKAGE_DIR/fcitx5-engine-unsigned.py" ] && chmod +x "$PACKAGE_DIR/fcitx5-engine-unsigned.py"
 
 # Create tarball
 echo ""

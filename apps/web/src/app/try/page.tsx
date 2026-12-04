@@ -16,6 +16,8 @@ import {
   recordLearnedPair,
 } from "@/lib/packs";
 
+import { previousTwoWords, previousWordBefore } from "@unsigned/pack-client";
+
 const examples: Record<string, string> = {
   "in.unsigned.input.as.phonetic": "bhaxa",
   "in.unsigned.input.bn.phonetic": "bangla",
@@ -25,22 +27,6 @@ const examples: Record<string, string> = {
   "in.unsigned.input.hi.latin": "namaste",
   "in.unsigned.input.en": "hello",
 };
-
-function lastCommittedWord(text: string): string {
-  const trimmed = text.trimEnd();
-  if (!trimmed) return "";
-  const match = /\S+$/.exec(trimmed);
-  return match ? match[0].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") : "";
-}
-
-function previousTwoWords(text: string): [string, string] | null {
-  const parts = text.trim().split(/\s+/u).filter(Boolean);
-  if (parts.length < 2) return null;
-  const clean = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-  const a = clean(parts[parts.length - 2]);
-  const b = clean(parts[parts.length - 1]);
-  return a && b ? [a, b] : null;
-}
 
 export default function TryPage() {
   const [id, setId] = useState("");
@@ -81,7 +67,7 @@ export default function TryPage() {
       const suggestions = word && !word.includes("`") ? candidates(store, id, word, 6) : [];
       const correction = enableAutocorrect && word && !word.includes("`") ? autocorrect(store, id, word) : undefined;
       const prevSource = style === "phonetic" ? output : input;
-      const prev = endsWithSpace ? lastCommittedWord(prevSource) : "";
+      const prev = endsWithSpace ? previousWordBefore(prevSource) : "";
       const predictions = enableNextWord && prev
         ? nextWords(store, id, prev, incognito ? [] : learnedPairs(id, prev), 6)
         : [];

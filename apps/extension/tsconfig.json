@@ -1,17 +1,17 @@
 {
   "compilerOptions": {
-    "target": "es5",
+    "target": "es2020",
     "module": "esnext",
-    "lib": ["dom", "es2015"],
+    "lib": ["dom", "dom.iterable", "es2020"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "./dist",
-    "rootDir": ".",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@unsigned/pack-client": ["../../packages/pack-client/index.ts"]
     },
     "allowJs": true,
     "moduleResolution": "node",
