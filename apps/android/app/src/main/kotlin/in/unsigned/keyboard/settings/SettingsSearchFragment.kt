@@ -15,8 +15,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.fragment.app.Fragment
-import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.PREF_SECONDARY_LANGUAGE
 import `in`.unsigned.keyboard.PREF_TOOLBAR_ACTIONS
@@ -186,10 +184,4 @@ class SettingsSearchFragment : Fragment() {
             }
         }
     }
-}
-
-/** Kept for PreferenceFragmentCompat sub-pages that still scroll to a preference key. */
-internal fun PreferenceFragmentCompat.scrollToSearchTarget() {
-    val key = arguments?.getString("search_key") ?: return
-    if (findPreference<Preference>(key) != null) scrollToPreference(key)
 }
