@@ -57,6 +57,45 @@ data class KeyboardColorScheme(
             shadow = tokens.getValue("md.sys.color.shadow"),
             border = tokens.getValue("md.sys.color.outline")
         )
+
+        /** Safe built-in fallback if pack loading fails, preventing a crash loop on IME start. */
+        fun fallback(dark: Boolean): KeyboardColorScheme = if (dark) KeyboardColorScheme(
+            keyboardBackground = 0xFF141416.toInt(),
+            keyboardSeparator = 0xFF2E2E34.toInt(),
+            keyNormal = 0xFF26262B.toInt(),
+            keyFunctional = 0xFF1E1E22.toInt(),
+            keyAction = 0xFF3B82F6.toInt(),
+            keyNormalPressed = 0xFF3A3A42.toInt(),
+            keyFunctionalPressed = 0xFF303038.toInt(),
+            keyActionPressed = 0xFF2563EB.toInt(),
+            textPrimary = 0xFFF4F4F5.toInt(),
+            textSecondary = 0xFFA1A1AA.toInt(),
+            textHint = 0xFF71717A.toInt(),
+            textOnPressed = 0xFFFFFFFF.toInt(),
+            textOnAction = 0xFFFFFFFF.toInt(),
+            accentPrimary = 0xFF3B82F6.toInt(),
+            accentSecondary = 0xFF60A5FA.toInt(),
+            shadow = 0x55000000,
+            border = 0xFF3F3F46.toInt(),
+        ) else KeyboardColorScheme(
+            keyboardBackground = 0xFFE8EAED.toInt(),
+            keyboardSeparator = 0xFFC7CBD1.toInt(),
+            keyNormal = 0xFFFFFFFF.toInt(),
+            keyFunctional = 0xFFD5D9DF.toInt(),
+            keyAction = 0xFF1D4ED8.toInt(),
+            keyNormalPressed = 0xFFD8DCE0.toInt(),
+            keyFunctionalPressed = 0xFFBFC5CE.toInt(),
+            keyActionPressed = 0xFF1E40AF.toInt(),
+            textPrimary = 0xFF18181B.toInt(),
+            textSecondary = 0xFF52525B.toInt(),
+            textHint = 0xFF71717A.toInt(),
+            textOnPressed = 0xFF09090B.toInt(),
+            textOnAction = 0xFFFFFFFF.toInt(),
+            accentPrimary = 0xFF1D4ED8.toInt(),
+            accentSecondary = 0xFF2563EB.toInt(),
+            shadow = 0x2E000000,
+            border = 0xFFB8BEC7.toInt(),
+        )
     }
 }
 
@@ -69,8 +108,8 @@ enum class KeyboardTheme {
 
     fun getColorScheme(): KeyboardColorScheme {
         return when (this) {
-            DEFAULT_LIGHT -> checkNotNull(PackRepository.colorScheme(false))
-            DEFAULT_DARK -> checkNotNull(PackRepository.colorScheme(true))
+            DEFAULT_LIGHT -> PackRepository.colorScheme(false) ?: KeyboardColorScheme.fallback(false)
+            DEFAULT_DARK -> PackRepository.colorScheme(true) ?: KeyboardColorScheme.fallback(true)
         }
     }
 

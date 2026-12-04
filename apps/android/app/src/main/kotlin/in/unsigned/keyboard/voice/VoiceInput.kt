@@ -181,17 +181,26 @@ internal class VoiceInput(private val context: Context, private val listener: Li
         }
         if (current.cancelled.get()) {
             samples.fill(0)
-            worker.execute { runCatching { current.load.get() }.getOrNull()?.close() }
+            val loadFuture = current.load
+            if (loadFuture != null && !worker.isShutdown) {
+                runCatching { worker.execute { runCatching { loadFuture.get() }.getOrNull()?.close() } }
+            }
             return
         }
         post(current) { listener.onVoiceState(State.Transcribing) }
-        worker.execute { decode(current, samples, count) }
+        if (worker.isShutdown) {
+            samples.fill(0)
+            return
+        }
+        runCatching { worker.execute { decode(current, samples, count) } }
+            .onFailure { samples.fill(0) }
     }
 
     private fun decode(current: Session, samples: ShortArray, count: Int) {
         var engine: NativeWhisper? = null
         try {
-            engine = current.load.get()
+            val loadFuture = current.load ?: return
+            engine = loadFuture.get()
             val audio = FloatArray(count) { samples[it] / 32768f }
             samples.fill(0)
             if (current.cancelled.get()) return
