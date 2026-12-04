@@ -59,14 +59,14 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
         val net = prefs.getBoolean("registry_access", false)
 
         val learnLine = when {
-            incog -> "Incognito is on: nothing is learned."
-            learn -> "Learning happens on the phone only."
-            else -> "Learning is off."
+            incog -> getString(R.string.privacy_learn_incognito)
+            learn -> getString(R.string.privacy_learn_on_device)
+            else -> getString(R.string.privacy_learn_off)
         }
         val netLine = if (net) {
-            "Registry access is on, used only when you ask."
+            getString(R.string.privacy_net_on)
         } else {
-            "Offline. The keyboard never uses the network."
+            getString(R.string.privacy_net_off)
         }
 
         content.removeAllViews()
@@ -75,7 +75,7 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
                 context,
                 palette,
                 getString(R.string.ui_nav_privacy),
-                "What the keyboard remembers, and when it goes online.",
+                getString(R.string.privacy_subtitle),
             ) { requireActivity().onBackPressedDispatcher.onBackPressed() },
         )
 
@@ -96,15 +96,15 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
                     (layoutParams as LinearLayout.LayoutParams).marginEnd = context.dp(12)
                 })
                 addView(TextView(context).apply {
-                    text = "Your typing stays on this phone"
+                    text = getString(R.string.privacy_promise_title)
                     setTextColor(palette.invertedInk)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                    setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+                    typeface = SettingsTypography.bold(context)
                 })
             })
 
             val bullets = listOf(
-                "No account. Nothing you type is sent anywhere.",
+                getString(R.string.privacy_promise_no_account),
                 learnLine,
                 netLine,
             )
@@ -129,6 +129,7 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
                         text = line
                         setTextColor(palette.invertedInk)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                        typeface = SettingsTypography.body(context)
                         setLineSpacing(0f, 1.25f)
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 })
@@ -136,10 +137,10 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
         })
 
         // TYPING
-        content.addSettingsSection(palette, title = "Typing") {
+        content.addSettingsSection(palette, title = getString(R.string.ui_nav_typing)) {
             toggleRow(
-                label = "Incognito typing",
-                desc = "No suggestions, nothing learned or saved. Password fields are always private.",
+                label = getString(R.string.settings_incognito),
+                desc = getString(R.string.privacy_incognito_desc),
                 checked = incog,
                 tagKey = PREF_INCOGNITO,
             ) { next ->
@@ -147,8 +148,8 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
                 render()
             }
             toggleRow(
-                label = "Learn from my typing",
-                desc = "Remember your words and word pairs. Never in incognito or private fields.",
+                label = getString(R.string.privacy_learning_title),
+                desc = getString(R.string.privacy_learning_desc),
                 checked = learn,
                 dimmed = incog,
                 tagKey = PREF_LEARNING,
@@ -159,41 +160,41 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
         }
 
         // CLIPBOARD
-        content.addSettingsSection(palette, title = "Clipboard") {
+        content.addSettingsSection(palette, title = getString(R.string.privacy_section_clipboard)) {
             toggleRow(
-                label = "Clipboard history",
-                desc = "Keep copied text for 1 hour. Skips anything marked sensitive or copied in private fields.",
+                label = getString(R.string.privacy_clipboard_history),
+                desc = getString(R.string.privacy_clipboard_history_desc),
                 checked = clip,
                 tagKey = "clipboard_history",
             ) { next -> prefs.edit().putBoolean("clipboard_history", next).apply() }
             toggleRow(
-                label = "Suggest what I just copied",
-                desc = "Show text copied in the last minute above the keys",
+                label = getString(R.string.privacy_clipboard_recent),
+                desc = getString(R.string.privacy_clipboard_recent_desc),
                 checked = recent,
                 tagKey = "clipboard_recent_chip",
             ) { next -> prefs.edit().putBoolean("clipboard_recent_chip", next).apply() }
             actionRow(
-                label = "Erase clipboard history",
-                desc = "Deletes every clip, pinned ones too",
+                label = getString(R.string.settings_clipboard_erase),
+                desc = getString(R.string.privacy_clipboard_erase_desc),
                 tagKey = "clipboard_erase",
             ) {
                 MaterialAlertDialogBuilder(context)
                     .setTitle(R.string.settings_clipboard_erase)
-                    .setMessage("Deletes every clip, pinned ones too.")
+                    .setMessage(R.string.privacy_clipboard_erase_confirm)
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(android.R.string.ok) { _, _ ->
                         runCatching { context.clipboardStore().erase() }
-                        Toast.makeText(context, "Clipboard history erased", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.privacy_clipboard_erased, Toast.LENGTH_SHORT).show()
                     }
                     .show()
             }
         }
 
         // NETWORK
-        content.addSettingsSection(palette, title = "Network") {
+        content.addSettingsSection(palette, title = getString(R.string.privacy_section_network)) {
             toggleRow(
-                label = "Pack registry access",
-                desc = "Only used when you browse, download or check for updates. Update checks send pack IDs and versions only.",
+                label = getString(R.string.privacy_registry_access),
+                desc = getString(R.string.privacy_registry_access_desc),
                 checked = net,
                 tagKey = "registry_access",
             ) { next ->
@@ -201,8 +202,7 @@ class PrivacyClipboardSettingsFragment : Fragment(), RefreshableSettings {
                 render()
             }
             noteRow(
-                if (net) "Connected to registry.keyboard.unsigned.in. It never checks on its own."
-                else "Offline. Turning this off cancels any request; installed packs keep working.",
+                getString(if (net) R.string.privacy_registry_note_on else R.string.privacy_registry_note_off),
             )
         }
     }

@@ -70,18 +70,18 @@ class KeysFeedbackSettingsFragment : Fragment(), RefreshableSettings {
                 context,
                 palette,
                 getString(R.string.ui_nav_keys),
-                "How keys feel, sound and respond to gestures.",
+                getString(R.string.keys_subtitle),
             ) { requireActivity().onBackPressedDispatcher.onBackPressed() },
         )
 
         // FEEDBACK
         content.addSettingsSection(
             palette,
-            title = "Feedback",
-            footer = "At 0, strength and volume follow your phone’s settings.",
+            title = getString(R.string.keys_section_feedback),
+            footer = getString(R.string.keys_feedback_footer),
         ) {
             toggleRow(
-                label = "Vibrate on keypress",
+                label = getString(R.string.keys_vibrate),
                 checked = vib,
                 tagKey = "vibration",
             ) { next ->
@@ -89,17 +89,17 @@ class KeysFeedbackSettingsFragment : Fragment(), RefreshableSettings {
                 render()
             }
             sliderRow(
-                label = "Strength",
+                label = getString(R.string.keys_vibrate_strength),
                 min = 0,
                 max = 100,
                 step = 5,
                 value = vibMs,
-                format = { if (it == 0) "System" else "$it ms" },
+                format = { if (it == 0) getString(R.string.keys_system) else getString(R.string.settings_milliseconds, it) },
                 dimmed = !vib,
                 tagKey = PREF_VIBRATION_MS,
             ) { next -> prefs.edit().putInt(PREF_VIBRATION_MS, next).apply() }
             toggleRow(
-                label = "Sound on keypress",
+                label = getString(R.string.keys_sound),
                 checked = snd,
                 tagKey = "sound",
             ) { next ->
@@ -107,38 +107,38 @@ class KeysFeedbackSettingsFragment : Fragment(), RefreshableSettings {
                 render()
             }
             sliderRow(
-                label = "Volume",
+                label = getString(R.string.keys_sound_volume),
                 min = 0,
                 max = 100,
                 step = 10,
                 value = vol,
-                format = { if (it == 0) "System" else "$it%" },
+                format = { if (it == 0) getString(R.string.keys_system) else getString(R.string.settings_percent, it) },
                 dimmed = !snd,
                 tagKey = PREF_SOUND_VOLUME,
             ) { next -> prefs.edit().putInt(PREF_SOUND_VOLUME, next).apply() }
         }
 
         // KEYS
-        content.addSettingsSection(palette, title = "Keys") {
+        content.addSettingsSection(palette, title = getString(R.string.settings_keys)) {
             toggleRow(
-                label = "Key pop-up",
-                desc = "Show a larger copy of the key you press",
+                label = getString(R.string.keys_popup),
+                desc = getString(R.string.settings_key_preview_summary),
                 checked = popup,
                 tagKey = PREF_KEY_PREVIEW,
             ) { next -> prefs.edit().putBoolean(PREF_KEY_PREVIEW, next).apply() }
             toggleRow(
-                label = "Long-press for digits",
-                desc = "Hold the top row for 1–0 when the number row is off",
+                label = getString(R.string.settings_digit_hints),
+                desc = getString(R.string.keys_long_digits_desc),
                 checked = longDigits,
                 tagKey = PREF_DIGIT_HINTS,
             ) { next -> prefs.edit().putBoolean(PREF_DIGIT_HINTS, next).apply() }
             sliderRow(
-                label = "Long-press delay",
+                label = getString(R.string.keys_long_press_delay),
                 min = 100,
                 max = 1000,
                 step = LONG_PRESS_DELAY_STEP_MS,
                 value = delaySteps * LONG_PRESS_DELAY_STEP_MS,
-                format = { "$it ms" },
+                format = { getString(R.string.settings_milliseconds, it) },
                 tagKey = PREF_LONG_PRESS_DELAY,
             ) { nextMs ->
                 prefs.edit().putInt(PREF_LONG_PRESS_DELAY, (nextMs / LONG_PRESS_DELAY_STEP_MS).coerceIn(2, 20)).apply()
@@ -146,22 +146,22 @@ class KeysFeedbackSettingsFragment : Fragment(), RefreshableSettings {
         }
 
         // GESTURES
-        content.addSettingsSection(palette, title = "Gestures") {
+        content.addSettingsSection(palette, title = getString(R.string.keys_section_gestures)) {
             toggleRow(
-                label = "Swipe left on ⌫",
-                desc = "Select words to delete, release to delete them",
+                label = getString(R.string.keys_gesture_delete),
+                desc = getString(R.string.keys_gesture_delete_desc),
                 checked = delGesture,
                 tagKey = PREF_GESTURE_DELETE,
             ) { next -> prefs.edit().putBoolean(PREF_GESTURE_DELETE, next).apply() }
             toggleRow(
-                label = "Slide on space bar",
-                desc = "Move the cursor",
+                label = getString(R.string.keys_space_cursor),
+                desc = getString(R.string.keys_space_cursor_desc),
                 checked = cursorSlide,
                 tagKey = PREF_SPACE_CURSOR,
             ) { next -> prefs.edit().putBoolean(PREF_SPACE_CURSOR, next).apply() }
             toggleRow(
-                label = "Undo a paste with ⌫",
-                desc = "Right after pasting, one ⌫ removes all of it",
+                label = getString(R.string.keys_paste_undo),
+                desc = getString(R.string.keys_paste_undo_desc),
                 checked = pasteUndo,
                 tagKey = PREF_PASTE_UNDO,
             ) { next -> prefs.edit().putBoolean(PREF_PASTE_UNDO, next).apply() }
@@ -170,20 +170,20 @@ class KeysFeedbackSettingsFragment : Fragment(), RefreshableSettings {
         // PHYSICAL KEYBOARD
         content.addSettingsSection(
             palette,
-            title = "Physical keyboard",
-            footer = "Ctrl, Alt and Meta shortcuts go to the app you’re typing in. Physical typing uses your current style.",
+            title = getString(R.string.hardware_title),
+            footer = getString(R.string.keys_physical_footer),
         ) {
             toggleRow(
-                label = "Keep on-screen keys",
-                desc = "Show them even when a physical keyboard is connected. Off follows Android.",
+                label = getString(R.string.keys_keep_osk),
+                desc = getString(R.string.keys_keep_osk_desc),
                 checked = keepOsk,
                 tagKey = "show_soft_keyboard_hardware",
             ) { next -> prefs.edit().putBoolean("show_soft_keyboard_hardware", next).apply() }
-            kvRow("Next typing style", "Shift + Space", tagKey = "hardware_shortcuts")
-            kvRow("Next style, if Android allows", "Language key")
-            kvRow("Android keyboard picker", "Shift + Language")
-            kvRow("Emoji", "Symbol key")
-            kvRow("Pick a suggestion", "↑ ↓ then Enter")
+            kvRow(getString(R.string.hardware_language), getString(R.string.keys_shortcut_shift_space), tagKey = "hardware_shortcuts")
+            kvRow(getString(R.string.keys_shortcut_next_style_android), getString(R.string.keys_shortcut_language_key))
+            kvRow(getString(R.string.keys_shortcut_picker), getString(R.string.keys_shortcut_shift_language))
+            kvRow(getString(R.string.keys_shortcut_emoji), getString(R.string.keys_shortcut_symbol_key))
+            kvRow(getString(R.string.keys_shortcut_suggestion), getString(R.string.keys_shortcut_arrows_enter))
         }
     }
 }

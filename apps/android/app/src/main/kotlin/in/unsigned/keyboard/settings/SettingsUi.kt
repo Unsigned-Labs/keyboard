@@ -10,12 +10,17 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -24,12 +29,55 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.theme.AppTheme
 import kotlin.math.roundToInt
+
+internal interface RefreshableSettings {
+    fun refresh()
+}
+
+/**
+ * Typography tokens matching design-reference.html (Inter for UI, JetBrains Mono for metrics/code/badges).
+ * Loads res/font/inter_* and res/font/jetbrains_mono_regular if bundled, falling back cleanly to
+ * system sans-serif / sans-serif-medium / monospace when offline font binaries are not bundled.
+ */
+internal object SettingsTypography {
+    @Volatile private var cachedBody: Typeface? = null
+    @Volatile private var cachedMedium: Typeface? = null
+    @Volatile private var cachedBold: Typeface? = null
+    @Volatile private var cachedMono: Typeface? = null
+
+    private fun loadFontOrFallback(context: Context, resName: String, fallback: () -> Typeface): Typeface {
+        val resId = context.resources.getIdentifier(resName, "font", context.packageName)
+        if (resId != 0) {
+            runCatching { ResourcesCompat.getFont(context, resId) }.getOrNull()?.let { return it }
+        }
+        return fallback()
+    }
+
+    fun body(context: Context): Typeface =
+        cachedBody ?: loadFontOrFallback(context, "inter_regular") { Typeface.SANS_SERIF }.also { cachedBody = it }
+
+    fun medium(context: Context): Typeface =
+        cachedMedium ?: loadFontOrFallback(context, "inter_medium") {
+            Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }.also { cachedMedium = it }
+
+    fun bold(context: Context): Typeface =
+        cachedBold ?: loadFontOrFallback(context, "inter_bold") {
+            Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }.also { cachedBold = it }
+
+    fun mono(context: Context): Typeface =
+        cachedMono ?: loadFontOrFallback(context, "jetbrains_mono_regular") {
+            Typeface.MONOSPACE
+        }.also { cachedMono = it }
+}
 
 /** Monochrome palette matching design-reference.html in dark mode and its clean mirror in light mode. */
 internal data class SettingsPalette(
@@ -285,7 +333,7 @@ internal fun createBackHeader(
         text = title
         setTextColor(palette.ink)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f)
-        setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+        typeface = SettingsTypography.bold(context)
         letterSpacing = -0.02f
         setLineSpacing(0f, 1.1f)
         layoutParams = LinearLayout.LayoutParams(
@@ -298,6 +346,7 @@ internal fun createBackHeader(
             text = subtitle
             setTextColor(palette.inkMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = SettingsTypography.body(context)
             setLineSpacing(0f, 1.35f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -495,7 +544,7 @@ internal class SectionBuilder(
             text = format(clamped)
             setTextColor(palette.inkMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.MONOSPACE
+            typeface = SettingsTypography.mono(context)
         }
         val seek = SeekBar(context).apply {
             this.max = steps
@@ -524,7 +573,7 @@ internal class SectionBuilder(
                     text = label
                     setTextColor(palette.ink)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    typeface = SettingsTypography.medium(context)
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = context.dp(12)
                 })
@@ -560,7 +609,7 @@ internal class SectionBuilder(
                     gravity = Gravity.CENTER
                     minHeight = context.dp(40)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+                    typeface = SettingsTypography.bold(context)
                     setTextColor(if (active) palette.invertedInk else palette.ink)
                     background = rippleDrawable(
                         if (active) palette.invertedRipple else palette.ripple,
@@ -584,7 +633,7 @@ internal class SectionBuilder(
                     text = label
                     setTextColor(palette.ink)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    typeface = SettingsTypography.medium(context)
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -615,7 +664,7 @@ internal class SectionBuilder(
                 text = label
                 setTextColor(palette.ink)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+                typeface = SettingsTypography.bold(context)
                 paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
             })
             if (!desc.isNullOrBlank()) {
@@ -652,7 +701,7 @@ internal class SectionBuilder(
                 text = value
                 setTextColor(palette.ink)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                typeface = Typeface.MONOSPACE
+                typeface = SettingsTypography.mono(context)
                 setPadding(context.dp(8), context.dp(5), context.dp(8), context.dp(5))
                 background = roundedDrawable(
                     fill = Color.TRANSPARENT,
@@ -676,6 +725,73 @@ internal class SectionBuilder(
         addRowView(row, false, tagKey)
     }
 
+    fun inputRow(
+        label: String,
+        value: String,
+        hint: String? = null,
+        inputType: Int = InputType.TYPE_CLASS_TEXT,
+        maxLength: Int? = null,
+        monospace: Boolean = false,
+        leadingSwatch: View? = null,
+        tagKey: String? = null,
+        onTextChanged: ((String) -> Unit)? = null,
+    ): EditText {
+        val field = EditText(context).apply {
+            setSingleLine()
+            setText(value)
+            if (!hint.isNullOrBlank()) this.hint = hint
+            contentDescription = label
+            this.inputType = inputType
+            if (maxLength != null) filters = arrayOf(InputFilter.LengthFilter(maxLength))
+            setTextColor(palette.ink)
+            setHintTextColor(palette.inkMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (monospace) 14f else 15f)
+            typeface = if (monospace) SettingsTypography.mono(context) else SettingsTypography.body(context)
+            setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
+            background = roundedDrawable(
+                fill = palette.canvas,
+                radiusPx = context.dpF(10f),
+                strokeColor = palette.borderStrong,
+                strokeWidthPx = context.dp(1),
+            )
+            if (onTextChanged != null) {
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) { onTextChanged(s?.toString().orEmpty()) }
+                })
+            }
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(16), context.dp(12), context.dp(16), context.dp(12))
+            addView(TextView(context).apply {
+                text = label
+                setTextColor(palette.inkMuted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                typeface = if (monospace) SettingsTypography.mono(context) else SettingsTypography.medium(context)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = context.dp(6) }
+            })
+            if (leadingSwatch != null) {
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(leadingSwatch, LinearLayout.LayoutParams(context.dp(32), context.dp(32)).apply {
+                        marginEnd = context.dp(10)
+                    })
+                    addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                })
+            } else {
+                addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+        addRowView(row, false, tagKey)
+        return field
+    }
+
     fun customRow(view: View, dimmed: Boolean = false, tagKey: String? = null) {
         addRowView(view, dimmed, tagKey)
     }
@@ -686,7 +802,7 @@ internal class SectionBuilder(
             text = label
             setTextColor(palette.ink)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = SettingsTypography.medium(context)
             setLineSpacing(0f, 1.15f)
         })
         if (!desc.isNullOrBlank()) {
@@ -694,6 +810,7 @@ internal class SectionBuilder(
                 text = desc
                 setTextColor(palette.inkMuted)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                typeface = SettingsTypography.body(context)
                 setLineSpacing(0f, 1.3f)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -734,7 +851,7 @@ internal fun LinearLayout.addSettingsSection(
             text = title.uppercase()
             setTextColor(palette.inkMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = SettingsTypography.bold(ctx)
             letterSpacing = 0.06f
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -749,6 +866,7 @@ internal fun LinearLayout.addSettingsSection(
             text = footer
             setTextColor(palette.inkMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = SettingsTypography.body(ctx)
             setLineSpacing(0f, 1.35f)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -757,4 +875,50 @@ internal fun LinearLayout.addSettingsSection(
         })
     }
     addView(section)
+}
+
+internal fun createPrimaryButton(
+    context: Context,
+    palette: SettingsPalette,
+    label: String,
+    onClick: () -> Unit,
+): TextView = TextView(context).apply {
+    text = label
+    gravity = Gravity.CENTER
+    minHeight = context.dp(48)
+    setPadding(context.dp(20), context.dp(12), context.dp(20), context.dp(12))
+    setTextColor(palette.invertedInk)
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+    typeface = SettingsTypography.bold(context)
+    background = rippleDrawable(
+        palette.invertedRipple,
+        roundedDrawable(palette.invertedBg, context.dpF(14f)),
+        context.dpF(14f),
+    )
+    isClickable = true
+    isFocusable = true
+    setOnClickListener { onClick() }
+}
+
+internal fun createSecondaryButton(
+    context: Context,
+    palette: SettingsPalette,
+    label: String,
+    onClick: () -> Unit,
+): TextView = TextView(context).apply {
+    text = label
+    gravity = Gravity.CENTER
+    minHeight = context.dp(44)
+    setPadding(context.dp(16), context.dp(10), context.dp(16), context.dp(10))
+    setTextColor(palette.ink)
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+    typeface = SettingsTypography.medium(context)
+    background = rippleDrawable(
+        palette.ripple,
+        roundedDrawable(palette.surface, context.dpF(14f), palette.borderStrong, context.dp(1)),
+        context.dpF(14f),
+    )
+    isClickable = true
+    isFocusable = true
+    setOnClickListener { onClick() }
 }

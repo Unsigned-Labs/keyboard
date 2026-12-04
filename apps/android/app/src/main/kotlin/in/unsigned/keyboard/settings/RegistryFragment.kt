@@ -11,6 +11,7 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import `in`.unsigned.keyboard.BuildConfig
+import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.registry.CatalogSignature
 import `in`.unsigned.keyboard.registry.RegistryClient
@@ -35,14 +36,14 @@ class RegistryFragment : PreferenceFragmentCompat() {
     private var allPacks = emptyList<RegistryPack>()
     private var packs = emptyList<RegistryPack>()
     private var filter = ""
-    private var status = "Offline until you choose to connect. No automatic checks."
+    private var status: String? = null
     private val enabled get() = prefs.getBoolean(CONSENT, false)
     private val origin get() = BuildConfig.REGISTRY_TEST_URL.ifEmpty { RegistryClient.DEFAULT_BASE }
     /** Voice and translation settings open this page for their model kind only. */
     private val kindFilter get() = arguments?.getString(ARG_KIND)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
-        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), "Pack registry", "Optional downloads and update checks.")
+        wrapPreferenceScreenWithHeader(super.onCreateView(inflater, container, savedInstanceState), getString(R.string.registry_title), getString(R.string.registry_subtitle))
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
@@ -60,27 +61,27 @@ class RegistryFragment : PreferenceFragmentCompat() {
         if (context == null) return
         preferenceScreen.removeAll()
         preferenceScreen.addPreference(SwitchPreferenceCompat(requireContext()).apply {
-            key = CONSENT; title = "Allow pack registry access"
-            summary = "Off by default. Only Browse, Check updates, and downloads fetch static files (catalog.json and pack ZIPs). Update checks compare versions locally on this device — your installed pack list is never uploaded. Turning off cancels requests; installed packs keep working offline."
+            key = CONSENT; title = getString(R.string.registry_allow_title)
+            summary = getString(R.string.registry_allow_summary)
             isIconSpaceReserved = false
             setOnPreferenceChangeListener { _, value ->
                 prefs.edit().putBoolean(CONSENT, value as Boolean).apply()
-                if (!value) { cancel(); allPacks = emptyList(); packs = emptyList(); status = "Registry access off. Installed packs are unchanged." }
+                if (!value) { cancel(); allPacks = emptyList(); packs = emptyList(); status = getString(R.string.registry_status_off) }
                 render(); false
             }
             isChecked = enabled
         })
-        preferenceScreen.addPreference(row("Registry", origin + "\nCatalog signed by Unsigned Labs (${CatalogSignature.UNSIGNED_REGISTRY_NPUB_SHORT}) via Nostr kind 30078 and verified on this device."))
-        preferenceScreen.addPreference(row("Status", status).apply { key = "registry_progress" })
+        preferenceScreen.addPreference(row(getString(R.string.registry_row_registry), getString(R.string.registry_origin_desc, origin, CatalogSignature.UNSIGNED_REGISTRY_NPUB_SHORT)))
+        preferenceScreen.addPreference(row(getString(R.string.registry_row_status), status ?: getString(R.string.registry_status_initial)).apply { key = "registry_progress" })
         if (!enabled) return
         if (job?.isActive == true) {
-            preferenceScreen.addPreference(row("Cancel", "Stop this request; do not install partial downloads") { cancel(); status = "Cancelled. Tap Browse or Check updates to retry."; render() })
+            preferenceScreen.addPreference(row(getString(R.string.registry_cancel_title), getString(R.string.registry_cancel_desc)) { cancel(); status = getString(R.string.registry_status_cancelled); render() })
             return
         }
-        preferenceScreen.addPreference(row("Browse packs", "Fetch static catalog now") { browse() })
-        preferenceScreen.addPreference(row("Check updates", "Fetch catalog and compare installed versions locally") { updates() })
+        preferenceScreen.addPreference(row(getString(R.string.registry_browse_title), getString(R.string.registry_browse_desc)) { browse() })
+        preferenceScreen.addPreference(row(getString(R.string.registry_updates_title), getString(R.string.registry_updates_desc)) { updates() })
         preferenceScreen.addPreference(EditTextPreference(requireContext()).apply {
-            key = "registry_filter"; title = "Search catalog"; dialogTitle = "Search catalog"; summary = filter.ifEmpty { "Filter downloaded catalog locally by name, ID or language" }
+            key = "registry_filter"; title = getString(R.string.registry_search_title); dialogTitle = getString(R.string.registry_search_title); summary = filter.ifEmpty { getString(R.string.registry_search_summary) }
             isPersistent = false; text = filter; isIconSpaceReserved = false
             setOnPreferenceChangeListener { _, value -> filter = value.toString().take(128); render(); true }
         })
@@ -90,21 +91,21 @@ class RegistryFragment : PreferenceFragmentCompat() {
             if (pack.modelPack) {
                 val version = models[pack.id]
                 val state = when {
-                    version == null -> "Available"
-                    version == pack.version -> "Current version ${pack.version}"
-                    else -> "Installed $version · registry ${pack.version}"
+                    version == null -> getString(R.string.registry_state_available)
+                    version == pack.version -> getString(R.string.registry_state_current, pack.version)
+                    else -> getString(R.string.registry_state_update, version, pack.version)
                 }
-                preferenceScreen.addPreference(row(pack.name, "$state · ${modelLabel(pack)} · ${pack.languages.joinToString()}\n${pack.license} · ${pack.size / (1024 * 1024)} MiB") { details(pack) })
+                preferenceScreen.addPreference(row(pack.name, getString(R.string.registry_model_row_summary, state, modelLabel(pack), pack.languages.joinToString(), pack.license, pack.size / (1024 * 1024))) { details(pack) })
                 continue
             }
             val current = installed[pack.id]
             val state = when {
-                current == null -> "Available"
-                current.removed -> "Removed locally · restore in Language resources"
-                current.version == pack.version -> "Current version ${pack.version}"
-                else -> "Installed ${current.version} · registry ${pack.version}"
-            } + if (current?.disabled == true) " · disabled" else ""
-            preferenceScreen.addPreference(row(pack.name, "$state · ${pack.kind}\n${pack.license} · ${pack.size} bytes") { details(pack) })
+                current == null -> getString(R.string.registry_state_available)
+                current.removed -> getString(R.string.registry_state_removed)
+                current.version == pack.version -> getString(R.string.registry_state_current, pack.version)
+                else -> getString(R.string.registry_state_update, current.version, pack.version)
+            } + if (current?.disabled == true) getString(R.string.registry_state_disabled_suffix) else ""
+            preferenceScreen.addPreference(row(pack.name, getString(R.string.registry_pack_row_summary, state, pack.kind, pack.license, pack.size)) { details(pack) })
         }
     }
 
@@ -118,27 +119,28 @@ class RegistryFragment : PreferenceFragmentCompat() {
 
     private fun <T> request(work: (RegistryClient) -> T, success: (T) -> Unit, retry: () -> Unit) {
         cancel()
+        val errOff = getString(R.string.registry_err_off)
         val transport = RegistryClient(origin, BuildConfig.DEBUG && BuildConfig.REGISTRY_TEST_URL.isNotEmpty()) { enabled }
         client = transport
         job = lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { work(transport) }
-                ensureActive(); check(enabled) { "Registry access is off" }
-                status = "Request complete. No background checks."
+                ensureActive(); check(enabled) { errOff }
+                status = getString(R.string.registry_status_complete)
                 job = null; client = null
                 success(result)
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                status = "Request failed: ${error.message}"
+                status = getString(R.string.registry_status_failed, error.message ?: getString(R.string.registry_err_unavailable))
                 job = null; client = null
                 render()
-                if (isAdded && enabled) MaterialAlertDialogBuilder(requireContext()).setTitle("Registry request failed")
-                    .setMessage(error.message ?: "Unavailable")
-                    .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Retry") { _, _ -> retry() }.show()
+                if (isAdded && enabled) MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.registry_dialog_failed_title)
+                    .setMessage(error.message ?: getString(R.string.registry_err_unavailable))
+                    .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.registry_retry) { _, _ -> retry() }.show()
             }
             finally { if (client === transport) { client = null; job = null } }
         }
-        status = "Connecting…"; render()
+        status = getString(R.string.registry_status_connecting); render()
     }
 
     private fun browse() = request({ transport ->
@@ -150,7 +152,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
     }, { (catalog, latest) ->
         allPacks = catalog
         packs = latest
-        status = "${latest.size} verified catalog packs. Search filters locally."
+        status = getString(R.string.registry_status_browse_done, latest.size)
         render()
     }, ::browse)
 
@@ -170,7 +172,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
         }, { (catalog, found, message) ->
             allPacks = catalog
             packs = found
-            status = "Update check: ${message.ifEmpty { "no installed packs" }}. Tap a pack for an explicit download."
+            status = getString(R.string.registry_status_updates_done, message.ifEmpty { getString(R.string.registry_no_installed_packs) })
             render()
         }, ::updates)
     }
@@ -181,64 +183,87 @@ class RegistryFragment : PreferenceFragmentCompat() {
             return
         }
         val current = PackRepository.packs().firstOrNull { it.id == pack.id }
-        val message = "${pack.id}\nVersion ${pack.version} · ${pack.kind}\nLanguages: ${pack.languages.joinToString().ifEmpty { "neutral" }}\n${pack.size} bytes\nSHA-256: ${pack.hash}\n\nLicence: ${pack.license}\n${pack.attribution}\n\nDependencies:\n${pack.dependencies.joinToString("\n").ifEmpty { "None" }}\n\nInstalled: ${current?.version ?: "not installed"}. Enable/disable remains in Language resources."
+        val message = getString(
+            R.string.registry_pack_details,
+            pack.id,
+            pack.version,
+            pack.kind,
+            pack.languages.joinToString().ifEmpty { getString(R.string.registry_neutral_lang) },
+            pack.size,
+            pack.hash,
+            pack.license,
+            pack.attribution,
+            pack.dependencies.joinToString("\n").ifEmpty { getString(R.string.registry_none) },
+            current?.version ?: getString(R.string.registry_not_installed),
+        )
         val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(pack.name).setMessage(message)
             .setNegativeButton(android.R.string.cancel, null)
         if (current?.removed == true) {
-            dialog.setPositiveButton("Restore included pack") { _, _ ->
-                PackRepository.restore(requireContext(), pack.id).onSuccess { status = "Restored included ${current.name} ${current.version}. Check updates explicitly for newer versions." }
+            dialog.setPositiveButton(R.string.registry_restore_included) { _, _ ->
+                PackRepository.restore(requireContext(), pack.id).onSuccess { status = getString(R.string.registry_status_restored, current.name, current.version) }
                     .onFailure { status = it.message.orEmpty() }
                 render()
             }
-        } else dialog.setPositiveButton("Download / install") { _, _ -> prepare(pack) }
-        if (current?.removable == true && !current.removed) dialog.setNeutralButton("Remove") { _, _ ->
+        } else dialog.setPositiveButton(R.string.registry_download_install) { _, _ -> prepare(pack) }
+        if (current?.removable == true && !current.removed) dialog.setNeutralButton(R.string.registry_remove) { _, _ ->
             PackRepository.remove(requireContext(), pack.id).onFailure { error -> status = error.message.orEmpty() }
             render()
         }
         dialog.show()
     }
 
-    private fun prepare(pack: RegistryPack): Unit = request({ transport ->
-        val catalog = allPacks.ifEmpty { transport.fetchCatalog() }
-        val installed = PackRepository.packs().associateBy { it.id }
-        val resolved = RegistryPack.resolveInstallPlan(pack, catalog).onEach { dep ->
-            check(installed[dep.id]?.let { old -> old.removed && old.version == dep.version } != true) { "Restore ${dep.id} in Language resources before installing this group" }
-        }.filter { it.id == pack.id || installed[it.id]?.let { old -> old.removed || old.version != it.version } != false }
-        require(resolved.sumOf { p -> p.size.toLong() } <= RegistryClient.MAX_BYTES - 65536) { "Pack group exceeds 32 MiB; install dependencies separately" }
-        catalog to resolved
-    }, { (catalog, plan) ->
-        allPacks = catalog
-        render()
-        MaterialAlertDialogBuilder(requireContext()).setTitle("Confirm pack download")
-            .setMessage(plan.joinToString("\n\n") { "${it.name}\n${it.id} ${it.version} · ${it.size} bytes\n${it.license}\n${it.attribution}" } + "\n\nInstall these packs together, including dependencies. This may replace installed content, including changed content with the same version. Disabled packs stay disabled. SHA-256 is integrity, not authenticated authorship.")
-            .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Download and install") { _, _ -> download(plan) }.show()
-    }, { prepare(pack) })
-
-    private fun download(plan: List<RegistryPack>): Unit = request({ transport ->
-        val output = ByteArrayOutputStream()
-        ZipOutputStream(output).use { zip ->
-            for ((index, pack) in plan.withIndex()) {
-                var percent = -1
-                val bytes = transport.download(pack.hash, pack.size) { done ->
-                    val next = (done.toLong() * 100 / pack.size).toInt()
-                    if (next != percent) {
-                        percent = next
-                        activity?.runOnUiThread { if (client === transport) { status = "Downloading ${index + 1}/${plan.size}: ${pack.name} $next%"; findPreference<Preference>("registry_progress")?.summary = status } }
-                    }
-                }
-                zip.putNextEntry(ZipEntry("${pack.id}.zip")); zip.write(bytes); zip.closeEntry()
+    private fun prepare(pack: RegistryPack) {
+        val appCtx = requireContext().applicationContext
+        val errTooLarge = getString(R.string.registry_err_group_too_large)
+        request({ transport ->
+            val catalog = allPacks.ifEmpty { transport.fetchCatalog() }
+            val installed = PackRepository.packs().associateBy { it.id }
+            val resolved = RegistryPack.resolveInstallPlan(pack, catalog).onEach { dep ->
+                check(installed[dep.id]?.let { old -> old.removed && old.version == dep.version } != true) { appCtx.getString(R.string.registry_err_restore_dep, dep.id) }
+            }.filter { it.id == pack.id || installed[it.id]?.let { old -> old.removed || old.version != it.version } != false }
+            require(resolved.sumOf { p -> p.size.toLong() } <= RegistryClient.MAX_BYTES - 65536) { errTooLarge }
+            catalog to resolved
+        }, { (catalog, plan) ->
+            allPacks = catalog
+            render()
+            val items = plan.joinToString("\n\n") {
+                getString(R.string.registry_confirm_item, it.name, it.id, it.version, it.size, it.license, it.attribution)
             }
-        }
-        PackRepository.planImport(requireContext(), output.toByteArray()).also { proposed ->
-            require(proposed.packs.map { it.id to it.version }.toSet() == plan.map { it.id to it.version }.toSet()) { "Downloaded pack identity/version differs from catalog" }
-        }
-    }, { import ->
-        // The verified whole group is validated before the durable, rollback-capable install.
-        check(enabled)
-        PackRepository.install(requireContext(), import, confirmed = true).getOrThrow()
-        status = "Installed ${import.packs.joinToString { it.name + " " + it.version }}. Packs work offline."
-        render()
-    }, { download(plan) })
+            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.registry_confirm_title)
+                .setMessage(items + getString(R.string.registry_confirm_footer))
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.registry_download_and_install) { _, _ -> download(plan) }.show()
+        }, { prepare(pack) })
+    }
+
+    private fun download(plan: List<RegistryPack>) {
+        val appCtx = requireContext().applicationContext
+        val errMismatch = getString(R.string.registry_err_identity_mismatch)
+        request({ transport ->
+            val output = ByteArrayOutputStream()
+            ZipOutputStream(output).use { zip ->
+                for ((index, pack) in plan.withIndex()) {
+                    var percent = -1
+                    val bytes = transport.download(pack.hash, pack.size) { done ->
+                        val next = (done.toLong() * 100 / pack.size).toInt()
+                        if (next != percent) {
+                            percent = next
+                            activity?.runOnUiThread { if (isAdded && client === transport) { status = getString(R.string.registry_downloading_pack, index + 1, plan.size, pack.name, next); findPreference<Preference>("registry_progress")?.summary = status } }
+                        }
+                    }
+                    zip.putNextEntry(ZipEntry("${pack.id}.zip")); zip.write(bytes); zip.closeEntry()
+                }
+            }
+            PackRepository.planImport(appCtx, output.toByteArray()).also { proposed ->
+                require(proposed.packs.map { it.id to it.version }.toSet() == plan.map { it.id to it.version }.toSet()) { errMismatch }
+            }
+        }, { import ->
+            // The verified whole group is validated before the durable, rollback-capable install.
+            check(enabled)
+            PackRepository.install(requireContext(), import, confirmed = true).getOrThrow()
+            status = getString(R.string.registry_status_installed, import.packs.joinToString { it.name + " " + it.version })
+            render()
+        }, { download(plan) })
+    }
 
     /** Installed voice and translation models: id -> version. */
     private fun installedModels(): Map<String, String> {
@@ -247,18 +272,31 @@ class RegistryFragment : PreferenceFragmentCompat() {
             TranslationModels.installed(context).associate { it.id to it.version }
     }
 
-    private fun modelLabel(pack: RegistryPack) = if (pack.voiceModel) "voice model" else "translation model"
+    private fun modelLabel(pack: RegistryPack) = getString(if (pack.voiceModel) R.string.registry_kind_voice else R.string.registry_kind_translation)
 
     private fun modelDetails(pack: RegistryPack) {
-        require(pack.install == listOf(pack.id to pack.version)) { "Models cannot depend on other packs" }
+        require(pack.install == listOf(pack.id to pack.version)) { getString(R.string.registry_err_model_deps) }
         val current = installedModels()[pack.id]
-        val privacy = if (pack.voiceModel) "Speech is recognised on this device; audio is never uploaded."
-            else "Text is translated on this device; it is never uploaded."
+        val privacy = getString(if (pack.voiceModel) R.string.registry_privacy_voice else R.string.registry_privacy_translation)
+        val sizeMib = pack.size / (1024 * 1024)
         val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle(pack.name)
-            .setMessage("${pack.id}\nVersion ${pack.version} · ${modelLabel(pack)}\nLanguages: ${pack.languages.joinToString()}\n${pack.size / (1024 * 1024)} MiB (${pack.size} bytes)\nSHA-256: ${pack.hash}\n\nLicence: ${pack.license}\n${pack.attribution}\n\nInstalled: ${current ?: "not installed"}. $privacy")
+            .setMessage(getString(
+                R.string.registry_model_details,
+                pack.id,
+                pack.version,
+                modelLabel(pack),
+                pack.languages.joinToString(),
+                sizeMib,
+                pack.size,
+                pack.hash,
+                pack.license,
+                pack.attribution,
+                current ?: getString(R.string.registry_not_installed),
+                privacy,
+            ))
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Download ${pack.size / (1024 * 1024)} MiB") { _, _ -> downloadModel(pack) }
-        if (current != null) dialog.setNeutralButton("Remove") { _, _ ->
+            .setPositiveButton(getString(R.string.registry_download_mib, sizeMib)) { _, _ -> downloadModel(pack) }
+        if (current != null) dialog.setNeutralButton(R.string.registry_remove) { _, _ ->
             if (pack.voiceModel) VoiceModels.remove(requireContext(), pack.id) else TranslationModels.remove(requireContext(), pack.id)
             render()
         }
@@ -268,6 +306,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
     /** Streams the model to app-private storage, then the Rust verifier checks it before it is used. */
     private fun downloadModel(pack: RegistryPack) {
         val context = requireContext().applicationContext
+        val errOff = getString(R.string.registry_err_off)
         val voice = pack.voiceModel
         request({ transport ->
             if (voice) VoiceModels.clearTemp(context) else TranslationModels.clearTemp(context)
@@ -277,10 +316,10 @@ class RegistryFragment : PreferenceFragmentCompat() {
                 val next = (done.toLong() * 100 / pack.size).toInt()
                 if (next != percent) {
                     percent = next
-                    activity?.runOnUiThread { if (client === transport) { status = "Downloading ${pack.name} $next%"; findPreference<Preference>("registry_progress")?.summary = status } }
+                    activity?.runOnUiThread { if (isAdded && client === transport) { status = getString(R.string.registry_downloading_model, pack.name, next); findPreference<Preference>("registry_progress")?.summary = status } }
                 }
             }
-            check(enabled) { "Registry access is off" }
+            check(enabled) { errOff }
             if (voice) {
                 VoiceModels.install(context, target, pack.id, pack.version).let { it.id to "${it.name} ${it.version}" }
             } else {
@@ -288,7 +327,7 @@ class RegistryFragment : PreferenceFragmentCompat() {
             }
         }, { (id, label) ->
             if (voice && prefs.getString(VoiceModels.PREF_MODEL, null) == null) prefs.edit().putString(VoiceModels.PREF_MODEL, id).apply()
-            status = "Installed ${modelLabel(pack)} $label. Works offline."
+            status = getString(R.string.registry_status_model_installed, modelLabel(pack), label)
             render()
         }, { downloadModel(pack) })
     }

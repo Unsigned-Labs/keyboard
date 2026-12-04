@@ -1,7 +1,6 @@
 package `in`.unsigned.keyboard.settings
 
 import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -79,7 +78,7 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
         val selectedThemeId = prefs.getString("keyboard_theme", null)
         val selectedThemeName = PackRepository.packs()
             .firstOrNull { it.kind == "theme" && it.active && it.id == selectedThemeId }
-            ?.name ?: "Default"
+            ?.name ?: getString(R.string.look_theme_default)
 
         content.removeAllViews()
         content.addView(
@@ -87,7 +86,7 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
                 context,
                 palette,
                 getString(R.string.ui_nav_look),
-                "Changes show in the preview as you make them.",
+                getString(R.string.look_subtitle),
             ) { requireActivity().onBackPressedDispatcher.onBackPressed() },
         )
 
@@ -104,6 +103,7 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
         val summaryLabel = TextView(context).apply {
             setTextColor(palette.inkMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = SettingsTypography.body(context)
         }
         previewSummaryView = summaryLabel
         previewCard.addView(LinearLayout(context).apply {
@@ -111,10 +111,10 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(14))
             addView(TextView(context).apply {
-                text = "PREVIEW"
+                text = getString(R.string.look_preview_header)
                 setTextColor(palette.inkMuted)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+                typeface = SettingsTypography.bold(context)
                 letterSpacing = 0.06f
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(summaryLabel)
@@ -138,10 +138,10 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
             ).apply { setMargins(context.dp(16), context.dp(28), context.dp(16), 0) }
         }
         modesSection.addView(TextView(context).apply {
-            text = "LAYOUT"
+            text = getString(R.string.look_section_layout)
             setTextColor(palette.inkMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = SettingsTypography.bold(context)
             letterSpacing = 0.06f
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -149,11 +149,11 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
             ).apply { setMargins(context.dp(4), 0, context.dp(4), context.dp(8)) }
         })
         val modeItems = listOf(
-            "FULL" to "Full",
-            "LEFT" to "Left hand",
-            "RIGHT" to "Right hand",
-            "SPLIT" to "Split",
-            "FLOATING" to "Floating",
+            "FULL" to getString(R.string.look_mode_full),
+            "LEFT" to getString(R.string.look_mode_left),
+            "RIGHT" to getString(R.string.look_mode_right),
+            "SPLIT" to getString(R.string.look_mode_split),
+            "FLOATING" to getString(R.string.look_mode_floating),
         )
         for (rowModes in modeItems.chunked(3)) {
             val rowView = LinearLayout(context).apply {
@@ -184,28 +184,35 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
         // THEME section
         content.addSettingsSection(
             palette,
-            title = "Theme",
-            footer = "Applies to the keyboard and to these settings.",
+            title = getString(R.string.look_section_theme),
+            footer = getString(R.string.look_theme_footer),
         ) {
             segmentedRow(
-                options = listOf("SYSTEM" to "System", "DEFAULT_LIGHT" to "Light", "DEFAULT_DARK" to "Dark"),
+                options = listOf(
+                    "SYSTEM" to getString(R.string.look_theme_system),
+                    "DEFAULT_LIGHT" to getString(R.string.look_theme_light),
+                    "DEFAULT_DARK" to getString(R.string.look_theme_dark),
+                ),
                 selectedValue = themeCode,
                 tagKey = AppTheme.PREF_KEY,
             ) { next ->
                 prefs.edit().putString(AppTheme.PREF_KEY, next).apply()
             }
             navRow(
-                label = "Keyboard themes",
-                desc = "Colours from your packs",
+                label = getString(R.string.look_keyboard_themes),
+                desc = getString(R.string.look_keyboard_themes_desc),
                 value = selectedThemeName,
                 tagKey = "keyboard_themes",
             ) { activity?.showThemes() }
         }
 
         // SIZE section
-        content.addSettingsSection(palette, title = "Size") {
+        content.addSettingsSection(palette, title = getString(R.string.look_section_size)) {
             segmentedRow(
-                options = listOf("Portrait" to "Portrait", "Landscape" to "Landscape"),
+                options = listOf(
+                    "Portrait" to getString(R.string.look_orientation_portrait),
+                    "Landscape" to getString(R.string.look_orientation_landscape),
+                ),
                 selectedValue = orientationTab,
             ) { next ->
                 orientationTab = next
@@ -213,12 +220,12 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
             }
             if (orientationTab == "Portrait") {
                 sliderRow(
-                    label = "Key height",
+                    label = getString(R.string.look_key_height),
                     min = 70,
                     max = 150,
                     step = 5,
                     value = keyHeightPortrait,
-                    format = { "$it%" },
+                    format = { getString(R.string.look_percent, it) },
                     tagKey = "height_portrait",
                 ) { next ->
                     prefs.edit().putInt("height_portrait", next).apply()
@@ -226,12 +233,12 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
                 }
             } else {
                 sliderRow(
-                    label = "Key height",
+                    label = getString(R.string.look_key_height),
                     min = 70,
                     max = 150,
                     step = 5,
                     value = keyHeightLandscape,
-                    format = { "$it%" },
+                    format = { getString(R.string.look_percent, it) },
                     tagKey = "height_landscape",
                 ) { next ->
                     prefs.edit().putInt("height_landscape", next).apply()
@@ -239,12 +246,12 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
                 }
             }
             sliderRow(
-                label = "Floating width",
+                label = getString(R.string.look_floating_width),
                 min = 50,
                 max = 100,
                 step = 5,
                 value = floatingWidth,
-                format = { "$it%" },
+                format = { getString(R.string.look_percent, it) },
                 dimmed = mode != "FLOATING",
                 tagKey = "floating_width",
             ) { next ->
@@ -254,10 +261,10 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
         }
 
         // EXTRA KEYS section
-        content.addSettingsSection(palette, title = "Extra keys") {
+        content.addSettingsSection(palette, title = getString(R.string.look_section_extra_keys)) {
             toggleRow(
-                label = "Number row",
-                desc = "Digits above the letters",
+                label = getString(R.string.look_number_row),
+                desc = getString(R.string.look_number_row_desc),
                 checked = numberRow,
                 tagKey = PREF_NUMBER_ROW,
             ) { next ->
@@ -265,8 +272,8 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
                 updatePreview(palette)
             }
             toggleRow(
-                label = "Arrow keys",
-                desc = "A row of arrows below the letters",
+                label = getString(R.string.look_arrow_keys),
+                desc = getString(R.string.look_arrow_keys_desc),
                 checked = arrows,
                 tagKey = PREF_ARROW_ROW,
             ) { next ->
@@ -274,8 +281,8 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
                 updatePreview(palette)
             }
             toggleRow(
-                label = "Emoji key",
-                desc = "Next to the space bar",
+                label = getString(R.string.look_emoji_key),
+                desc = getString(R.string.look_emoji_key_desc),
                 checked = emojiKey,
                 tagKey = PREF_EMOJI_KEY,
             ) { next ->
@@ -285,10 +292,10 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
         }
 
         // TOOLBAR section
-        content.addSettingsSection(palette, title = "Toolbar") {
+        content.addSettingsSection(palette, title = getString(R.string.look_section_toolbar)) {
             navRow(
-                label = "Toolbar buttons",
-                desc = "Choose and order the buttons above the keys",
+                label = getString(R.string.look_toolbar_buttons),
+                desc = getString(R.string.look_toolbar_buttons_desc),
                 tagKey = "toolbar_actions_page",
             ) { activity?.showToolbarActions() }
         }
@@ -311,18 +318,18 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
         val emojiKey = prefs.getBoolean(PREF_EMOJI_KEY, true)
 
         val modeLabel = when (mode) {
-            "LEFT" -> "Left hand"
-            "RIGHT" -> "Right hand"
-            "SPLIT" -> "Split"
-            "FLOATING" -> "Floating"
-            else -> "Full"
+            "LEFT" -> getString(R.string.look_mode_left)
+            "RIGHT" -> getString(R.string.look_mode_right)
+            "SPLIT" -> getString(R.string.look_mode_split)
+            "FLOATING" -> getString(R.string.look_mode_floating)
+            else -> getString(R.string.look_mode_full)
         }
         val themeLabel = when (themeCode) {
-            "DEFAULT_LIGHT" -> "Light"
-            "DEFAULT_DARK" -> "Dark"
-            else -> if (isDarkBoard) "System (dark)" else "System (light)"
+            "DEFAULT_LIGHT" -> getString(R.string.look_theme_light)
+            "DEFAULT_DARK" -> getString(R.string.look_theme_dark)
+            else -> getString(if (isDarkBoard) R.string.look_theme_system_dark else R.string.look_theme_system_light)
         }
-        previewSummaryView?.text = "$modeLabel · $themeLabel"
+        previewSummaryView?.text = getString(R.string.look_preview_summary, modeLabel, themeLabel)
 
         val kb = if (isDarkBoard) Color.parseColor("#2B2B2B") else Color.parseColor("#FFFFFF")
         val kf = if (isDarkBoard) Color.parseColor("#FFFFFF") else Color.parseColor("#000000")
@@ -473,7 +480,7 @@ class LookLayoutSettingsFragment : Fragment(), RefreshableSettings {
                 text = label
                 setTextColor(palette.ink)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+                typeface = SettingsTypography.bold(context)
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
