@@ -581,16 +581,15 @@ fn print_help() {
     print!(
         "Unsigned Keyboard — Linux IME & Companion CLI\n\n\
 Commands:\n\
-  unsigned-keyboard doctor                               Diagnose distro, Wayland/X11, IBus/Fcitx5, packs & models\n\
-  unsigned-keyboard setup [--framework auto|ibus|fcitx5] Configure IBus and/or Fcitx5 integration\n\
+  unsigned-keyboard doctor                               Diagnose distro, Wayland/X11, IBus, packs & models\n\
+  unsigned-keyboard setup [--framework auto|ibus]        Configure IBus integration\n\
   unsigned-keyboard packs [list|import|enable|disable|remove|restore]\n\
   unsigned-keyboard settings [show|set <key> <on|off>|clear-learned]\n\
   unsigned-keyboard registry [list [--kind <kind>]|install <pack-id>]\n\
   unsigned-keyboard models [list|remove <id>]\n\
   unsigned-keyboard translate --from <lang> --to <lang> <text>\n\
   unsigned-keyboard transcribe <audio.wav>\n\
-  unsigned-keyboard --ibus-xml                           Print IBus engines XML\n\
-  unsigned-keyboard --fcitx5-conf                        Print Fcitx5 input method configs\n"
+  unsigned-keyboard --ibus-xml                           Print IBus engines XML\n"
     );
 }
 
@@ -633,14 +632,6 @@ fn main() {
         }
         Some("--ibus-xml") => {
             print!("{}", ibus_engines_xml(&load().0));
-            return;
-        }
-        Some("--fcitx5-conf") => {
-            let (engine, _) = load();
-            let methods = input_methods(&engine);
-            for (name, body) in companion::fcitx5_input_methods_conf(&methods) {
-                println!("# {name}\n{body}");
-            }
             return;
         }
         Some("doctor") => Some(Ok(companion::doctor_report(&load().0, &user_dir()))),
@@ -739,10 +730,7 @@ mod tests {
         assert!(!hidden.contains("unsigned"), "incognito must not expose learned words: {hidden}");
         assert!(!learned.get("org.example.input.latin").is_some_and(|m| m.contains_key("secret")));
 
-        // Companion Fcitx5 config generation & doctor diagnostics
-        let fcitx = companion::fcitx5_input_methods_conf(&list);
-        assert!(fcitx.iter().any(|(f, _)| f == "org-example-input-toy.conf"));
-        assert!(fcitx.iter().any(|(f, _)| f == "org-example-input-latin.conf"));
+        // Companion doctor diagnostics
         let tmp_user = std::env::temp_dir().join(format!("unsigned-companion-test-{}", std::process::id()));
         let report = companion::doctor_report(&engine, &tmp_user);
         assert!(report.contains("Unsigned Keyboard · Linux Diagnostics"));

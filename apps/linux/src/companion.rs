@@ -1,4 +1,4 @@
-//! Linux companion CLI: desktop/IME diagnostics (`doctor`), automatic IBus/Fcitx5 setup
+//! Linux companion CLI: desktop/IME diagnostics (`doctor`), automatic IBus setup
 //! (`setup`), signed Nostr kind-30078 registry browsing & verified pack/model downloads
 //! (`registry`), and offline voice/translation model management (`models`, `translate`, `transcribe`).
 
@@ -110,8 +110,6 @@ pub fn doctor_report(engine: &Engine, user_root: &Path) -> String {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".into());
     let has_ibus = command_exists("ibus");
     let ibus_running = process_running("ibus-daemon");
-    let has_fcitx5 = command_exists("fcitx5");
-    let fcitx5_running = process_running("fcitx5");
     let has_py_gi = python_has_gi_ibus();
     let has_curl = command_exists("curl");
     let packs_count = engine.store().list().len();
@@ -128,11 +126,6 @@ pub fn doctor_report(engine: &Engine, user_root: &Path) -> String {
         if ibus_running { "running" } else { "not running" }
     ));
     out.push_str(&format!(
-        "Fcitx5:   {} ({})\n",
-        if has_fcitx5 { "installed" } else { "not found" },
-        if fcitx5_running { "running" } else { "not running" }
-    ));
-    out.push_str(&format!(
         "Python3 GI (IBus): {}\n",
         if has_py_gi { "OK" } else { "missing" }
     ));
@@ -144,21 +137,18 @@ pub fn doctor_report(engine: &Engine, user_root: &Path) -> String {
     out.push_str(&format!("Offline models:    {}\n", models.len()));
 
     let mut hints = Vec::new();
-    if !has_ibus && !has_fcitx5 {
+    if !has_ibus {
         if distro.to_ascii_lowercase().contains("arch") {
-            hints.push("Neither IBus nor Fcitx5 was detected. On Arch/Wayland, install Fcitx5 (`sudo pacman -S fcitx5 fcitx5-configtool`) or IBus (`sudo pacman -S ibus python-gobject`), then re-run `unsigned-keyboard setup`.");
+            hints.push("IBus was not detected. Install IBus (`sudo pacman -S ibus python-gobject`), then re-run `unsigned-keyboard setup`.");
         } else {
-            hints.push("Neither IBus nor Fcitx5 was detected. Install IBus (`sudo apt install ibus python3-gi`) or Fcitx5 (`sudo pacman -S fcitx5 fcitx5-configtool`), then re-run `unsigned-keyboard setup`.");
+            hints.push("IBus was not detected. Install IBus (`sudo apt install ibus python3-gi`), then re-run `unsigned-keyboard setup`.");
         }
     }
-    if desktop.to_ascii_lowercase().contains("hyprland") && !fcitx5_running && !ibus_running {
-        hints.push("Hyprland detected: add `exec-once = fcitx5 -d` (or `ibus-daemon -drx`) to your Hyprland config after installing an IME framework.");
+    if desktop.to_ascii_lowercase().contains("hyprland") && !ibus_running {
+        hints.push("Hyprland detected: add `exec-once = ibus-daemon -drx` to your Hyprland config after installing IBus.");
     }
     if has_ibus && !has_py_gi {
         hints.push("IBus is installed but `python3-gi` (IBus GI bindings) is missing. Install `python3-gi` (Debian/Ubuntu), `python3-gobject` (Fedora), or `python-gobject` (Arch).");
-    }
-    if session.eq_ignore_ascii_case("wayland") && fcitx5_running {
-        hints.push("Wayland + Fcitx5 detected: ensure your compositor/desktop selects Fcitx5 as the Virtual Keyboard (KDE: System Settings -> Virtual Keyboard -> Fcitx 5).");
     }
     if packs_count == 0 {
         hints.push("No packs loaded. Re-run the universal installer or set UNSIGNED_KEYBOARD_PACKS.");
@@ -174,52 +164,23 @@ pub fn doctor_report(engine: &Engine, user_root: &Path) -> String {
     out
 }
 
-pub fn fcitx5_addon_conf() -> String {
-    "[Addon]\nName=Unsigned Keyboard\nCategory=InputMethod\nVersion=1.2.0\nLibrary=unsigned-keyboard\nType=SharedLibrary\nOnDemand=True\nConfigurable=True\n"
-        .to_string()
-}
-
-pub fn fcitx5_input_methods_conf(methods: &[serde_json::Value]) -> Vec<(String, String)> {
-    methods
-        .iter()
-        .filter_map(|m| {
-            let id = m.get("id")?.as_str()?;
-            let name = m.get("name")?.as_str()?;
-            let lang = m.get("language").and_then(|v| v.as_str()).unwrap_or("en");
-            let file_slug = id.replace('.', "-");
-            let body = format!(
-                "[InputMethod]\nName={name} (Unsigned)\nIcon=input-keyboard\nLabel={lang}\nLangCode={lang}\nAddon=unsigned-keyboard\nConfigurable=True\n"
-            );
-            Some((format!("{file_slug}.conf"), body))
-        })
-        .collect()
-}
-
 pub fn setup_framework(
-    methods: &[serde_json::Value],
+    _methods: &[serde_json::Value],
     framework: &str,
     bin_path: &Path,
     wrapper_dir: &Path,
     user_root: &Path,
 ) -> Result<String, String> {
-    let chosen = match framework {
-        "auto" => {
-            if process_running("fcitx5") {
-                "fcitx5"
-            } else if process_running("ibus-daemon") || command_exists("ibus") {
-                "ibus"
-            } else if command_exists("fcitx5") {
-                "fcitx5"
-            } else {
-                "none"
-            }
+    match framework {
+        "auto" | "ibus" => {}
+        "fcitx5" | "both" => {
+            return Err("Fcitx5 is not yet supported on Linux; only IBus is currently supported (`unsigned-keyboard setup --framework ibus`).".into());
         }
-        "ibus" | "fcitx5" | "both" => framework,
-        other => return Err(format!("unknown framework '{other}' (expected auto, ibus, fcitx5, or both)")),
-    };
+        other => return Err(format!("unknown framework '{other}' (expected auto or ibus)")),
+    }
 
-    if chosen == "none" {
-        return Err("Neither IBus nor Fcitx5 is installed on this system. Install IBus (`sudo apt install ibus python3-gi`) or Fcitx5 (`sudo pacman -S fcitx5`), then re-run `unsigned-keyboard setup`.".into());
+    if !process_running("ibus-daemon") && !command_exists("ibus") {
+        return Err("IBus is not installed on this system. Install IBus (`sudo apt install ibus python3-gi` or `sudo pacman -S ibus python-gobject`), then re-run `unsigned-keyboard setup`.".into());
     }
 
     let mut report = String::new();
@@ -227,44 +188,23 @@ pub fn setup_framework(
         .map(PathBuf::from)
         .unwrap_or_else(|| user_root.to_path_buf());
 
-    if chosen == "ibus" || chosen == "both" {
-        let component_dir = home.join(".local/share/ibus/component");
-        fs::create_dir_all(&component_dir).map_err(|e| format!("{}: {e}", component_dir.display()))?;
-        let py = wrapper_dir.join("ibus-engine-unsigned.py");
-        let xml = format!(
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<component>\n    <name>in.unsigned.IBus.Unsigned</name>\n    <description>Unsigned Keyboard Input Method Engine</description>\n    <exec>{} --ibus</exec>\n    <version>1.2.0</version>\n    <author>Unsigned Labs</author>\n    <license>MIT</license>\n    <homepage>https://keyboard.unsigned.in</homepage>\n    <textdomain>ibus-unsigned</textdomain>\n    <engines exec=\"{} --ibus-xml\" />\n</component>\n",
-            py.display(),
-            bin_path.display()
-        );
-        let xml_path = component_dir.join("unsigned.xml");
-        fs::write(&xml_path, xml).map_err(|e| format!("{}: {e}", xml_path.display()))?;
-        report.push_str(&format!("Configured IBus component: {}\n", xml_path.display()));
-        if command_exists("ibus") {
-            let _ = Command::new("ibus").arg("write-cache").status();
-        }
-        if !python_has_gi_ibus() {
-            report.push_str("Note: python3-gi (IBus GObject bindings) is not installed yet — install it before enabling in Keyboard settings.\n");
-        }
+    let component_dir = home.join(".local/share/ibus/component");
+    fs::create_dir_all(&component_dir).map_err(|e| format!("{}: {e}", component_dir.display()))?;
+    let py = wrapper_dir.join("ibus-engine-unsigned.py");
+    let xml = format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<component>\n    <name>in.unsigned.IBus.Unsigned</name>\n    <description>Unsigned Keyboard Input Method Engine</description>\n    <exec>{} --ibus</exec>\n    <version>{}</version>\n    <author>Unsigned Labs</author>\n    <license>MIT</license>\n    <homepage>https://keyboard.unsigned.in</homepage>\n    <textdomain>ibus-unsigned</textdomain>\n    <engines exec=\"{} --ibus-xml\" />\n</component>\n",
+        py.display(),
+        env!("CARGO_PKG_VERSION"),
+        bin_path.display()
+    );
+    let xml_path = component_dir.join("unsigned.xml");
+    fs::write(&xml_path, xml).map_err(|e| format!("{}: {e}", xml_path.display()))?;
+    report.push_str(&format!("Configured IBus component: {}\n", xml_path.display()));
+    if command_exists("ibus") {
+        let _ = Command::new("ibus").arg("write-cache").status();
     }
-
-    if chosen == "fcitx5" || chosen == "both" {
-        let fcitx_base = home.join(".local/share/fcitx5");
-        let addon_dir = fcitx_base.join("addon");
-        let im_dir = fcitx_base.join("inputmethod");
-        fs::create_dir_all(&addon_dir).map_err(|e| format!("{}: {e}", addon_dir.display()))?;
-        fs::create_dir_all(&im_dir).map_err(|e| format!("{}: {e}", im_dir.display()))?;
-        let addon_path = addon_dir.join("unsigned-keyboard.conf");
-        fs::write(&addon_path, fcitx5_addon_conf()).map_err(|e| format!("{}: {e}", addon_path.display()))?;
-        let confs = fcitx5_input_methods_conf(methods);
-        for (fname, content) in &confs {
-            fs::write(im_dir.join(fname), content).map_err(|e| e.to_string())?;
-        }
-        report.push_str(&format!(
-            "Configured Fcitx5 metadata ({} input methods) under {}\n",
-            confs.len(),
-            fcitx_base.display()
-        ));
-        report.push_str("Note: Open `fcitx5-configtool` (or run `fcitx5-remote -r`) to activate Unsigned Keyboard.\n");
+    if !python_has_gi_ibus() {
+        report.push_str("Note: python3-gi (IBus GObject bindings) is not installed yet — install it before enabling in Keyboard settings.\n");
     }
 
     Ok(report)
