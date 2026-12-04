@@ -682,7 +682,7 @@ mod tests {
             .status()
             .unwrap();
         assert!(status.success());
-        let (engine, default) = load_from(&[out.clone()], None, None);
+        let (engine, default) = load_from(std::slice::from_ref(&out), None, None);
         let _ = std::fs::remove_dir_all(&out);
         (engine, default.unwrap_or_default())
     }

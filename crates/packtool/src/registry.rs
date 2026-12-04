@@ -273,7 +273,7 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
             continue; // verified by the streamed model check; no dependencies, not a typing-store pack
         }
         // The exact shared resolver checks payload/dependency kinds, scripts and cross-references too.
-        let mut manager = transliterator::manager::PackManager::new();
+        let mut manager = transliterator::PackManager::new();
         for pack in chosen.values() {
             manager
                 .add_imported(pack.bytes.clone())
