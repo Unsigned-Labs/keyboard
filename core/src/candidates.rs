@@ -89,6 +89,12 @@ fn collapse_repeats(s: &str) -> String {
     out
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum SyllableTail {
+    Other = 0,
+    Consonant = 1,
+}
+
 impl CandidateModel {
     pub fn new(schema: &TransliterationSchema) -> Self {
         let mut entries = Vec::new();
@@ -280,31 +286,42 @@ impl CandidateModel {
             .map(|c| c.to_lowercase().next().unwrap_or(*c))
             .collect();
         let n = raw.len();
-        let mut states: Vec<HashMap<(String, bool), u32>> = vec![HashMap::new(); n + 1];
-        states[0].insert((String::new(), false), 0);
+        let mut states: Vec<HashMap<(String, SyllableTail), u32>> = vec![HashMap::new(); n + 1];
+        states[0].insert((String::new(), SyllableTail::Other), 0);
+        let mut scratch = String::new();
+        let mut ch_buf = [0u8; 4];
 
         for i in 0..n {
-            let mut here: Vec<((String, bool), u32)> =
+            let mut here: Vec<((String, SyllableTail), u32)> =
                 std::mem::take(&mut states[i]).into_iter().collect();
-            if let Some(dict) = dictionary {
-                here.retain(|((text, _), _)| text.is_empty() || dict.has_prefix(text));
-            }
             here.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
             here.truncate(BEAM);
 
             let entries = self.matches(&raw, &lower, i);
-            for ((text, prev_consonant), cost) in here {
-                let mut push = |next: usize, piece: &str, extra: u32, consonant: bool| {
+            for ((text, tail), cost) in here {
+                let prev_consonant = tail == SyllableTail::Consonant;
+                let mut push = |next: usize, piece: &str, suffix: &str, extra: u32, next_tail: SyllableTail| {
                     let total = cost + extra;
-                    if total <= MAX_COST {
-                        let slot = states[next]
-                            .entry((format!("{text}{piece}"), consonant))
-                            .or_insert(u32::MAX);
-                        *slot = (*slot).min(total);
+                    if total > MAX_COST {
+                        return;
                     }
+                    scratch.clear();
+                    scratch.push_str(&text);
+                    scratch.push_str(piece);
+                    scratch.push_str(suffix);
+                    if let Some(dict) = dictionary {
+                        if !scratch.is_empty() && !dict.has_prefix(&scratch) {
+                            return;
+                        }
+                    }
+                    let slot = states[next]
+                        .entry((scratch.clone(), next_tail))
+                        .or_insert(u32::MAX);
+                    *slot = (*slot).min(total);
                 };
                 if entries.is_empty() {
-                    push(i + 1, &raw[i].to_string(), 0, false);
+                    let s = raw[i].encode_utf8(&mut ch_buf);
+                    push(i + 1, s, "", 0, SyllableTail::Other);
                     continue;
                 }
                 for e in &entries {
@@ -312,6 +329,7 @@ impl CandidateModel {
                     let next_is_consonant = self.consonant_at(&raw, &lower, next);
                     for (piece, extra, consonant) in self.emit(e, prev_consonant, next_is_consonant)
                     {
+                        let next_tail = if consonant { SyllableTail::Consonant } else { SyllableTail::Other };
                         // Consuming a typed terminal vowel as an empty inherent sign discards
                         // audible input, just like dropping an inherent vowel between consonants.
                         // In particular, lowercase vowel spellings must still be able to reach
@@ -320,7 +338,7 @@ impl CandidateModel {
                             && matches!(e.category, Category::Vowel | Category::VowelMark) {
                             POINT
                         } else { 0 };
-                        push(next, &piece, e.cost + extra + discarded_final_vowel, consonant);
+                        push(next, &piece, "", e.cost + extra + discarded_final_vowel, next_tail);
                         // An optional sign left out after a written vowel or vowel sign (not the
                         // inherent vowel: `jo` stays জো, not জঁ); the dictionary decides whether
                         // the word has it.
@@ -331,7 +349,7 @@ impl CandidateModel {
                                 // a word it changes the following syllable and is substantially
                                 // less certain; don't give it the terminal-sign discount.
                                 let sign_cost = if next == n { HALF_POINT } else { 2 * POINT };
-                                push(next, &format!("{piece}{sign}"), e.cost + extra + sign_cost, false);
+                                push(next, &piece, sign, e.cost + extra + sign_cost, SyllableTail::Other);
                             }
                         }
                     }
@@ -386,12 +404,13 @@ impl CandidateModel {
             if !readings.iter().any(|(t, _)| t == exact) {
                 readings.push((exact.to_string(), 0));
             }
+            let allow_completions = input.chars().count() >= 2;
             for (text, cost) in &readings {
                 let penalty = COST_WEIGHT * f64::from(*cost);
                 if let Some(count) = dict.count(text) {
                     words.push((text.clone(), (count as f64).ln() - penalty));
                 }
-                if input.chars().count() >= 2 {
+                if allow_completions {
                     for (word, count) in dict.completions(text, limit) {
                         let score = (count as f64).ln() - penalty - COMPLETION_PENALTY;
                         completions.push((word.to_string(), score));

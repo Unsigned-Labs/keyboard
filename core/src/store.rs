@@ -77,17 +77,42 @@ struct Supplement {
     list: WordList,
 }
 
+/// A word list slot: either standalone or merged with active supplements.
+enum WordListSlot {
+    Base(WordList),
+    Augmented { base: WordList, merged: Box<WordList> },
+}
+
+impl WordListSlot {
+    fn active(&self) -> &WordList {
+        match self {
+            Self::Base(w) => w,
+            Self::Augmented { merged, .. } => merged,
+        }
+    }
+
+    fn own(&self) -> &WordList {
+        match self {
+            Self::Base(w) | Self::Augmented { base: w, .. } => w,
+        }
+    }
+
+    fn into_own(self) -> WordList {
+        match self {
+            Self::Base(w) | Self::Augmented { base: w, .. } => w,
+        }
+    }
+}
+
 /// Active packs by id.
 #[derive(Default)]
 pub struct PackStore {
     packs: HashMap<String, Pack>,
     transliterators: HashMap<String, (Transliterator, CandidateModel)>,
-    /// Word lists in use, by id; a list with active supplements is stored merged with them.
-    words: HashMap<String, WordList>,
+    /// Word lists in use, by id; a list with active supplements stores both its base and merged forms.
+    words: HashMap<String, WordListSlot>,
     /// Lists that extend another list, by their own id.
     supplements: HashMap<String, Supplement>,
-    /// The list as its own pack has it, for every list in `words` that is stored merged.
-    unmerged: HashMap<String, WordList>,
     emoji: OnceLock<Option<EmojiIndex>>,
     gestures: OnceLock<HashMap<String, OnceLock<Vec<crate::gesture::GestureWord>>>>,
 }
@@ -103,11 +128,26 @@ impl PackStore {
         Ok(self.insert(Pack::from_zip(bytes)?))
     }
 
+    fn invalidate_caches(&mut self, kind: ResourceKind) {
+        if matches!(kind, ResourceKind::Emoji | ResourceKind::EmojiAnnotations) {
+            self.emoji = OnceLock::new();
+        }
+        if matches!(
+            kind,
+            ResourceKind::InputMethod
+                | ResourceKind::Dictionary
+                | ResourceKind::Transliteration
+                | ResourceKind::KeyboardLayout
+        ) {
+            self.gestures = OnceLock::new();
+        }
+    }
+
     /// Add a parsed pack, replacing one with the same id.
     pub fn insert(&mut self, mut pack: Pack) -> PackInfo {
-        self.gestures = OnceLock::new();
         let info = pack.info();
         self.remove(&info.id);
+        self.invalidate_caches(pack.kind());
         let mut word_list = None;
         match &mut pack.payload {
             Payload::Transliteration(schema) => {
@@ -120,7 +160,7 @@ impl PackStore {
                     .dictionary
                     .as_ref()
                     .filter(|d| d.word_apostrophe == Some(WordApostrophe::Canonical))
-                    .and_then(|_| pack.manifest.script.as_deref())
+                    .and(pack.manifest.script.as_deref())
                     .and_then(crate::unicode::script_from_code);
                 let mut flags: HashMap<String, (bool, bool)> = HashMap::new();
                 for (word, kinds) in &dictionary.flags {
@@ -144,9 +184,6 @@ impl PackStore {
             }
             _ => {}
         }
-        if matches!(pack.kind(), ResourceKind::Emoji | ResourceKind::EmojiAnnotations) {
-            self.emoji = OnceLock::new();
-        }
         let extends = pack.manifest.dictionary.as_ref().and_then(|d| d.extends.clone());
         let (language, script) = (pack.manifest.language.clone(), pack.manifest.script.clone());
         self.packs.insert(info.id.clone(), pack);
@@ -157,7 +194,7 @@ impl PackStore {
                     base
                 }
                 None => {
-                    self.words.insert(info.id.clone(), list);
+                    self.words.insert(info.id.clone(), WordListSlot::Base(list));
                     info.id.clone()
                 }
             };
@@ -178,26 +215,23 @@ impl PackStore {
             .map(|(id, _)| id)
             .collect();
         ids.sort();
-        let Some(own) = self.unmerged.remove(base).or_else(|| self.words.remove(base)) else { return };
+        let Some(slot) = self.words.remove(base) else { return };
+        let own = slot.into_own();
         if ids.is_empty() {
-            self.words.insert(base.to_string(), own);
+            self.words.insert(base.to_string(), WordListSlot::Base(own));
             return;
         }
         let extras: Vec<&WordList> = ids.iter().map(|id| &self.supplements[*id].list).collect();
-        self.words.insert(base.to_string(), own.merged(&extras));
-        self.unmerged.insert(base.to_string(), own);
+        let merged = Box::new(own.merged(&extras));
+        self.words.insert(base.to_string(), WordListSlot::Augmented { base: own, merged });
     }
 
     pub fn remove(&mut self, id: &str) {
-        self.gestures = OnceLock::new();
         if let Some(pack) = self.packs.remove(id) {
-            if matches!(pack.kind(), ResourceKind::Emoji | ResourceKind::EmojiAnnotations) {
-                self.emoji = OnceLock::new();
-            }
+            self.invalidate_caches(pack.kind());
         }
         self.transliterators.remove(id);
         self.words.remove(id);
-        self.unmerged.remove(id);
         if let Some(supplement) = self.supplements.remove(id) {
             self.merge_supplements(&supplement.base);
         }
@@ -209,6 +243,10 @@ impl PackStore {
 
     pub fn get(&self, id: &str) -> Option<&Pack> {
         self.packs.get(id)
+    }
+
+    pub(crate) fn pack_ids(&self) -> Vec<String> {
+        self.packs.keys().cloned().collect()
     }
 
     pub fn list(&self) -> Vec<PackInfo> {
@@ -225,7 +263,7 @@ impl PackStore {
     }
 
     fn word_list(&self, method: &InputMethod) -> Option<&WordList> {
-        method.dictionary.as_deref().and_then(|id| self.words.get(id))
+        method.dictionary.as_deref().and_then(|id| self.words.get(id)).map(WordListSlot::active)
     }
 
     /// Decode using only the active method's installed dictionary and actual visible geometry.
@@ -252,7 +290,7 @@ impl PackStore {
             }
             words
         });
-        crate::gesture::decode(words,request)
+        crate::gesture::decode(words, request)
     }
 
     fn numbering(&self) -> Option<&NumberingData> {
@@ -313,13 +351,15 @@ impl PackStore {
             Payload::Theme(theme) => json!({ "theme": { "appearance": pack.manifest.theme.as_ref().map(|t| t.appearance), "colors": theme.colors, "dimensions": theme.dimensions, "background": theme.background } }),
             Payload::Kaomoji(list) => json!({ "kaomoji": list }),
             Payload::Dictionary(_) => {
-                let own = self.unmerged.get(id).or_else(|| self.words.get(id)).or_else(|| self.supplements.get(id).map(|s| &s.list));
+                let own = self.words.get(id).map(WordListSlot::own).or_else(|| self.supplements.get(id).map(|s| &s.list));
                 json!({ "dictionary": { "words": own?.lookup.len() } })
             }
             _ => json!({}),
         };
-        for (k, v) in body.as_object().expect("object") {
-            value[k] = v.clone();
+        if let Some(obj) = body.as_object() {
+            for (k, v) in obj {
+                value[k] = v.clone();
+            }
         }
         Some(value.to_string())
     }
@@ -331,7 +371,11 @@ impl PackStore {
             .values()
             .filter(|p| p.manifest.theme.as_ref().is_some_and(|t| t.appearance == appearance))
             .collect();
-        themes.sort_by_key(|p| (p.id().starts_with("in.unsigned."), p.id().to_string()));
+        themes.sort_by(|a, b| {
+            a.id().starts_with("in.unsigned.")
+                .cmp(&b.id().starts_with("in.unsigned."))
+                .then_with(|| a.id().cmp(b.id()))
+        });
         themes.first().and_then(|p| match &p.payload {
             Payload::Theme(theme) => Some(theme),
             _ => None,
@@ -341,7 +385,7 @@ impl PackStore {
     /// Kaomoji categories from every kaomoji pack, in id order.
     pub fn kaomoji(&self) -> Vec<&KaomojiCategory> {
         let mut packs: Vec<&Pack> = self.packs.values().filter(|p| p.kind() == ResourceKind::Kaomoji).collect();
-        packs.sort_by_key(|p| p.id().to_string());
+        packs.sort_by(|a, b| a.id().cmp(b.id()));
         packs
             .into_iter()
             .flat_map(|p| match &p.payload {
@@ -473,7 +517,7 @@ impl PackStore {
         crate::spelling::Lexicon {
             words: &list.lookup,
             spellings: list.spellings.as_ref(),
-            secondary: im.secondary_dictionaries.iter().filter_map(|id| self.words.get(id)).map(|l| &l.lookup).collect(),
+            secondary: im.secondary_dictionaries.iter().filter_map(|id| self.words.get(id)).map(|l| &l.active().lookup).collect(),
         }
     }
 
@@ -487,10 +531,11 @@ impl PackStore {
     /// Romanized lists (with a spelling key) are left out: most valid spellings of a romanized
     /// language are not in any list, so marking unlisted ones as typos would mark valid words.
     pub(crate) fn latin_dictionary_for_language(&self, language: &str) -> Option<&Dictionary> {
-        let mut ids: Vec<&String> = self
+        let mut ids: Vec<&str> = self
             .words
             .keys()
-            .filter(|id| self.words[*id].spellings.is_none())
+            .map(String::as_str)
+            .filter(|id| self.words[*id].active().spellings.is_none())
             .filter(|id| {
                 self.packs.get(*id).is_some_and(|p| {
                     p.manifest.script.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Latn"))
@@ -501,8 +546,8 @@ impl PackStore {
             })
             .collect();
         // An imported list before the bundled one, then by id.
-        ids.sort_by_key(|id| (id.starts_with("in.unsigned."), (*id).clone()));
-        ids.first().map(|id| &self.words[*id].lookup)
+        ids.sort_by_key(|id| (id.starts_with("in.unsigned."), *id));
+        ids.first().map(|id| &self.words[*id].active().lookup)
     }
 
     /// Prefix predictions for a Latin dictionary, without correcting or switching styles.

@@ -1,18 +1,20 @@
 //! Word lookups for ranking and completing candidates.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::collections::{BTreeSet, HashMap};
 
 use icu_properties::props::Script;
 
 /// With `canonical` (a word list's `word_apostrophe: canonical`) set to the list's script, an
 /// apostrophe alias between two letters of that script (`’`, `ʼ`) is looked up as the ASCII `'`
 /// the word list uses; quotation marks around a word are left alone.
-pub fn word_lookup_key(canonical: Option<Script>, word: &str) -> String {
+/// Returns `Cow::Borrowed` without allocating on the common path.
+pub fn word_lookup_key_cow(canonical: Option<Script>, word: &str) -> Cow<'_, str> {
     let Some(script) = canonical else {
-        return word.to_string();
+        return Cow::Borrowed(word);
     };
     if !word.contains(['’', 'ʼ']) {
-        return word.to_string();
+        return Cow::Borrowed(word);
     }
     let letter = |c: char| crate::unicode::script(c) == script && c.is_alphabetic();
     let letter_or_mark = |c: char| crate::unicode::script(c) == script && (c.is_alphabetic() || crate::unicode::is_mark(c));
@@ -22,17 +24,22 @@ pub fn word_lookup_key(canonical: Option<Script>, word: &str) -> String {
     while let Some(c) = chars.next() {
         if matches!(c, '\'' | '’' | 'ʼ') {
             if !previous.is_some_and(letter_or_mark) || !chars.peek().copied().is_some_and(letter) {
-                return word.to_string();
+                return Cow::Borrowed(word);
             }
             canonical.push('\'');
         } else if letter_or_mark(c) {
             canonical.push(c);
         } else {
-            return word.to_string();
+            return Cow::Borrowed(word);
         }
         previous = Some(c);
     }
-    canonical
+    Cow::Owned(canonical)
+}
+
+/// Owned version of [`word_lookup_key_cow`] for callers that need a `String`.
+pub fn word_lookup_key(canonical: Option<Script>, word: &str) -> String {
+    word_lookup_key_cow(canonical, word).into_owned()
 }
 
 /// Words sorted by text, so prefix queries are a binary search away.
@@ -59,10 +66,20 @@ impl Dictionary {
     pub fn from_words(words: impl IntoIterator<Item = (String, u64)>) -> Self {
         let mut words: Vec<(String, u64)> = words.into_iter().collect();
         words.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-        words.dedup_by(|a, b| a.0 == b.0);
-        let mut alphabet: Vec<char> = words.iter().flat_map(|(word, _)| word.chars()).collect();
-        alphabet.sort_unstable();
-        alphabet.dedup();
+        words.dedup_by(|later, earlier| {
+            if later.0 == earlier.0 {
+                earlier.1 = earlier.1.saturating_add(later.1);
+                true
+            } else {
+                false
+            }
+        });
+        let alphabet: Vec<char> = words
+            .iter()
+            .flat_map(|(word, _)| word.chars())
+            .collect::<BTreeSet<char>>()
+            .into_iter()
+            .collect();
         Self { words, alphabet }
     }
 
@@ -157,5 +174,17 @@ mod tests {
         assert!(!d.has_prefix("খ"));
         let c: Vec<&str> = d.completions("কথা", 5).into_iter().map(|(w, _)| w).collect();
         assert_eq!(c, ["কথাবোৰ", "কথাটো"]);
+    }
+
+    #[test]
+    fn from_words_merges_duplicate_word_counts() {
+        let d = Dictionary::from_words([
+            ("hello".to_string(), 10),
+            ("world".to_string(), 5),
+            ("hello".to_string(), 7),
+        ]);
+        assert_eq!(d.len(), 2);
+        assert_eq!(d.count("hello"), Some(17));
+        assert_eq!(d.count("world"), Some(5));
     }
 }

@@ -506,8 +506,8 @@ fn moses_tokenize(text: &str) -> Vec<String> {
     // Multi-dots stay together.
     let len = t.len();
     t = regex!(r"\.{2,}")
-        .replace_all(&t.clone(), |c: &regex::Captures| {
-            let m = c.get(0).unwrap();
+        .replace_all(&t, |c: &regex::Captures| {
+            let Some(m) = c.get(0) else { return String::new() };
             let marker = format!(" {}MULTI", "DOT".repeat(m.len()));
             if m.end() < len { marker + " " } else { marker }
         })
@@ -517,11 +517,18 @@ fn moses_tokenize(text: &str) -> Vec<String> {
     t = regex!(r",([^\p{N}])").replace_all(&t, " , $1").into_owned();
     t = regex!(r"(\p{N}),$").replace_all(&t, "$1 , ").into_owned();
     // English apostrophes.
-    let alpha = r"\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}";
-    t = Regex::new(&format!(r"([^{alpha}])'([^{alpha}])")).unwrap().replace_all(&t, "$1 ' $2").into_owned();
-    t = Regex::new(&format!(r"([^{alpha}\p{{N}}])'([{alpha}])")).unwrap().replace_all(&t, "$1 ' $2").into_owned();
-    t = Regex::new(&format!(r"([{alpha}])'([^{alpha}])")).unwrap().replace_all(&t, "$1 ' $2").into_owned();
-    t = Regex::new(&format!(r"([{alpha}])'([{alpha}])")).unwrap().replace_all(&t, "$1 '$2").into_owned();
+    t = regex!(r"([^\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])'([^\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])")
+        .replace_all(&t, "$1 ' $2")
+        .into_owned();
+    t = regex!(r"([^\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}\p{N}])'([\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])")
+        .replace_all(&t, "$1 ' $2")
+        .into_owned();
+    t = regex!(r"([\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])'([^\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])")
+        .replace_all(&t, "$1 ' $2")
+        .into_owned();
+    t = regex!(r"([\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])'([\p{Alphabetic}\x{094D}\x{09CD}\x{093C}\x{09BC}])")
+        .replace_all(&t, "$1 '$2")
+        .into_owned();
     t = regex!(r"(\p{N})'(s)").replace_all(&t, "$1 '$2").into_owned();
     // Periods ending a token, unless an abbreviation.
     let tokens: Vec<String> = t.split_whitespace().map(str::to_string).collect();
@@ -545,50 +552,84 @@ fn moses_tokenize(text: &str) -> Vec<String> {
     t.split_whitespace().map(str::to_string).collect()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QuoteState {
+    Closed,
+    Open,
+}
+
+impl QuoteState {
+    fn toggle(self) -> Self {
+        match self {
+            Self::Closed => Self::Open,
+            Self::Open => Self::Closed,
+        }
+    }
+}
+
+enum TokenClass {
+    PrefixAttach,
+    SuffixAttach,
+    Quote,
+    Word,
+}
+
 /// MosesDetokenizer("en").detokenize.
 fn moses_detokenize(tokens: &[&str]) -> String {
     let tokens: Vec<&str> = tokens.iter().copied().filter(|t| !t.is_empty()).collect();
-    let mut quotes: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut quotes: std::collections::HashMap<String, QuoteState> = std::collections::HashMap::new();
     let mut text = String::new();
     let mut prepend = " ";
     for (i, token) in tokens.iter().enumerate() {
         let token = *token;
-        let currency = token.chars().all(|c| matches!(c, '$' | '£' | '€' | '¥' | '₹' | '¢' | '(' | '[' | '{' | '¿' | '¡'));
-        let punct = token.chars().all(|c| matches!(c, ',' | '.' | '?' | '!' | ':' | ';' | '\\' | '%' | '}' | ']' | ')'));
-        let contraction = i > 0 && token.starts_with('\'') && token.chars().nth(1).is_some_and(is_alpha);
-        let open_quote = token.chars().all(|c| matches!(c, '\'' | '"' | '„' | '“' | '`'));
-        if currency {
-            text.push_str(prepend);
-            text.push_str(token);
-            prepend = "";
-        } else if punct {
-            text.push_str(token);
-            prepend = " ";
-        } else if contraction {
-            text.push_str(token);
-            prepend = " ";
-        } else if open_quote {
-            let key = if token.chars().all(|c| matches!(c, '„' | '“' | '”')) { "\"".to_string() } else { token.to_string() };
-            let count = quotes.entry(key).or_insert(0);
-            if *count % 2 == 0 {
-                if token == "'" && i > 0 && tokens[i - 1].ends_with('s') {
-                    text.push_str(token);
-                    prepend = " ";
-                } else {
-                    text.push_str(prepend);
-                    text.push_str(token);
-                    prepend = "";
-                    *count += 1;
-                }
-            } else {
+        let class = if token.chars().all(|c| matches!(c, '$' | '£' | '€' | '¥' | '₹' | '¢' | '(' | '[' | '{' | '¿' | '¡')) {
+            TokenClass::PrefixAttach
+        } else if token.chars().all(|c| matches!(c, ',' | '.' | '?' | '!' | ':' | ';' | '\\' | '%' | '}' | ']' | ')'))
+            || (i > 0 && token.starts_with('\'') && token.chars().nth(1).is_some_and(is_alpha))
+        {
+            TokenClass::SuffixAttach
+        } else if token.chars().all(|c| matches!(c, '\'' | '"' | '„' | '“' | '`')) {
+            TokenClass::Quote
+        } else {
+            TokenClass::Word
+        };
+        match class {
+            TokenClass::PrefixAttach => {
+                text.push_str(prepend);
+                text.push_str(token);
+                prepend = "";
+            }
+            TokenClass::SuffixAttach => {
                 text.push_str(token);
                 prepend = " ";
-                *count += 1;
             }
-        } else {
-            text.push_str(prepend);
-            text.push_str(token);
-            prepend = " ";
+            TokenClass::Quote => {
+                let key = if token.chars().all(|c| matches!(c, '„' | '“' | '”')) { "\"".to_string() } else { token.to_string() };
+                let state = quotes.entry(key).or_insert(QuoteState::Closed);
+                match *state {
+                    QuoteState::Closed => {
+                        if token == "'" && i > 0 && tokens[i - 1].ends_with('s') {
+                            text.push_str(token);
+                            prepend = " ";
+                        } else {
+                            text.push_str(prepend);
+                            text.push_str(token);
+                            prepend = "";
+                            *state = state.toggle();
+                        }
+                    }
+                    QuoteState::Open => {
+                        text.push_str(token);
+                        prepend = " ";
+                        *state = state.toggle();
+                    }
+                }
+            }
+            TokenClass::Word => {
+                text.push_str(prepend);
+                text.push_str(token);
+                prepend = " ";
+            }
         }
     }
     regex!(r" {2,}").replace_all(&text, " ").trim().to_string()

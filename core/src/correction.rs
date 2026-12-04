@@ -2,39 +2,63 @@ use crate::spelling::Lexicon;
 use crate::Dictionary;
 use std::collections::HashMap;
 
-/// One ASCII edit; bounded by the caller. Transpositions cost less than substitutions.
-fn edits(input: &str, alphabet: &[char]) -> HashMap<String, f64> {
-    edits_from(input, alphabet, 0)
-}
-
-/// [`edits`] that leave the first `keep` letters alone.
-fn edits_from(input: &str, alphabet: &[char], keep: usize) -> HashMap<String, f64> {
-    let mut out = HashMap::new();
-    let mut add = |word: String, cost: f64| {
-        if word != input {
-            let slot = out.entry(word).or_insert(cost);
-            *slot = f64::min(*slot, cost);
-        }
-    };
+/// Visit every one-edit ASCII neighbor leaving the first `keep` bytes alone, using a single
+/// reusable scratch buffer so callers can probe a dictionary before allocating.
+/// Non-ASCII inputs are ignored safely (never panics on UTF-8 boundaries).
+fn for_each_edit_from(
+    input: &str,
+    alphabet: &[char],
+    keep: usize,
+    mut visit: impl FnMut(&str, f64),
+) {
+    if !input.is_ascii() {
+        return;
+    }
+    let mut buf = String::with_capacity(input.len() + 1);
+    let ascii_letters: Vec<char> = alphabet
+        .iter()
+        .copied()
+        .filter(char::is_ascii_lowercase)
+        .collect();
     for i in keep.min(input.len())..=input.len() {
         let (left, right) = input.split_at(i);
-        for c in alphabet.iter().filter(|c| c.is_ascii_lowercase()) {
-            add(format!("{left}{c}{right}"), 1.5);
+        for &c in &ascii_letters {
+            buf.clear();
+            buf.push_str(left);
+            buf.push(c);
+            buf.push_str(right);
+            if buf != input {
+                visit(&buf, 1.5);
+            }
             if !right.is_empty() {
-                add(format!("{left}{c}{}", &right[1..]), 2.0);
+                buf.clear();
+                buf.push_str(left);
+                buf.push(c);
+                buf.push_str(&right[1..]);
+                if buf != input {
+                    visit(&buf, 2.0);
+                }
             }
         }
         if !right.is_empty() {
-            add(format!("{left}{}", &right[1..]), 1.5);
+            buf.clear();
+            buf.push_str(left);
+            buf.push_str(&right[1..]);
+            if buf != input {
+                visit(&buf, 1.5);
+            }
         }
         if right.len() >= 2 {
-            add(
-                format!("{left}{}{}{}", &right[1..2], &right[..1], &right[2..]),
-                0.5,
-            );
+            buf.clear();
+            buf.push_str(left);
+            buf.push_str(&right[1..2]);
+            buf.push_str(&right[..1]);
+            buf.push_str(&right[2..]);
+            if buf != input {
+                visit(&buf, 0.5);
+            }
         }
     }
-    out
 }
 
 pub(crate) fn confident(scores: HashMap<String, f64>, minimum: f64) -> Option<String> {
@@ -81,13 +105,17 @@ pub(crate) fn latin_lexicon(lexicon: &Lexicon, typed: &str) -> Option<String> {
     let dict = lexicon.words;
     let mut corrected = match lexicon.spellings {
         None => {
-            let scores = edits(&key, dict.alphabet())
-                .into_iter()
-                .filter_map(|(word, cost)| {
-                    let count = dict.count(&word)?;
-                    Some((word, (count as f64).ln() - cost))
-                })
-                .collect();
+            let mut scores: HashMap<String, f64> = HashMap::new();
+            for_each_edit_from(&key, dict.alphabet(), 0, |word, cost| {
+                if let Some(count) = dict.count(word) {
+                    let score = (count as f64).ln() - cost;
+                    if let Some(slot) = scores.get_mut(word) {
+                        *slot = f64::max(*slot, score);
+                    } else {
+                        scores.insert(word.to_string(), score);
+                    }
+                }
+            });
             confident(scores, 2.2)?
         }
         Some(spellings) => {
@@ -98,14 +126,14 @@ pub(crate) fn latin_lexicon(lexicon: &Lexicon, typed: &str) -> Option<String> {
                 _ if key.len() < MIN_EDIT_WORD => return None,
                 _ => {
                     let mut groups: HashMap<String, f64> = HashMap::new();
-                    for (word, cost) in edits_from(&key, dict.alphabet(), KEPT_LETTERS) {
-                        let extra = if dict.count(&word).is_some() { 0.0 } else { SAME_KEY_COST };
-                        if let Some((group, total)) = spellings.group(&word) {
+                    for_each_edit_from(&key, dict.alphabet(), KEPT_LETTERS, |word, cost| {
+                        if let Some((group, total)) = spellings.group(word) {
+                            let extra = if dict.count(word).is_some() { 0.0 } else { SAME_KEY_COST };
                             let score = (total as f64).ln() - cost - extra;
                             let slot = groups.entry(group[0].0.clone()).or_insert(score);
                             *slot = f64::max(*slot, score);
                         }
-                    }
+                    });
                     confident_by(groups, all + EDIT_MIN_SHARE, EDIT_MARGIN)?
                 }
             }
@@ -168,5 +196,12 @@ mod tests {
         for typed in ["name", "teq", "THE", "zxk9", "t", "teh's"] {
             assert_eq!(latin_lexicon(&lexicon, typed), None, "{typed}");
         }
+    }
+
+    #[test]
+    fn edits_from_ignores_non_ascii_without_panicking() {
+        let mut visited = 0usize;
+        for_each_edit_from("কথা", &['a', 'b'], 0, |_, _| visited += 1);
+        assert_eq!(visited, 0);
     }
 }
