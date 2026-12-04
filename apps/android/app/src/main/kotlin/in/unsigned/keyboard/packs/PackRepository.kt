@@ -78,6 +78,13 @@ object PackRepository {
         if (!loaded) reload(context)
     }
 
+    /** Warms pack assets on a background thread so IME startup does not block the main thread. */
+    fun preloadAsync(context: Context) {
+        if (loaded) return
+        val appContext = context.applicationContext
+        Thread({ runCatching { ensureLoaded(appContext) } }, "pack-preload").apply { isDaemon = true }.start()
+    }
+
     @Synchronized
     fun reload(context: Context) {
         Engine.reset()

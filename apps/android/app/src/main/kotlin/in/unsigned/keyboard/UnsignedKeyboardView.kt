@@ -24,6 +24,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -85,20 +86,29 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private var listener: Listener? = null
 
+    private val density get() = context.resources.displayMetrics.density
+    private val scaledDensity get() = minOf(context.resources.displayMetrics.scaledDensity, density * 1.25f)
+    private fun dp(value: Float) = value * density
+    private fun sp(value: Float) = value * scaledDensity
+
     private val symbolsLayout: KeyboardLayout
-        get() = checkNotNull(PackRepository.roleLayout(LayoutRole.SYMBOLS)) { "Missing symbols pack" }
+        get() = PackRepository.roleLayout(LayoutRole.SYMBOLS) ?: layout
     private var layout: KeyboardLayout = run {
         PackRepository.ensureLoaded(context)
-        symbolsLayout
+        checkNotNull(PackRepository.roleLayout(LayoutRole.SYMBOLS)) { "Missing symbols pack" }
     }
-    private var pageId: String? = null
-    private var showingSymbols = false
-    private var isShifted = false
-    private var autoShifted = false
-    private var capsLock = false
+    private var layerState: LayerState = LayerState.Letters()
+    private var shiftState: ShiftState = ShiftState.OFF
+    private val pageId get() = layerState.pageId
+    private val showingSymbols get() = layerState.isSymbols
+    private val isShifted get() = shiftState.isSingleShift
+    private val capsLock get() = shiftState.isCapsLock
     private var inputMethodLabel = "🌐"
     private var inputMethods: List<InputMethodInfo> = emptyList()
     private var currentInputMethodId: String? = null
+    private var cachedStyleName: String? = null
+    private var cachedStyleFitted: String? = null
+    private var cachedChipText: String? = null
     private var enterLabel: String? = null
 
     private var candidates: List<String> = emptyList()
@@ -129,9 +139,22 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var computedKeys = listOf<ComputedKey>()
+    private var fittedTextSizes = FloatArray(0)
+    private var keyHints = arrayOfNulls<String>(0)
 
-    private var pressedKey: ComputedKey? = null
-    private var longPressFired = false
+    // Reusable scratch geometry/paint objects for zero-allocation onDraw().
+    private val tmpShadowRect = RectF()
+    private val tmpKeyRect = RectF()
+    private val tmpBorderRect = RectF()
+    private val tmpChipIconRect = RectF()
+    private val tmpImageSrc = Rect()
+    private val tmpImageDst = RectF()
+    private val dimPaint = Paint()
+    private val shiftIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private var touchState: TouchState = TouchState.Idle
+    private val pressedKey: ComputedKey? get() = touchState.pressedKey
+    private val activeStroke: GestureStroke? get() = (touchState as? TouchState.KeyPressed)?.stroke
     private val popup = KeyPopup(this)
     private val preview = KeyPopup(this)
     private var keyPreview = true
@@ -139,11 +162,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private var swipeTyping = false
     private var swipeTrail = true
     private var swipeSensitivity = 1f
-    private var stroke: GestureStroke? = null
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
+    }
+    private val accessibilityManager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+    private var touchExplorationEnabled = accessibilityManager?.isTouchExplorationEnabled == true
+    private val touchExplorationListener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+        touchExplorationEnabled = enabled
     }
 
     fun setSwipeTyping(enabled: Boolean, trail: Boolean, sensitivity: Int) {
@@ -168,17 +195,14 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         gesture.points.forEach { p -> points.put(org.json.JSONObject().put("x", p.x).put("y", p.y)
             .put("time_ms", p.time - gesture.points.first().time)) }
         val casing = when { capsLock -> "upper"; isShifted -> "title"; else -> "lower" }
-        stroke = null
+        touchState = TouchState.Idle
         listener?.onGesture(org.json.JSONObject().put("keys", keys).put("points", points).put("limit", 8)
             .put("sensitivity", swipeSensitivity).put("case", casing).put("block_offensive", true).toString())
-        if (isShifted) { isShifted = false; autoShifted = false; updateLayout() }
+        val nextShift = shiftState.onTextCommitted()
+        if (nextShift != shiftState) { shiftState = nextShift; updateLayout() }
     }
     private var spaceCursor = true
-    private var cursorSteps: Int? = null
     private val cursorStep = 12 * context.resources.displayMetrics.density
-    private var downX = 0f
-    private var deleteRepeats = 0
-    private var swipeWords = -1
     private val swipeThreshold = 16 * context.resources.displayMetrics.density
     private val swipeWordStep = 24 * context.resources.displayMetrics.density
 
@@ -201,7 +225,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         colorScheme = KeyboardColorScheme.fromTokens(theme.colors)
         borderWidth = theme.border
         brightness = theme.brightness
-        backgroundImage?.recycle()
+        // Never call Bitmap.recycle() synchronously while HWUI display lists may still reference it.
         backgroundImage = theme.image?.let { runCatching { `in`.unsigned.keyboard.theme.decodeThemeImage(it) }.getOrNull() }
         applyColorScheme()
         invalidate()
@@ -222,17 +246,20 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     val colors get() = colorScheme
 
-    private var colorScheme: KeyboardColorScheme = checkNotNull(PackRepository.colorScheme(
-        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    )) { "Missing theme pack" }
+    private var colorScheme: KeyboardColorScheme = run {
+        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        PackRepository.colorScheme(dark) ?: KeyboardColorScheme.fallback(dark)
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val repeatDelete = object : Runnable {
         override fun run() {
-            if (pressedKey?.key?.action == KeyAction.DELETE && swipeWords < 0) {
+            val state = touchState as? TouchState.KeyPressed ?: return
+            if (state.pressedKey.key.action == KeyAction.DELETE) {
                 keyFeedback()
-                deleteRepeats++
-                if (deleteRepeats > WORD_REPEAT_AFTER) {
+                val repeats = state.deleteRepeats + 1
+                touchState = state.copy(deleteRepeats = repeats)
+                if (repeats > WORD_REPEAT_AFTER) {
                     listener?.onDeleteWord()
                     handler.postDelayed(this, 150)
                 } else {
@@ -244,19 +271,23 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
     private val repeatArrow = object : Runnable {
         override fun run() {
-            val key = pressedKey?.takeIf { it.key.action == KeyAction.ARROW } ?: return
-            listener?.onArrowKey(key.key.target.orEmpty())
+            val state = touchState as? TouchState.KeyPressed ?: return
+            if (state.pressedKey.key.action != KeyAction.ARROW) return
+            listener?.onArrowKey(state.pressedKey.key.target.orEmpty())
             handler.postDelayed(this, 60)
         }
     }
     private val longPress = Runnable {
-        val key = pressedKey ?: return@Runnable
-        longPressFired = if (key.key.action == null && key.key.longPress.isNotEmpty()) {
+        val state = touchState as? TouchState.KeyPressed ?: return@Runnable
+        val key = state.pressedKey
+        if (key.key.action == null && key.key.longPress.isNotEmpty()) {
             keyFeedback()
             preview.dismiss()
             popup.show(key.bounds, alternates(key), 0)
-            true
-        } else performKeyLongClick(key)
+            touchState = TouchState.LongPressPopup(key, state.activePointerId)
+        } else if (performKeyLongClick(key)) {
+            touchState = state.copy(longPressConsumed = true, stroke = null)
+        }
     }
 
     private val accessibility = object : ExploreByTouchHelper(this) {
@@ -353,32 +384,37 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val heightChanged = layout.maxRows != this.layout.maxRows
         this.layout = layout
         this.inputMethodLabel = inputMethodLabel
-        pageId = null
-        showingSymbols = false
-        isShifted = false
-        autoShifted = false
-        capsLock = false
+        layerState = LayerState.Letters()
+        shiftState = ShiftState.OFF
         if (heightChanged) requestLayout()
         updateLayout()
     }
 
     /** Shift chosen by the editor's caps mode; a shift the user set stays until it is used. */
     fun setAutoShift(on: Boolean) {
-        if (capsLock || (isShifted && !autoShifted) || isShifted == on) return
-        isShifted = on
-        autoShifted = on
+        val next = shiftState.onAutoShift(on)
+        if (next == shiftState) return
+        shiftState = next
         updateLayout()
     }
 
     fun setInputMethods(all: List<InputMethodInfo>, currentId: String?) {
+        val previousId = currentInputMethodId
         inputMethods = all
         currentInputMethodId = currentId
+        cachedStyleName = all.firstOrNull { it.id == currentId }?.name
+        refreshStyleNameCache()
         accessibility.invalidateRoot()
+        if (previousId != null && currentId != null && previousId != currentId) {
+            cachedStyleName?.let { announceForAccessibility(it) }
+        }
         invalidate()
     }
 
     fun setEnterLabel(label: String?) {
+        if (enterLabel == label) return
         enterLabel = label
+        rebuildKeyRenderCache()
         accessibility.invalidateRoot()
         invalidate()
     }
@@ -440,10 +476,14 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     fun setPrivacyState(active: Boolean, required: Boolean) {
         if (active == incognito && required == incognitoRequired) return
+        val toggled = active != incognito
         if (active) clearVirtualFocus(candidatesOnly = true)
         val previousHeight = stripHeight
         incognito = active
         incognitoRequired = required
+        if (toggled && isAttachedToWindow) {
+            announceForAccessibility(if (active) context.getString(R.string.keyboard_incognito) else ANNOUNCEMENT_INCOGNITO_OFF)
+        }
         if (stripHeight != previousHeight) requestLayout()
         updateLayout()
     }
@@ -496,15 +536,16 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             paint.textAlign = Paint.Align.CENTER
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
-        hintPaint.textSize = 28f
+        textOnActionPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        hintPaint.textSize = sp(10.5f)
         candidatePaint.apply {
             color = colorScheme.textPrimary
-            textSize = 46f
+            textSize = sp(16f)
             textAlign = Paint.Align.CENTER
         }
         candidateBoldPaint.apply {
             color = colorScheme.textPrimary
-            textSize = 46f
+            textSize = sp(16f)
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -512,7 +553,10 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         shadowPaint.apply {
             color = colorScheme.shadow
             style = Paint.Style.FILL
-            setShadowLayer(4f, 0f, 2f, colorScheme.shadow)
+        }
+        shiftIndicatorPaint.apply {
+            color = colorScheme.keyAction
+            style = Paint.Style.FILL
         }
         backgroundPaint.color = colorScheme.keyboardBackground
         popup.setColors(colorScheme)
@@ -546,7 +590,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         if (width == 0 || height == 0) return
         val top = stripHeight
         val engine = LayoutEngine(width, (height - top).toInt().coerceAtLeast(0))
-        computedKeys = engine.computeLayout(activeLayout.page(pageId), rowCount, isShifted || capsLock).map {
+        computedKeys = engine.computeLayout(activeLayout.page(pageId), rowCount, shiftState.isShifted).map {
             it.copy(bounds = RectF(it.bounds).apply {
                 if (splitMode) {
                     val span = `in`.unsigned.keyboard.layout.KeyboardGeometry.splitSpan(left, right, width.toFloat(), width * .14f)
@@ -556,94 +600,180 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 offset(0f, top)
             })
         }
+        rebuildKeyRenderCache()
+        refreshStyleNameCache()
         updateCandidateCells()
         accessibility.invalidateRoot()
         invalidate()
+    }
+
+    /** Pre-computes per-key fitted text sizes and hint labels so [onDraw] does zero measureText loops. */
+    private fun rebuildKeyRenderCache() {
+        val count = computedKeys.size
+        val sizes = FloatArray(count)
+        val hints = arrayOfNulls<String>(count)
+        val normalSize = sp(20f)
+        val functionalSize = sp(16f)
+        val minSize = sp(10f)
+        val step = dp(1f)
+        for (i in 0 until count) {
+            val key = computedKeys[i]
+            val hint = key.key.longPress.firstOrNull()?.takeIf {
+                key.key.action == null && !(activeLayout.input == LayoutInput.LATIN && it.first().isLetter())
+            }
+            hints[i] = hint
+            val label = displayLabel(key)
+            if (label.isEmpty()) {
+                sizes[i] = normalSize
+                continue
+            }
+            val paint = when (key.key.style) {
+                KeyVisualStyle.ACTION -> textOnActionPaint
+                KeyVisualStyle.FUNCTIONAL -> textSecondaryPaint
+                else -> textPrimaryPaint
+            }
+            var size = when {
+                hint != null -> (key.bounds.height() * 0.56f).coerceAtMost(sp(17.5f))
+                key.key.style == KeyVisualStyle.FUNCTIONAL -> functionalSize
+                else -> normalSize
+            }
+            val maxWidth = key.bounds.width() * 0.82f
+            paint.textSize = size
+            while (paint.measureText(label) > maxWidth && size > minSize) {
+                size -= step
+                paint.textSize = size
+            }
+            sizes[i] = size
+        }
+        fittedTextSizes = sizes
+        keyHints = hints
+    }
+
+    private fun refreshStyleNameCache() {
+        val name = cachedStyleName
+        val spaceKey = computedKeys.firstOrNull { it.key.action == KeyAction.SPACE }
+        if (name == null || spaceKey == null) {
+            cachedStyleFitted = name
+            return
+        }
+        hintPaint.textSize = sp(11.5f)
+        val maxWidth = spaceKey.bounds.width() * 0.88f
+        cachedStyleFitted = if (hintPaint.measureText(name) <= maxWidth) name else {
+            val ellipsisW = hintPaint.measureText("…")
+            name.take(hintPaint.breakText(name, true, (maxWidth - ellipsisW).coerceAtLeast(0f), null)) + "…"
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
         backgroundImage?.let { image ->
-            val source = Rect(0, 0, image.width, image.height)
-            canvas.drawBitmap(image, source, RectF(0f, stripHeight, width.toFloat(), height.toFloat()), null)
-            canvas.drawRect(0f, stripHeight, width.toFloat(), height.toFloat(), Paint().apply { color = android.graphics.Color.argb(((1 - brightness) * 255).toInt(), 0, 0, 0) })
+            tmpImageSrc.set(0, 0, image.width, image.height)
+            tmpImageDst.set(0f, stripHeight, width.toFloat(), height.toFloat())
+            canvas.drawBitmap(image, tmpImageSrc, tmpImageDst, null)
+            if (brightness < 1f) {
+                dimPaint.color = android.graphics.Color.argb(((1f - brightness) * 255).toInt().coerceIn(0, 255), 0, 0, 0)
+                canvas.drawRect(tmpImageDst, dimPaint)
+            }
         }
         drawCandidates(canvas)
-        for (key in computedKeys) {
-            val shadow = RectF(key.bounds).apply { top += 4f; bottom += 4f }
-            canvas.drawRoundRect(shadow, 12f, 12f, shadowPaint)
-            drawKey(canvas, key, key == pressedKey)
+        val radius = dp(6f)
+        val shadowOffset = dp(1.5f)
+        val pressed = pressedKey
+        for (i in computedKeys.indices) {
+            val key = computedKeys[i]
+            val isPressed = key == pressed
+            if (!isPressed) {
+                tmpShadowRect.set(key.bounds)
+                tmpShadowRect.offset(0f, shadowOffset)
+                canvas.drawRoundRect(tmpShadowRect, radius, radius, shadowPaint)
+            }
+            drawKey(canvas, i, key, isPressed, radius)
         }
-        stroke?.takeIf { it.active && swipeTrail }?.points?.let { points ->
-            trailPaint.color = colorScheme.textPrimary
-            trailPaint.strokeWidth = 3f * resources.displayMetrics.density
-            for (i in 1 until points.size) canvas.drawLine(points[i-1].x, points[i-1].y, points[i].x, points[i].y, trailPaint)
+        if (swipeTrail) activeStroke?.takeIf { it.active }?.let { drawTrail(canvas, it) }
+    }
+
+    /** Draws a tapered, fading swipe trail from tail to head. */
+    private fun drawTrail(canvas: Canvas, gesture: GestureStroke) {
+        val points = gesture.points
+        val count = points.size
+        if (count < 2) return
+        val baseColor = colorScheme.keyAction and 0x00FFFFFF
+        val minWidth = dp(1.5f)
+        val maxWidth = dp(5.5f)
+        val denom = (count - 1).toFloat()
+        for (i in 1 until count) {
+            val t = i / denom
+            val alpha = (35 + 185 * t * t).toInt().coerceIn(0, 255)
+            trailPaint.color = (alpha shl 24) or baseColor
+            trailPaint.strokeWidth = minWidth + (maxWidth - minWidth) * t
+            canvas.drawLine(points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, trailPaint)
         }
     }
 
-    private fun drawKey(canvas: Canvas, key: ComputedKey, pressed: Boolean) {
+    private fun drawKey(canvas: Canvas, index: Int, key: ComputedKey, pressed: Boolean, radius: Float) {
         val style = key.key.style
-        val background = if (pressed) pressedPaint(style) else when (style) {
-            KeyVisualStyle.NORMAL, KeyVisualStyle.SPACEBAR -> keyNormalPaint
-            KeyVisualStyle.FUNCTIONAL -> keyFunctionalPaint
-            KeyVisualStyle.ACTION -> keyActionPaint
+        tmpKeyRect.set(key.bounds)
+        if (pressed) tmpKeyRect.offset(0f, dp(0.75f))
+        val isShiftActive = key.key.action == KeyAction.SHIFT && shiftState.isShifted
+        val background = when {
+            pressed -> pressedPaint(style)
+            isShiftActive -> keyActionPaint
+            style == KeyVisualStyle.NORMAL || style == KeyVisualStyle.SPACEBAR -> keyNormalPaint
+            style == KeyVisualStyle.FUNCTIONAL -> keyFunctionalPaint
+            else -> keyActionPaint
         }
-        canvas.drawRoundRect(key.bounds, 12f, 12f, background)
-        if (borderWidth > 0f) {
-            borderPaint.color = colorScheme.border
-            borderPaint.strokeWidth = borderWidth
-            canvas.drawRoundRect(RectF(key.bounds).apply { inset(borderWidth / 2, borderWidth / 2) }, 12f, 12f, borderPaint)
+        canvas.drawRoundRect(tmpKeyRect, radius, radius, background)
+        val effectiveBorder = if (borderWidth > 0f) dp(borderWidth) else if (style == KeyVisualStyle.NORMAL || style == KeyVisualStyle.SPACEBAR) dp(0.5f) else 0f
+        if (effectiveBorder > 0f) {
+            borderPaint.color = if (borderWidth > 0f) colorScheme.border else ((colorScheme.keyboardSeparator and 0x00FFFFFF) or 0x44000000)
+            borderPaint.strokeWidth = effectiveBorder
+            tmpBorderRect.set(tmpKeyRect)
+            tmpBorderRect.inset(effectiveBorder / 2f, effectiveBorder / 2f)
+            canvas.drawRoundRect(tmpBorderRect, radius, radius, borderPaint)
         }
 
         val label = displayLabel(key)
-        if (key.key.action == KeyAction.EMOJI) return drawIcon(canvas, key.bounds, R.drawable.ic_kb_emoji, false, true)
-        if (key.key.action == KeyAction.ARROW) return drawIcon(canvas, key.bounds, arrowIcon(key.key.target), false, true)
-        if (key.key.action == KeyAction.SPACE && label.isEmpty()) return drawStyleName(canvas, key)
+        if (key.key.action == KeyAction.EMOJI) return drawIcon(canvas, tmpKeyRect, R.drawable.ic_kb_emoji, false, true)
+        if (key.key.action == KeyAction.ARROW) return drawIcon(canvas, tmpKeyRect, arrowIcon(key.key.target), false, true)
+        if (key.key.action == KeyAction.SPACE && label.isEmpty()) return drawStyleName(canvas, tmpKeyRect)
         if (label.isEmpty()) return
         val paint = when {
-            style == KeyVisualStyle.ACTION || pressed -> textOnActionPaint
+            style == KeyVisualStyle.ACTION || isShiftActive || pressed -> textOnActionPaint
             style == KeyVisualStyle.FUNCTIONAL -> textSecondaryPaint
             else -> textPrimaryPaint
         }
-        val hint = key.key.longPress.firstOrNull()?.takeIf {
-            key.key.action == null && !(activeLayout.input == LayoutInput.LATIN && it.first().isLetter())
-        }
-        paint.textSize = when {
-            hint != null -> (key.bounds.height() * 0.69f).coerceAtMost(44f)
-            style == KeyVisualStyle.FUNCTIONAL -> 44f
-            else -> 56f
-        }
-        val maxWidth = key.bounds.width() * 0.8f
-        while (paint.measureText(label) > maxWidth && paint.textSize > 20f) paint.textSize -= 2f
+        val hint = if (index < keyHints.size) keyHints[index] else null
+        paint.textSize = if (index < fittedTextSizes.size) fittedTextSizes[index] else sp(20f)
+        val labelCenter = if (hint == null) tmpKeyRect.centerY() else tmpKeyRect.top + tmpKeyRect.height() * 0.62f
+        val y = labelCenter - (paint.descent() + paint.ascent()) / 2f
+        canvas.drawText(label, tmpKeyRect.centerX(), y, paint)
 
-        val labelCenter = if (hint == null) key.bounds.centerY() else key.bounds.top + key.bounds.height() * 0.62f
-        val y = labelCenter - (paint.descent() + paint.ascent()) / 2
-        canvas.drawText(label, key.bounds.centerX(), y, paint)
+        if (key.key.action == KeyAction.SHIFT && capsLock) {
+            val barW = tmpKeyRect.width() * 0.28f
+            val barH = dp(2f)
+            val barY = tmpKeyRect.bottom - dp(5f)
+            shiftIndicatorPaint.color = colorScheme.textOnAction
+            canvas.drawRoundRect(tmpKeyRect.centerX() - barW / 2f, barY - barH, tmpKeyRect.centerX() + barW / 2f, barY, barH / 2f, barH / 2f, shiftIndicatorPaint)
+        }
 
-        if (hint != null) drawKeyHint(canvas, key, hint)
+        if (hint != null) drawKeyHint(canvas, tmpKeyRect, hint)
     }
 
-    private fun drawKeyHint(canvas: Canvas, key: ComputedKey, hint: String) {
-        hintPaint.textSize = (key.bounds.height() * 0.3f).coerceAtMost(28f)
-        val halfWidth = hintPaint.measureText(hint) / 2
-        canvas.drawText(hint, key.bounds.right - 5f - halfWidth, key.bounds.top - hintPaint.ascent(), hintPaint)
-        hintPaint.textSize = 28f
+    private fun drawKeyHint(canvas: Canvas, rect: RectF, hint: String) {
+        hintPaint.textSize = (rect.height() * 0.24f).coerceAtMost(sp(10.5f))
+        val halfWidth = hintPaint.measureText(hint) / 2f
+        canvas.drawText(hint, rect.right - dp(4f) - halfWidth, rect.top + dp(2f) - hintPaint.ascent(), hintPaint)
     }
 
-    private fun drawStyleName(canvas: Canvas, key: ComputedKey) {
-        val name = currentStyleName ?: return
-        hintPaint.textSize = 32f
-        val maxWidth = key.bounds.width() * 0.9f
-        val text = if (hintPaint.measureText(name) <= maxWidth) name else {
-            name.take(hintPaint.breakText(name, true, maxWidth - hintPaint.measureText("…"), null)) + "…"
-        }
-        val y = key.bounds.centerY() - (hintPaint.descent() + hintPaint.ascent()) / 2
-        canvas.drawText(text, key.bounds.centerX(), y, hintPaint)
-        hintPaint.textSize = 28f
+    private fun drawStyleName(canvas: Canvas, rect: RectF) {
+        val text = cachedStyleFitted ?: return
+        hintPaint.textSize = sp(11.5f)
+        val y = rect.centerY() - (hintPaint.descent() + hintPaint.ascent()) / 2f
+        canvas.drawText(text, rect.centerX(), y, hintPaint)
     }
 
-    private val currentStyleName get() = inputMethods.firstOrNull { it.id == currentInputMethodId }?.name
+    private val currentStyleName get() = cachedStyleName
 
     /** The strip and key geometry are computed before drawing or hit-testing either. */
     private fun updateCandidateCells() {
@@ -651,9 +781,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         toolbarCells = emptyList()
         toggleCell = null
         chipCell = null
+        cachedChipText = null
         if (inlineShown || width == 0 || stripSuppressed) return
         val showCandidates = !incognito && showStrip && candidates.isNotEmpty()
         val toolbar = toolbarItems.isNotEmpty()
+        val chipMargin = dp(4f)
         var x = 0f
         if (showCandidates && toolbar) {
             toggleCell = RectF(0f, 0f, toolbarCellWidth, stripHeight)
@@ -664,26 +796,42 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                 val left = x + index * toolbarCellWidth
                 if (left + toolbarCellWidth > width) null else RectF(left, 0f, left + toolbarCellWidth, stripHeight) to index
             }
-            val chipLeft = (toolbarCells.lastOrNull()?.first?.right ?: x) + 8f
+            val chipLeft = (toolbarCells.lastOrNull()?.first?.right ?: x) + chipMargin
             if (!showCandidates && clipChip != null && !incognito && width - chipLeft > toolbarCellWidth * 2) {
-                chipCell = RectF(chipLeft, stripHeight * 0.15f, width - 8f, stripHeight * 0.85f)
+                val cell = RectF(chipLeft, stripHeight * 0.15f, width - chipMargin, stripHeight * 0.85f)
+                chipCell = cell
+                cachedChipText = fitChipText(clipChip!!, cell)
             }
             return
         }
         if (!showCandidates && clipChip != null && !incognito) {
-            chipCell = RectF(8f, stripHeight * 0.15f, width - 8f, stripHeight * 0.85f)
+            val cell = RectF(chipMargin, stripHeight * 0.15f, width - chipMargin, stripHeight * 0.85f)
+            chipCell = cell
+            cachedChipText = fitChipText(clipChip!!, cell)
             return
         }
         if (!showCandidates) return
         val start = x
+        val candidatePad = dp(24f)
         candidateCells = buildList {
             for ((index, text) in candidates.withIndex()) {
                 val paint = if (index == 0) candidateBoldPaint else candidatePaint
-                val w = maxOf(paint.measureText(text) + 64f, (width - start) / 4f)
+                val w = maxOf(paint.measureText(text) + candidatePad, (width - start) / 4f)
                 if (x + w > width && isNotEmpty()) continue
                 add(RectF(x, 0f, minOf(x + w, width.toFloat()), stripHeight) to index)
                 x += w
             }
+        }
+    }
+
+    private fun fitChipText(text: String, cell: RectF): String {
+        chipPaint.textSize = cell.height() * 0.5f
+        val oneLine = text.replace('\n', ' ')
+        val iconRight = cell.left + cell.height() * 1.2f
+        val room = (cell.right - iconRight - dp(8f)).coerceAtLeast(0f)
+        return if (chipPaint.measureText(oneLine) <= room) oneLine else {
+            val ellipsisW = chipPaint.measureText("…")
+            oneLine.take(chipPaint.breakText(oneLine, true, (room - ellipsisW).coerceAtLeast(0f), null)) + "…"
         }
     }
 
@@ -694,7 +842,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             val item = toolbarItems[i]
             drawIcon(canvas, cell, item.icon, item.active, item.enabled)
         }
-        chipCell?.let { cell -> clipChip?.let { drawChip(canvas, cell, it) } }
+        chipCell?.let { cell -> cachedChipText?.let { drawChip(canvas, cell, it) } }
         if (incognito) {
             val left = (toolbarCells.lastOrNull()?.first?.right ?: 0f)
             val y = stripHeight / 2f - (candidatePaint.descent() + candidatePaint.ascent()) / 2f
@@ -702,15 +850,18 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             return
         }
         val h = stripHeight
+        val hwBarH = dp(2f)
+        val hwInset = dp(2f)
+        val sepW = dp(1f)
         for ((cell, i) in candidateCells) {
             val paint = if (i == 0) candidateBoldPaint else candidatePaint
-            val y = cell.centerY() - (paint.descent() + paint.ascent()) / 2
+            val y = cell.centerY() - (paint.descent() + paint.ascent()) / 2f
             val save = canvas.save()
             canvas.clipRect(cell)
             canvas.drawText(candidates[i], cell.centerX(), y, paint)
-            if (i == hardwareCandidate) canvas.drawRect(cell.left + 4, cell.bottom - 4, cell.right - 4, cell.bottom, paint)
+            if (i == hardwareCandidate) canvas.drawRect(cell.left + hwInset, cell.bottom - hwBarH, cell.right - hwInset, cell.bottom, paint)
             canvas.restoreToCount(save)
-            if (i > 0) canvas.drawRect(cell.left, h * 0.25f, cell.left + 2f, h * 0.75f, separatorPaint)
+            if (i > 0) canvas.drawRect(cell.left, h * 0.25f, cell.left + sepW, h * 0.75f, separatorPaint)
         }
     }
 
@@ -730,20 +881,15 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         drawable.draw(canvas)
     }
 
-    private fun drawChip(canvas: Canvas, cell: RectF, text: String) {
+    private fun drawChip(canvas: Canvas, cell: RectF, shown: String) {
         keyPressedPaint.color = colorScheme.keyNormal
-        canvas.drawRoundRect(cell, cell.height() / 2, cell.height() / 2, keyPressedPaint)
-        val iconCell = RectF(cell.left, cell.top, cell.left + cell.height() * 1.2f, cell.bottom)
-        drawIcon(canvas, iconCell, R.drawable.ic_kb_clipboard, false, true)
+        canvas.drawRoundRect(cell, cell.height() / 2f, cell.height() / 2f, keyPressedPaint)
+        tmpChipIconRect.set(cell.left, cell.top, cell.left + cell.height() * 1.2f, cell.bottom)
+        drawIcon(canvas, tmpChipIconRect, R.drawable.ic_kb_clipboard, false, true)
         chipPaint.color = colorScheme.textPrimary
         chipPaint.textSize = cell.height() * 0.5f
         chipPaint.textAlign = Paint.Align.LEFT
-        val oneLine = text.replace('\n', ' ')
-        val room = cell.right - iconCell.right - 16f
-        val shown = if (chipPaint.measureText(oneLine) <= room) oneLine else {
-            oneLine.take(chipPaint.breakText(oneLine, true, room - chipPaint.measureText("…"), null)) + "…"
-        }
-        canvas.drawText(shown, iconCell.right, cell.centerY() - (chipPaint.descent() + chipPaint.ascent()) / 2, chipPaint)
+        canvas.drawText(shown, tmpChipIconRect.right, cell.centerY() - (chipPaint.descent() + chipPaint.ascent()) / 2f, chipPaint)
     }
 
     private fun toolbarAt(x: Float, y: Float): Int? = toolbarCells.firstOrNull { it.first.contains(x, y) }?.second
@@ -888,9 +1034,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
 
     private fun typeAlternate(text: String) {
         listener?.onText(text, null)
-        if (isShifted) {
-            isShifted = false
-            autoShifted = false
+        val nextShift = shiftState.onTextCommitted()
+        if (nextShift != shiftState) {
+            shiftState = nextShift
             updateLayout()
         }
     }
@@ -905,6 +1051,83 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         "right" -> R.drawable.ic_kb_arrow_right
         "up" -> R.drawable.ic_kb_arrow_up
         else -> R.drawable.ic_kb_arrow_down
+    }
+
+    private fun startKeyPress(x: Float, y: Float, pointerId: Int, eventTime: Long) {
+        val key = computedKeys.find { it.bounds.contains(x, y) } ?: return
+        val stroke = if (swipeTyping && !showingSymbols && activeLayout.role == LayoutRole.LETTERS &&
+            activeLayout.input == LayoutInput.LATIN && letter(key) && !touchExplorationEnabled) {
+            GestureStroke(x, y, eventTime, key.bounds.width(), swipeSensitivity, longPressDelay)
+        } else null
+        touchState = TouchState.KeyPressed(
+            pressedKey = key,
+            activePointerId = pointerId,
+            downX = x,
+            stroke = stroke,
+        )
+        keyFeedback()
+        playSoundEffect(key.key.action)
+        if (keyPreview && key.key.action == null) preview.show(key.bounds, listOf(displayLabel(key)), -1, 1.3f)
+        when (key.key.action) {
+            KeyAction.DELETE -> {
+                // With swipe-to-delete a tap deletes on release, so a swipe deletes nothing extra.
+                if (!gestureDelete) activateKey(key)
+                handler.postDelayed(repeatDelete, 400)
+            }
+            KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> activateKey(key)
+            KeyAction.ARROW -> {
+                activateKey(key)
+                handler.postDelayed(repeatArrow, 400)
+            }
+            else -> handler.postDelayed(longPress, longPressDelay)
+        }
+        invalidate()
+    }
+
+    private fun finishPointerUp(x: Float, y: Float, eventTime: Long) {
+        handler.removeCallbacks(repeatDelete)
+        handler.removeCallbacks(repeatArrow)
+        handler.removeCallbacks(longPress)
+        preview.dismiss()
+        val state = touchState
+        touchState = TouchState.Idle
+        when (state) {
+            TouchState.Idle -> {}
+            is TouchState.CursorSliding -> {
+                listener?.onCursorMoveEnd()
+            }
+            is TouchState.DeleteSwiping -> {
+                listener?.onDeleteSwipeEnd(true)
+            }
+            is TouchState.LongPressPopup -> {
+                val choice = popup.items.getOrNull(popup.selected)
+                popup.dismiss()
+                choice?.let(::typeAlternate)
+            }
+            is TouchState.KeyPressed -> {
+                val gesture = state.stroke
+                if (gesture?.cancelled == true) {
+                    invalidate()
+                    return
+                }
+                if (gesture != null && !state.longPressConsumed && gesture.add(x, y, eventTime)) {
+                    if (x in 0f..width.toFloat() && y in stripHeight..height.toFloat()) finishGesture(gesture)
+                    invalidate()
+                    return
+                }
+                if (gesture?.cancelled == true) {
+                    invalidate()
+                    return
+                }
+                val key = state.pressedKey
+                if (key.key.action == KeyAction.DELETE) {
+                    if (gestureDelete && state.deleteRepeats == 0) activateKey(key)
+                } else if (!state.longPressConsumed && !activatesOnDown(key) && key.bounds.contains(x, y)) {
+                    activateKey(biasedKey(key, x, state.downX))
+                }
+            }
+        }
+        invalidate()
     }
 
     // The clickable targets are the virtual buttons, not the canvas view itself.
@@ -922,100 +1145,90 @@ class UnsignedKeyboardView @JvmOverloads constructor(
                     }
                     return true
                 }
-                val key = computedKeys.find { it.bounds.contains(event.x, event.y) } ?: return true
-                pressedKey = key
-                if (swipeTyping && !showingSymbols && activeLayout.role == LayoutRole.LETTERS &&
-                    activeLayout.input == LayoutInput.LATIN && letter(key) &&
-                    !(context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled) {
-                    stroke = GestureStroke(event.x, event.y, event.eventTime, key.bounds.width(), swipeSensitivity, longPressDelay)
-                }
-                longPressFired = false
-                downX = event.x
-                deleteRepeats = 0
-                swipeWords = -1
-                cursorSteps = null
-                keyFeedback()
-                playSoundEffect(key.key.action)
-                if (keyPreview && key.key.action == null) preview.show(key.bounds, listOf(displayLabel(key)), -1, 1.3f)
-                when (key.key.action) {
-                    KeyAction.DELETE -> {
-                        // With swipe-to-delete a tap deletes on release, so a swipe deletes nothing extra.
-                        if (!gestureDelete) activateKey(key)
-                        handler.postDelayed(repeatDelete, 400)
-                    }
-                    KeyAction.SHIFT, KeyAction.PAGE, KeyAction.SYMBOLS -> activateKey(key)
-                    KeyAction.ARROW -> {
-                        activateKey(key)
-                        handler.postDelayed(repeatArrow, 400)
-                    }
-                    else -> handler.postDelayed(longPress, longPressDelay)
-                }
-                invalidate()
+                startKeyPress(event.x, event.y, event.getPointerId(0), event.eventTime)
             }
-            MotionEvent.ACTION_MOVE -> {
-                val key = pressedKey ?: return true
-                val gesture = stroke
-                if (gesture != null && !longPressFired && !popup.isShowing) {
-                    for (i in 0 until event.historySize) gesture.add(event.getHistoricalX(i), event.getHistoricalY(i), event.getHistoricalEventTime(i))
-                    if (gesture.add(event.x, event.y, event.eventTime)) {
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx = event.actionIndex
+                val newX = event.getX(idx)
+                val newY = event.getY(idx)
+                if (newY < stripHeight) return true
+                val newPointerId = event.getPointerId(idx)
+                when (val state = touchState) {
+                    TouchState.Idle -> startKeyPress(newX, newY, newPointerId, event.eventTime)
+                    is TouchState.KeyPressed -> {
+                        if (state.stroke?.active == true) return true
+                        // Fast two-finger rollover: commit the first key cleanly before pressing the second.
+                        handler.removeCallbacks(repeatDelete)
+                        handler.removeCallbacks(repeatArrow)
                         handler.removeCallbacks(longPress)
                         preview.dismiss()
-                        invalidate()
-                        return true
+                        val prevKey = state.pressedKey
+                        touchState = TouchState.Idle
+                        if (prevKey.key.action == KeyAction.DELETE) {
+                            if (gestureDelete && state.deleteRepeats == 0) activateKey(prevKey)
+                        } else if (!state.longPressConsumed && !activatesOnDown(prevKey)) {
+                            activateKey(biasedKey(prevKey, state.downX, state.downX))
+                        }
+                        startKeyPress(newX, newY, newPointerId, event.eventTime)
+                    }
+                    // Do not disrupt active popup, cursor slide, or delete swipe with an accidental palm/second finger.
+                    is TouchState.LongPressPopup, is TouchState.DeleteSwiping, is TouchState.CursorSliding -> {}
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val state = touchState
+                if (state === TouchState.Idle) return true
+                val idx = event.findPointerIndex(state.activePointerId)
+                if (idx < 0) return true
+                val x = event.getX(idx)
+                val y = event.getY(idx)
+                when (state) {
+                    TouchState.Idle -> {}
+                    is TouchState.LongPressPopup -> {
+                        popup.select(x, y, state.pressedKey.bounds.bottom + state.pressedKey.bounds.height())
+                    }
+                    is TouchState.DeleteSwiping -> trackDeleteSwipe(x)
+                    is TouchState.CursorSliding -> trackCursorSlide(x)
+                    is TouchState.KeyPressed -> {
+                        val gesture = state.stroke
+                        if (gesture != null && !state.longPressConsumed && !popup.isShowing) {
+                            for (i in 0 until event.historySize) {
+                                gesture.add(event.getHistoricalX(idx, i), event.getHistoricalY(idx, i), event.getHistoricalEventTime(i))
+                            }
+                            if (gesture.add(x, y, event.eventTime)) {
+                                handler.removeCallbacks(longPress)
+                                preview.dismiss()
+                                invalidate()
+                                return true
+                            }
+                        }
+                        if (state.pressedKey.key.action == KeyAction.DELETE && gestureDelete && state.deleteRepeats == 0) {
+                            trackDeleteSwipe(x)
+                        } else if (state.pressedKey.key.action == KeyAction.SPACE && spaceCursor && !state.longPressConsumed) {
+                            trackCursorSlide(x)
+                        }
                     }
                 }
-                if (popup.isShowing) popup.select(event.x, event.y, key.bounds.bottom + key.bounds.height())
-                else if (key.key.action == KeyAction.DELETE && gestureDelete && deleteRepeats == 0) trackDeleteSwipe(event.x)
-                else if (key.key.action == KeyAction.SPACE && spaceCursor && !longPressFired) trackCursorSlide(event.x)
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                val idx = event.actionIndex
+                if (event.getPointerId(idx) == touchState.activePointerId) {
+                    finishPointerUp(event.getX(idx), event.getY(idx), event.eventTime)
+                }
             }
             MotionEvent.ACTION_UP -> {
-                handler.removeCallbacks(repeatDelete)
-                handler.removeCallbacks(repeatArrow)
-                handler.removeCallbacks(longPress)
-                val key = pressedKey
-                pressedKey = null
-                preview.dismiss()
-                val gesture = stroke
-                stroke = null
-                if (gesture?.cancelled == true) { invalidate(); return true }
-                if (gesture != null && !longPressFired && gesture.add(event.x, event.y, event.eventTime)) {
-                    if (event.x in 0f..width.toFloat() && event.y in stripHeight..height.toFloat()) finishGesture(gesture)
+                val idx = event.actionIndex
+                if (event.getPointerId(idx) == touchState.activePointerId) {
+                    finishPointerUp(event.getX(idx), event.getY(idx), event.eventTime)
+                } else {
+                    cancelPress()
                     invalidate()
-                    return true
                 }
-                if (gesture?.cancelled == true) { invalidate(); return true }
-                if (cursorSteps != null) {
-                    cursorSteps = null
-                    listener?.onCursorMoveEnd()
-                    invalidate()
-                    return true
-                }
-                if (key?.key?.action == KeyAction.DELETE) {
-                    when {
-                        swipeWords >= 0 -> listener?.onDeleteSwipeEnd(true)
-                        gestureDelete && deleteRepeats == 0 -> activateKey(key)
-                    }
-                    swipeWords = -1
-                    invalidate()
-                    return true
-                }
-                if (popup.isShowing) {
-                    val choice = popup.items.getOrNull(popup.selected)
-                    popup.dismiss()
-                    choice?.let(::typeAlternate)
-                    invalidate()
-                    return true
-                }
-                if (key != null && !longPressFired && !activatesOnDown(key) && key.bounds.contains(event.x, event.y)) {
-                    activateKey(biasedKey(key, event.x))
-                }
-                invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
                 cancelPress()
                 invalidate()
             }
-            MotionEvent.ACTION_POINTER_DOWN -> { cancelPress(); invalidate() }
         }
         return true
     }
@@ -1023,22 +1236,26 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     private fun handleModifier(key: ComputedKey) {
         when (key.key.action) {
             KeyAction.SHIFT -> {
-                when {
-                    capsLock -> capsLock = false
-                    autoShifted -> isShifted = false
-                    isShifted -> { capsLock = true; isShifted = false }
-                    else -> isShifted = true
+                shiftState = shiftState.onShiftTap()
+                if (isAttachedToWindow) {
+                    val announcement = when (shiftState) {
+                        ShiftState.CAPS_LOCKED -> context.getString(R.string.key_caps_lock_on)
+                        ShiftState.MANUAL_SHIFTED, ShiftState.AUTO_SHIFTED -> context.getString(R.string.key_shift_on)
+                        ShiftState.OFF -> ANNOUNCEMENT_SHIFT_OFF
+                    }
+                    announceForAccessibility(announcement)
                 }
-                autoShifted = false
             }
             KeyAction.PAGE -> {
                 clearVirtualFocus()
-                pageId = key.key.target
+                layerState = layerState.withPage(key.key.target)
             }
             KeyAction.SYMBOLS -> {
                 clearVirtualFocus()
-                showingSymbols = !showingSymbols
-                pageId = null
+                layerState = layerState.toggleSymbols()
+                if (isAttachedToWindow) {
+                    announceForAccessibility(context.getString(if (showingSymbols) R.string.key_symbols else R.string.key_letters))
+                }
             }
             else -> {}
         }
@@ -1046,17 +1263,18 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
 
     /** Only taps just inside a left/right letter edge can be reassigned. Holds and drag gestures cannot. */
-    private fun biasedKey(primary: ComputedKey, x: Float): ComputedKey {
+    private fun biasedKey(primary: ComputedKey, x: Float, downX: Float): ComputedKey {
         fun letter(key: ComputedKey) = key.key.takeIf { it.action == null }
-            ?.outputFor(isShifted || capsLock)?.singleOrNull()?.takeIf { it in 'a'..'z' || it in 'A'..'Z' }
+            ?.outputFor(shiftState.isShifted)?.singleOrNull()?.takeIf { it in 'a'..'z' || it in 'A'..'Z' }
         val base = letter(primary) ?: return primary
         val rect = primary.bounds
         val left = x < rect.centerX()
         val distance = if (left) x - rect.left else rect.right - x
-        if (distance > rect.width() * 0.12f || kotlin.math.abs(downX - x) > rect.width() * 0.12f) return primary
+        if (distance > rect.width() * 0.12f || abs(downX - x) > rect.width() * 0.12f) return primary
+        val maxGap = dp(3f)
         val next = computedKeys.firstOrNull {
             it !== primary && it.bounds.top == rect.top && it.bounds.bottom == rect.bottom &&
-                (if (left) rect.left - it.bounds.right else it.bounds.left - rect.right) in 0f..7f
+                (if (left) rect.left - it.bounds.right else it.bounds.left - rect.right) in 0f..maxGap
         } ?: return primary
         val alt = letter(next) ?: return primary
         return if (listener?.preferAdjacentLetter(base, alt) == true) next else primary
@@ -1066,12 +1284,11 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val l = listener ?: return
         when (key.key.action) {
             null -> {
-                val shifted = isShifted || capsLock
-                val text = key.key.outputFor(shifted) ?: return
+                val text = key.key.outputFor(shiftState.isShifted) ?: return
                 l.onText(text, key.key.afterConsonant)
-                if (isShifted) {
-                    isShifted = false
-                    autoShifted = false
+                val nextShift = shiftState.onTextCommitted()
+                if (nextShift != shiftState) {
+                    shiftState = nextShift
                     updateLayout()
                 }
             }
@@ -1086,20 +1303,29 @@ class UnsignedKeyboardView @JvmOverloads constructor(
     }
 
     private fun trackDeleteSwipe(x: Float) {
+        val (key, pointerId, downX, previousWords) = when (val state = touchState) {
+            is TouchState.KeyPressed -> Quad(state.pressedKey, state.activePointerId, state.downX, -1)
+            is TouchState.DeleteSwiping -> Quad(state.pressedKey, state.activePointerId, state.downX, state.words)
+            else -> return
+        }
         val distance = downX - x
-        if (swipeWords < 0 && distance < swipeThreshold) return
-        if (swipeWords < 0) handler.removeCallbacks(repeatDelete)
+        if (previousWords < 0 && distance < swipeThreshold) return
+        if (previousWords < 0) handler.removeCallbacks(repeatDelete)
         val words = if (distance < swipeThreshold) 0 else ((distance - swipeThreshold) / swipeWordStep).toInt() + 1
-        if (words != swipeWords) {
-            swipeWords = words
+        if (words != previousWords) {
+            touchState = TouchState.DeleteSwiping(key, pointerId, downX, words)
             keyFeedback()
             listener?.onDeleteSwipe(words)
         }
     }
 
     private fun trackCursorSlide(x: Float) {
+        val (key, pointerId, downX, previousSteps) = when (val state = touchState) {
+            is TouchState.KeyPressed -> Quad(state.pressedKey, state.activePointerId, state.downX, null as Int?)
+            is TouchState.CursorSliding -> Quad(state.pressedKey, state.activePointerId, state.downX, state.steps)
+            else -> return
+        }
         val distance = x - downX
-        val previousSteps = cursorSteps
         if (previousSteps == null) {
             if (abs(distance) < swipeThreshold) return
             handler.removeCallbacks(longPress)
@@ -1107,48 +1333,63 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val travel = (abs(distance) - swipeThreshold).coerceAtLeast(0f)
         val steps = (sign(distance) * travel / cursorStep).toInt()
         val delta = steps - (previousSteps ?: 0)
-        if (delta != 0) listener?.onCursorMove(delta)
-        cursorSteps = steps
+        touchState = TouchState.CursorSliding(key, pointerId, downX, steps)
+        if (delta != 0) {
+            keyFeedback()
+            listener?.onCursorMove(delta)
+        }
     }
 
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
     private fun cancelPress() {
-        stroke = null
-        if (cursorSteps != null) listener?.onCursorMoveEnd()
-        cursorSteps = null
-        if (swipeWords >= 0) listener?.onDeleteSwipeEnd(false)
-        swipeWords = -1
+        when (touchState) {
+            is TouchState.CursorSliding -> listener?.onCursorMoveEnd()
+            is TouchState.DeleteSwiping -> listener?.onDeleteSwipeEnd(false)
+            else -> {}
+        }
         handler.removeCallbacks(repeatDelete)
         handler.removeCallbacks(repeatArrow)
         handler.removeCallbacks(longPress)
         popup.dismiss()
         preview.dismiss()
-        pressedKey = null
+        touchState = TouchState.Idle
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        touchExplorationEnabled = accessibilityManager?.isTouchExplorationEnabled == true
+        accessibilityManager?.addTouchExplorationStateChangeListener(touchExplorationListener)
     }
 
     override fun onDetachedFromWindow() {
+        accessibilityManager?.removeTouchExplorationStateChangeListener(touchExplorationListener)
         cancelPress()
         super.onDetachedFromWindow()
     }
 
     private fun showInputMethodPicker() {
+        if (!isAttachedToWindow || windowToken == null) return
         val textColor = colorScheme.textPrimary
+        val padOuter = dp(12f).toInt()
+        val padItem = dp(8f).toInt()
         val popupView = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 32, 32, 32)
+            setPadding(padOuter, padOuter, padOuter, padOuter)
             background = GradientDrawable().apply {
                 setColor(colorScheme.keyNormal)
-                cornerRadius = 16f
+                cornerRadius = dp(10f)
             }
         }
         val popup = PopupWindow(popupView, LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, true)
-        popup.elevation = 10f
+        popup.elevation = dp(6f)
 
         fun item(text: String, onClick: () -> Unit) = TextView(context).apply {
             this.text = text
-            textSize = 18f
-            setPadding(16, 16, 16, 16)
+            textSize = 16f
+            setPadding(padItem, padItem, padItem, padItem)
             setTextColor(textColor)
-            setOnClickListener { onClick(); popup.dismiss() }
+            setOnClickListener { onClick(); runCatching { popup.dismiss() } }
         }
 
         for (im in inputMethods) {
@@ -1156,7 +1397,9 @@ class UnsignedKeyboardView @JvmOverloads constructor(
             popupView.addView(item(mark + im.name) { listener?.onInputMethodSelected(im.id) })
         }
         popupView.addView(View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2).apply { setMargins(0, 16, 0, 16) }
+            val divH = dp(1f).toInt().coerceAtLeast(1)
+            val divM = dp(6f).toInt()
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, divH).apply { setMargins(0, divM, 0, divM) }
             setBackgroundColor(colorScheme.keyboardSeparator)
         })
         popupView.addView(item(context.getString(R.string.hardware_system_ime)) { listener?.onSystemInputMethod() })
@@ -1171,7 +1414,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         popupView.addView(item(context.getString(privacyLabel)) { listener?.onToggleIncognito() }.apply {
             isEnabled = !incognitoRequired
         })
-        popup.showAtLocation(this, Gravity.CENTER, 0, 0)
+        runCatching { popup.showAtLocation(this, Gravity.CENTER, 0, 0) }
     }
 
     private fun keyFeedback() {
@@ -1216,5 +1459,7 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         private const val TOGGLE_ID = 300_000
         private const val CHIP_ID = 300_001
         private const val ALTERNATE_ACTION_START = 0x00A0_0000
+        private const val ANNOUNCEMENT_SHIFT_OFF = "Shift off"
+        private const val ANNOUNCEMENT_INCOGNITO_OFF = "Incognito mode off"
     }
 }
