@@ -1,29 +1,12 @@
-/** packs/index.json, written by packtool (`packtool build … --platform extension`). */
-export interface PackIndex {
-  format_version: number;
-  platform: string;
-  default_input_method: string;
-  packs: PackIndexEntry[];
-}
+import {
+  languageNames,
+  type Candidate,
+  type InputStyle,
+  type PackIndex,
+  type PackIndexEntry,
+} from "@unsigned/pack-client";
 
-export interface PackIndexEntry {
-  id: string;
-  kind: string;
-  version: string;
-  name: string;
-  language?: string;
-  script?: string;
-  requires?: { id: string; version: string; optional?: boolean }[];
-  file: string;
-  removable: boolean;
-}
-
-export interface Candidate {
-  text: string;
-  kind: "word" | "transliteration" | "completion" | "latin";
-}
-
-export type InputStyle = "phonetic" | "latin";
+export { languageNames, type Candidate, type InputStyle, type PackIndex, type PackIndexEntry };
 
 export interface ExtensionSettings {
   isEnabled: boolean;
@@ -46,7 +29,15 @@ export const LEARNED_KEY = "learnedPairs";
 let indexPromise: Promise<PackIndex> | null = null;
 
 export function packIndex(): Promise<PackIndex> {
-  indexPromise ??= fetch(chrome.runtime.getURL("packs/index.json")).then((r) => r.json());
+  if (!indexPromise) {
+    indexPromise = fetch(chrome.runtime.getURL("packs/index.json")).then((r) => {
+      if (!r.ok) throw new Error(`Pack index fetch failed: ${r.status}`);
+      return r.json() as Promise<PackIndex>;
+    });
+    indexPromise.catch(() => {
+      indexPromise = null;
+    });
+  }
   return indexPromise;
 }
 
@@ -63,24 +54,4 @@ export function typingInputMethods(): Promise<PackIndexEntry[]> {
       else resolve(response.inputMethods);
     })
   );
-}
-
-/** The language's own name and its English name (with style suffix), from CLDR via Intl. */
-export function languageNames(entry: PackIndexEntry): { name: string; nativeName: string } {
-  const suffix = entry.id.endsWith(".phonetic")
-    ? " (Phonetic)"
-    : entry.id.endsWith(".latin")
-      ? " (Latin)"
-      : "";
-  if (!entry.language) return { name: `${entry.name}${suffix}`, nativeName: entry.name };
-  try {
-    const baseName = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language) ?? entry.name;
-    const native = new Intl.DisplayNames([entry.language], { type: "language" }).of(entry.language);
-    return {
-      name: `${baseName}${suffix}`,
-      nativeName: native && native !== baseName ? native : entry.name,
-    };
-  } catch {
-    return { name: `${entry.name}${suffix}`, nativeName: entry.name };
-  }
 }
