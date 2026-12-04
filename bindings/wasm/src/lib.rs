@@ -44,7 +44,8 @@ pub fn build_theme_packs(themes_json: &str) -> Result<Vec<u8>, JsValue> {
 /// The draft JSON of a file holding one input method and its parts.
 #[wasm_bindgen(js_name = openDraft)]
 pub fn open_draft_packs(bytes: &[u8]) -> Result<String, JsValue> {
-    open_draft(bytes).map(|d| serde_json::to_string(&d).unwrap()).map_err(error)
+    let draft = open_draft(bytes).map_err(error)?;
+    serde_json::to_string(&draft).map_err(error)
 }
 
 /// The pack manager and the packs in use, shared by every input method on the page.
@@ -142,7 +143,8 @@ impl PackStore {
 
     #[wasm_bindgen(js_name = missingDependencies)]
     pub fn missing_dependencies(&self, input_method_id: &str) -> String {
-        serde_json::to_string(&self.inner.store().missing_dependencies(input_method_id)).unwrap()
+        serde_json::to_string(&self.inner.store().missing_dependencies(input_method_id))
+            .unwrap_or_else(|_| "[]".into())
     }
 
     pub fn transliterate(&self, transliteration_id: &str, input: &str) -> String {
@@ -177,7 +179,8 @@ impl PackStore {
     /// Prefix predictions for a Latin-script input method (JSON array of strings).
     #[wasm_bindgen(js_name = latinPredictions)]
     pub fn latin_predictions(&self, input_method_id: &str, typed: &str, limit: usize) -> String {
-        serde_json::to_string(&self.inner.store().latin_predictions(input_method_id, typed, limit)).unwrap()
+        serde_json::to_string(&self.inner.store().latin_predictions(input_method_id, typed, limit))
+            .unwrap_or_else(|_| "[]".into())
     }
 
     /// High-confidence autocorrect for a Latin-script input method.
@@ -206,29 +209,15 @@ impl PackStore {
         } else {
             serde_json::from_str(learned_json).unwrap_or_default()
         };
-        serde_json::to_string(&self.inner.store().next_words(input_method_id, previous, &learned, limit)).unwrap()
+        serde_json::to_string(&self.inner.store().next_words(input_method_id, previous, &learned, limit))
+            .unwrap_or_else(|_| "[]".into())
     }
 
     /// Emoji groups from an installed emoji pack (JSON array).
     #[wasm_bindgen(js_name = emojiGroups)]
     pub fn emoji_groups(&self) -> String {
         match self.inner.store().emoji() {
-            Some(index) => {
-                let groups: Vec<_> = index
-                    .groups()
-                    .iter()
-                    .map(|g| {
-                        serde_json::json!({
-                            "id": g.id,
-                            "entries": g.entries.iter().map(|e| serde_json::json!({
-                                "emoji": e.emoji,
-                                "tones": e.tones,
-                            })).collect::<Vec<_>>(),
-                        })
-                    })
-                    .collect();
-                serde_json::to_string(&groups).unwrap()
-            }
+            Some(index) => serialize_emoji_groups(index.groups()),
             None => "[]".into(),
         }
     }
@@ -237,7 +226,8 @@ impl PackStore {
     #[wasm_bindgen(js_name = emojiSearch)]
     pub fn emoji_search(&self, query: &str, limit: usize) -> String {
         match self.inner.store().emoji() {
-            Some(index) => serde_json::to_string(&index.search(query, limit)).unwrap(),
+            Some(index) => serde_json::to_string(&index.search(query, limit))
+                .unwrap_or_else(|_| "[]".into()),
             None => "[]".into(),
         }
     }
@@ -246,7 +236,8 @@ impl PackStore {
     #[wasm_bindgen(js_name = emojiSuggestions)]
     pub fn emoji_suggestions(&self, language: &str, word: &str, limit: usize) -> String {
         match self.inner.store().emoji() {
-            Some(index) => serde_json::to_string(&index.suggestions(language, word, limit)).unwrap(),
+            Some(index) => serde_json::to_string(&index.suggestions(language, word, limit))
+                .unwrap_or_else(|_| "[]".into()),
             None => "[]".into(),
         }
     }
@@ -255,5 +246,93 @@ impl PackStore {
 impl Default for PackStore {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+fn push_json_str(out: &mut String, s: &str) {
+    out.push('\"');
+    for ch in s.chars() {
+        match ch {
+            '\"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\x08' => out.push_str("\\b"),
+            '\x0c' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                use std::fmt::Write;
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('\"');
+}
+
+fn serialize_emoji_groups(groups: &[transliterator::emoji::EmojiGroup]) -> String {
+    let entry_count: usize = groups.iter().map(|g| g.entries.len()).sum();
+    let mut out = String::with_capacity(groups.len() * 32 + entry_count * 40 + 2);
+    out.push('[');
+    for (gi, group) in groups.iter().enumerate() {
+        if gi > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"id\":");
+        push_json_str(&mut out, &group.id);
+        out.push_str(",\"entries\":[");
+        for (ei, entry) in group.entries.iter().enumerate() {
+            if ei > 0 {
+                out.push(',');
+            }
+            out.push_str("{\"emoji\":");
+            push_json_str(&mut out, &entry.emoji);
+            out.push_str(",\"tones\":[");
+            for (ti, tone) in entry.tones.iter().enumerate() {
+                if ti > 0 {
+                    out.push(',');
+                }
+                push_json_str(&mut out, tone);
+            }
+            out.push_str("]}");
+        }
+        out.push_str("]}");
+    }
+    out.push(']');
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{serialize_emoji_groups, PackStore};
+    use serde_json::{json, Value};
+    use transliterator::emoji::{EmojiEntry, EmojiGroup};
+
+    #[test]
+    fn empty_pack_store_returns_empty_collections() {
+        let store = PackStore::new();
+        assert_eq!(store.list(), "[]");
+        assert_eq!(store.emoji_groups(), "[]");
+        assert_eq!(store.emoji_search("smile", 5), "[]");
+        assert_eq!(store.emoji_suggestions("en", "smile", 5), "[]");
+        assert_eq!(store.missing_dependencies("none"), "[\"none\"]");
+        assert_eq!(store.latin_predictions("none", "ab", 5), "[]");
+        assert_eq!(store.next_words("none", "hi", "", 5), "[]");
+    }
+
+    #[test]
+    fn serialize_emoji_groups_matches_expected_json() {
+        let groups = vec![EmojiGroup {
+            id: "smileys".into(),
+            entries: vec![EmojiEntry {
+                emoji: "👍".into(),
+                tones: vec!["👍🏻".into()],
+            }],
+        }];
+        let parsed: Value = serde_json::from_str(&serialize_emoji_groups(&groups)).expect("valid json");
+        assert_eq!(
+            parsed,
+            json!([{"id": "smileys", "entries": [{"emoji": "👍", "tones": ["👍🏻"]}]}])
+        );
     }
 }

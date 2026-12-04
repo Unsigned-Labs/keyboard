@@ -130,7 +130,8 @@ impl PackStore {
 
     #[napi]
     pub fn missing_dependencies(&self, input_method_id: String) -> String {
-        serde_json::to_string(&self.inner.store().missing_dependencies(&input_method_id)).unwrap()
+        serde_json::to_string(&self.inner.store().missing_dependencies(&input_method_id))
+            .unwrap_or_else(|_| "[]".into())
     }
 
     #[napi]
@@ -154,5 +155,19 @@ impl PackStore {
 impl Default for PackStore {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PackStore;
+
+    #[test]
+    fn empty_pack_store_behaves_consistently() {
+        let store = PackStore::new();
+        assert_eq!(store.list(), "[]");
+        assert_eq!(store.missing_dependencies("none".into()), "[\"none\"]");
+        assert_eq!(store.candidates("none".into(), "abc".into(), 1), "[]");
+        assert_eq!(store.transliterate("none".into(), "abc".into()), "abc");
     }
 }
