@@ -112,7 +112,7 @@ impl PackStore {
         match &mut pack.payload {
             Payload::Transliteration(schema) => {
                 let model = CandidateModel::new(schema);
-                self.transliterators.insert(info.id.clone(), (Transliterator::new(schema.clone()), model));
+                self.transliterators.insert(info.id.clone(), (Transliterator::new((**schema).clone()), model));
             }
             Payload::Dictionary(dictionary) => {
                 let canonical = pack

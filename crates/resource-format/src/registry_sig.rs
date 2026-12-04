@@ -222,9 +222,9 @@ const SEVEN: U256 = U256([7, 0, 0, 0]);
 impl U256 {
     fn from_be_bytes(b: &[u8; 32]) -> Self {
         let mut limbs = [0u64; 4];
-        for i in 0..4 {
+        for (i, limb) in limbs.iter_mut().enumerate() {
             let off = (3 - i) * 8;
-            limbs[i] = u64::from_be_bytes([
+            *limb = u64::from_be_bytes([
                 b[off], b[off + 1], b[off + 2], b[off + 3], b[off + 4], b[off + 5], b[off + 6],
                 b[off + 7],
             ]);

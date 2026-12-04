@@ -13,19 +13,37 @@ use unsigned_resource_format::{
     Pack, Payload, Requirement, ResourceKind, MANIFEST,
 };
 
-/// Largest file any kind may have (translation models).
-const MAX_MODEL_PACK_BYTES: u64 = if MAX_TRANSLATION_PACK_BYTES > MAX_SPEECH_PACK_BYTES {
-    MAX_TRANSLATION_PACK_BYTES
-} else {
-    MAX_SPEECH_PACK_BYTES
-};
+/// Size limits enforced when assembling a registry catalog.
+#[derive(Clone, Copy)]
+pub(crate) struct RegistryLimits {
+    pub typing_pack: u64,
+    pub speech_pack: u64,
+    pub translation_pack: u64,
+    pub typing_catalog: usize,
+    pub model_catalog: usize,
+}
 
-/// Size limit of a kind: model packs have their own, typing packs 32 MiB.
-fn limit(kind: ResourceKind) -> u64 {
-    match kind {
-        ResourceKind::SpeechToText => MAX_SPEECH_PACK_BYTES,
-        ResourceKind::Translation => MAX_TRANSLATION_PACK_BYTES,
-        _ => MAX_PACK_BYTES,
+impl RegistryLimits {
+    pub const DEFAULT: Self = Self {
+        typing_pack: MAX_PACK_BYTES,
+        speech_pack: MAX_SPEECH_PACK_BYTES,
+        translation_pack: MAX_TRANSLATION_PACK_BYTES,
+        typing_catalog: 256 * 1024 * 1024,
+        model_catalog: 1024 * 1024 * 1024,
+    };
+
+    /// Largest file any kind may have (translation models by default).
+    fn max_model_pack(self) -> u64 {
+        self.translation_pack.max(self.speech_pack).max(self.typing_pack)
+    }
+
+    /// Size limit of a kind: model packs have their own, typing packs 32 MiB by default.
+    fn for_kind(self, kind: ResourceKind) -> u64 {
+        match kind {
+            ResourceKind::SpeechToText => self.speech_pack,
+            ResourceKind::Translation => self.translation_pack,
+            _ => self.typing_pack,
+        }
     }
 }
 
@@ -54,23 +72,23 @@ struct Source {
 }
 
 /// Reads at most the largest model-pack limit; [`source`] applies each kind's own limit.
-fn read(path: &Path) -> Result<Vec<u8>, String> {
+fn read(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if !metadata.is_file() || metadata.len() > MAX_MODEL_PACK_BYTES {
+    if !metadata.is_file() || metadata.len() > max_bytes {
         return Err(format!("unsafe or oversized file {}", path.display()));
     }
     let mut bytes = Vec::new();
     File::open(path)
         .map_err(|e| e.to_string())?
-        .take(MAX_MODEL_PACK_BYTES + 1)
+        .take(max_bytes + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_MODEL_PACK_BYTES {
+    if bytes.len() as u64 > max_bytes {
         return Err("file exceeds the model pack limit".into());
     }
     Ok(bytes)
 }
-fn source(path: &Path) -> Result<Source, String> {
+fn source(path: &Path, limits: RegistryLimits) -> Result<Source, String> {
     if fs::symlink_metadata(path)
         .map_err(|e| e.to_string())?
         .file_type()
@@ -78,10 +96,12 @@ fn source(path: &Path) -> Result<Source, String> {
     {
         return Err("source symlink refused".into());
     }
+    let max_bytes = limits.max_model_pack();
     let bytes = if path.is_dir() {
-        let manifest = unsigned_resource_format::Manifest::parse(&read(&path.join(MANIFEST))?)
+        let manifest_bytes = read(&path.join(MANIFEST), max_bytes)?;
+        let manifest = unsigned_resource_format::Manifest::parse(&manifest_bytes)
             .map_err(|e| e.to_string())?;
-        let limit = limit(manifest.kind);
+        let limit = limits.for_kind(manifest.kind);
         if manifest.files.len() >= 64
             || manifest
                 .files
@@ -92,7 +112,7 @@ fn source(path: &Path) -> Result<Source, String> {
         {
             return Err("source pack exceeds container limits".into());
         }
-        let mut files = vec![(MANIFEST.to_owned(), read(&path.join(MANIFEST))?)];
+        let mut files = vec![(MANIFEST.to_owned(), manifest_bytes)];
         let mut total = files[0].1.len() as u64;
         for file in &manifest.files {
             // Never follow an author-controlled directory symlink outside the source.
@@ -107,7 +127,7 @@ fn source(path: &Path) -> Result<Source, String> {
                     return Err("source symlink refused".into());
                 }
             }
-            let data = read(&path.join(&file.path))?;
+            let data = read(&path.join(&file.path), max_bytes)?;
             total += data.len() as u64;
             if total > limit {
                 return Err("source pack exceeds container limits".into());
@@ -123,7 +143,7 @@ fn source(path: &Path) -> Result<Source, String> {
             write_zip(&files).map_err(|e| e.to_string())?
         }
     } else {
-        read(path)?
+        read(path, max_bytes)?
     };
     let peeked = unsigned_resource_format::container::peek_manifest(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     if peeked.kind == ResourceKind::SpeechToText {
@@ -143,7 +163,7 @@ fn source(path: &Path) -> Result<Source, String> {
         let pack = Pack { manifest: model.manifest, payload: Payload::Translation(model.header) };
         return Ok(Source { pack, bytes });
     }
-    if bytes.len() as u64 > MAX_PACK_BYTES {
+    if bytes.len() as u64 > limits.typing_pack {
         return Err(format!("{}: file exceeds 32 MiB", path.display()));
     }
     let pack = Pack::from_zip(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -180,6 +200,10 @@ fn closure<'a>(
 }
 
 pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
+    build_with_limits(out, inputs, RegistryLimits::DEFAULT)
+}
+
+pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryLimits) -> Result<(), String> {
     let mut paths = Vec::new();
     for input in inputs {
         let path = Path::new(input);
@@ -202,13 +226,17 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
     // Sources are held in memory while the closure is checked; keep the whole run bounded:
     // 256 MiB of typing packs and, separately, 1 GiB of model packs (each up to its kind's limit).
     for path in paths {
-        let item = source(&path)?;
-        let total = if limit(item.pack.manifest.kind) > MAX_PACK_BYTES { &mut models } else { &mut typing };
+        let item = source(&path, limits)?;
+        let total = if limits.for_kind(item.pack.manifest.kind) > limits.typing_pack {
+            &mut models
+        } else {
+            &mut typing
+        };
         *total = total.saturating_add(item.bytes.len());
-        if typing > 256 * 1024 * 1024 {
+        if typing > limits.typing_catalog {
             return Err("catalog typing pack ZIPs exceed 256 MiB".into());
         }
-        if models > 1024 * 1024 * 1024 {
+        if models > limits.model_catalog {
             return Err("catalog model pack ZIPs exceed 1 GiB".into());
         }
         sources.push(item);
@@ -283,7 +311,7 @@ pub fn build(out: &Path, inputs: &[String]) -> Result<(), String> {
             let target = out.join("objects").join(format!("{hash}.zip"));
             if target.exists() {
                 // Objects are immutable; compare the whole file (speech packs included).
-                if sha256_hex(&read(&target)?) != hash {
+                if sha256_hex(&read(&target, limits.max_model_pack())?) != hash {
                     return Err("existing object is corrupt".into());
                 }
             } else {
