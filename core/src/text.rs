@@ -19,7 +19,7 @@ pub fn auto_capitalize(before: &str, mode: CapsMode) -> bool {
     match mode {
         CapsMode::None => false,
         CapsMode::Characters => true,
-        CapsMode::Words => text.chars().next_back().map_or(true, char::is_whitespace),
+        CapsMode::Words => text.chars().next_back().is_none_or(char::is_whitespace),
         CapsMode::Sentences => sentence_start(text),
     }
 }

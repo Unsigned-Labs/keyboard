@@ -1,39 +1,170 @@
-use crate::types::{CharCategory, MatchResult, TransliterationSchema};
+use std::cmp::Reverse;
+use std::collections::HashMap;
+
+use crate::types::{CharCategory, TransliterationSchema};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TranslitState {
+    Neutral { single_char_only: bool },
+    AfterConsonant { suppress_conjunct: bool },
+    RawBacktick,
+}
+
+impl TranslitState {
+    const NEUTRAL: Self = Self::Neutral { single_char_only: false };
+
+    fn is_after_consonant(self) -> bool {
+        matches!(self, Self::AfterConsonant { .. })
+    }
+
+    fn is_single_char_only(self) -> bool {
+        matches!(
+            self,
+            Self::Neutral { single_char_only: true }
+                | Self::AfterConsonant { suppress_conjunct: true }
+        )
+    }
+
+    fn allows_combination(self) -> bool {
+        matches!(self, Self::AfterConsonant { suppress_conjunct: false })
+    }
+
+    fn with_single_char_only(self) -> Self {
+        match self {
+            Self::AfterConsonant { .. } => Self::AfterConsonant { suppress_conjunct: true },
+            Self::Neutral { .. } => Self::Neutral { single_char_only: true },
+            Self::RawBacktick => Self::RawBacktick,
+        }
+    }
+}
+
+struct CompiledRule {
+    romanization: String,
+    target: String,
+    category: CharCategory,
+    cat_rank: u8,
+}
+
+struct CompiledRules {
+    ascii: [Vec<CompiledRule>; 128],
+    non_ascii: Vec<CompiledRule>,
+    special_combinations: Vec<(String, String)>,
+    vowel_to_mark: HashMap<String, String>,
+}
+
+impl CompiledRules {
+    fn build(schema: &TransliterationSchema) -> Self {
+        let mut ascii: [Vec<CompiledRule>; 128] = std::array::from_fn(|_| Vec::new());
+        let mut non_ascii = Vec::new();
+
+        let categories = [
+            (&schema.consonants, CharCategory::Consonant, 0u8),
+            (&schema.vowels, CharCategory::Vowel, 1u8),
+            (&schema.vowel_marks, CharCategory::VowelMark, 2u8),
+            (&schema.special_char, CharCategory::SpecialChar, 3u8),
+            (&schema.digits, CharCategory::Digit, 4u8),
+        ];
+
+        for (map, category, cat_rank) in categories {
+            for (target, romanizations) in map {
+                for romanization in romanizations {
+                    let Some(&first) = romanization.as_bytes().first() else {
+                        continue;
+                    };
+                    let rule = CompiledRule {
+                        romanization: romanization.clone(),
+                        target: target.clone(),
+                        category,
+                        cat_rank,
+                    };
+                    if first < 128 {
+                        ascii[first as usize].push(rule);
+                    } else {
+                        non_ascii.push(rule);
+                    }
+                }
+            }
+        }
+
+        let sort_bucket = |bucket: &mut Vec<CompiledRule>| {
+            bucket.sort_by(|a, b| {
+                Reverse(a.romanization.len())
+                    .cmp(&Reverse(b.romanization.len()))
+                    .then_with(|| a.cat_rank.cmp(&b.cat_rank))
+                    .then_with(|| a.target.cmp(&b.target))
+            });
+        };
+        for bucket in &mut ascii {
+            sort_bucket(bucket);
+        }
+        sort_bucket(&mut non_ascii);
+
+        let mut special_combinations: Vec<(String, String)> = schema
+            .exceptions
+            .special_combinations
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        special_combinations
+            .sort_by(|a, b| Reverse(a.0.len()).cmp(&Reverse(b.0.len())).then_with(|| a.0.cmp(&b.0)));
+
+        let mut sorted_marks: Vec<(&String, &Vec<String>)> = schema.vowel_marks.iter().collect();
+        sorted_marks.sort_by(|a, b| a.0.cmp(b.0));
+        let mut vowel_to_mark = HashMap::with_capacity(schema.vowels.len());
+        for (vowel, roms) in &schema.vowels {
+            if let Some(first_rom) = roms.first() {
+                if let Some((mark, _)) = sorted_marks.iter().find(|(_, r)| r.contains(first_rom)) {
+                    vowel_to_mark.insert(vowel.clone(), (*mark).clone());
+                }
+            }
+        }
+
+        Self {
+            ascii,
+            non_ascii,
+            special_combinations,
+            vowel_to_mark,
+        }
+    }
+
+    fn find_longest_match(&self, input: &str, single_char_only: bool) -> Option<&CompiledRule> {
+        let first = *input.as_bytes().first()?;
+        let bucket = if first < 128 {
+            &self.ascii[first as usize]
+        } else {
+            &self.non_ascii
+        };
+        bucket.iter().find(|rule| {
+            (!single_char_only || rule.romanization.len() == 1)
+                && input.starts_with(&rule.romanization)
+        })
+    }
+}
 
 /// Main transliterator struct
 pub struct Transliterator {
     schema: TransliterationSchema,
+    compiled: CompiledRules,
 }
 
 impl Transliterator {
     /// Creates a new Transliterator with the given schema
     pub fn new(schema: TransliterationSchema) -> Self {
-        Self { schema }
+        let compiled = CompiledRules::build(&schema);
+        Self { schema, compiled }
     }
 
     /// Transliterates input text according to the schema
     pub fn transliterate(&self, input: &str) -> String {
-        let mut output = String::new();
-        let mut i = 0;
-        let chars: Vec<char> = input.chars().collect();
-        let mut previous_char_was_consonant = false;
-        let mut skip_next_combination = false;
-        let mut in_backticks = false;
+        let mut output = String::with_capacity(input.len() * 2);
+        let mut byte_idx = 0;
+        let mut state = TranslitState::NEUTRAL;
 
-        while i < chars.len() {
-            let result = self.process_next_character(
-                &chars,
-                i,
-                previous_char_was_consonant,
-                skip_next_combination,
-                in_backticks,
-            );
-
-            output.push_str(&result.output);
-            i = result.new_index;
-            previous_char_was_consonant = result.previous_char_was_consonant;
-            skip_next_combination = result.skip_next_combination;
-            in_backticks = result.in_backticks;
+        while byte_idx < input.len() {
+            let remaining = &input[byte_idx..];
+            let (consumed, next_state) = self.step(remaining, state, &mut output);
+            byte_idx += consumed;
+            state = next_state;
         }
 
         output
@@ -46,317 +177,212 @@ impl Transliterator {
 
     /// Sets a new schema
     pub fn set_schema(&mut self, schema: TransliterationSchema) {
+        self.compiled = CompiledRules::build(&schema);
         self.schema = schema;
     }
 
-    fn process_next_character(
+    fn step(
         &self,
-        chars: &[char],
-        index: usize,
-        previous_char_was_consonant: bool,
-        skip_next_combination: bool,
-        in_backticks: bool,
-    ) -> ProcessResult {
-        // Handle backticks for escaping
-        if let Some(result) = self.handle_backticks(chars, index, in_backticks) {
-            return result;
-        }
-
-        // If inside backticks, pass through character as-is
-        if in_backticks {
-            return ProcessResult {
-                output: chars[index].to_string(),
-                new_index: index + 1,
-                previous_char_was_consonant,
-                skip_next_combination,
-                in_backticks,
-            };
-        }
-
-        // Handle explicit halant (..)
-        if chars[index] == '.' {
-            if index + 1 < chars.len() && chars[index + 1] == '.' {
-                return ProcessResult {
-                    output: self.schema.exceptions.explicit_holonto.clone(),
-                    new_index: index + 2,
-                    previous_char_was_consonant: false,
-                    skip_next_combination: false,
-                    in_backticks,
-                };
-            }
-            // Single dot - skip next combination
-            return ProcessResult {
-                output: String::new(),
-                new_index: index + 1,
-                previous_char_was_consonant,
-                skip_next_combination: true,
-                in_backticks,
-            };
-        }
-
-        // Check for special combinations
-        let remaining: String = chars[index..].iter().collect();
-        for (combo, result) in &self.schema.exceptions.special_combinations {
-            if remaining.starts_with(combo) {
-                return ProcessResult {
-                    output: result.clone(),
-                    new_index: index + combo.chars().count(),
-                    previous_char_was_consonant: true,
-                    skip_next_combination: false,
-                    in_backticks: false,
-                };
-            }
-        }
-
-        // Handle regular transliteration
-        self.handle_regular_transliteration(
-            chars,
-            index,
-            previous_char_was_consonant,
-            skip_next_combination,
-        )
-    }
-
-    fn handle_backticks(
-        &self,
-        chars: &[char],
-        index: usize,
-        in_backticks: bool,
-    ) -> Option<ProcessResult> {
+        remaining: &str,
+        state: TranslitState,
+        output: &mut String,
+    ) -> (usize, TranslitState) {
         // Handle escaped backtick \`
-        if chars[index] == '\\' && index + 1 < chars.len() && chars[index + 1] == '`' {
-            return Some(ProcessResult {
-                output: "`".to_string(),
-                new_index: index + 2,
-                previous_char_was_consonant: false,
-                skip_next_combination: false,
-                in_backticks,
-            });
+        if remaining.starts_with("\\`") {
+            output.push('`');
+            let next = match state {
+                TranslitState::RawBacktick => TranslitState::RawBacktick,
+                _ => TranslitState::NEUTRAL,
+            };
+            return (2, next);
         }
 
         // Toggle backtick mode
-        if chars[index] == '`' {
-            return Some(ProcessResult {
-                output: String::new(),
-                new_index: index + 1,
-                previous_char_was_consonant: false,
-                skip_next_combination: false,
-                in_backticks: !in_backticks,
-            });
+        if remaining.starts_with('`') {
+            let next = match state {
+                TranslitState::RawBacktick => TranslitState::NEUTRAL,
+                _ => TranslitState::RawBacktick,
+            };
+            return (1, next);
         }
 
-        None
+        // Inside backticks: pass character through verbatim
+        if state == TranslitState::RawBacktick {
+            let ch = remaining.chars().next().unwrap_or_default();
+            output.push(ch);
+            return (ch.len_utf8(), TranslitState::RawBacktick);
+        }
+
+        // Handle explicit halant (..) or single dot (suppress next combination)
+        if remaining.starts_with("..") {
+            output.push_str(&self.schema.exceptions.explicit_holonto);
+            return (2, TranslitState::NEUTRAL);
+        }
+        if remaining.starts_with('.') {
+            return (1, state.with_single_char_only());
+        }
+
+        // Check for special combinations
+        for (combo, result) in &self.compiled.special_combinations {
+            if remaining.starts_with(combo) {
+                output.push_str(result);
+                return (
+                    combo.len(),
+                    TranslitState::AfterConsonant {
+                        suppress_conjunct: false,
+                    },
+                );
+            }
+        }
+
+        // Regular transliteration
+        if let Some(rule) = self
+            .compiled
+            .find_longest_match(remaining, state.is_single_char_only())
+        {
+            return self.apply_match(remaining, rule, state, output);
+        }
+
+        // No match: pass through the next character
+        let ch = remaining.chars().next().unwrap_or_default();
+        output.push(ch);
+        (ch.len_utf8(), TranslitState::NEUTRAL)
     }
 
-    fn handle_regular_transliteration(
+    fn apply_match(
         &self,
-        chars: &[char],
-        index: usize,
-        previous_char_was_consonant: bool,
-        skip_next_combination: bool,
-    ) -> ProcessResult {
-        let remaining: String = chars[index..].iter().collect();
+        remaining: &str,
+        rule: &CompiledRule,
+        state: TranslitState,
+        output: &mut String,
+    ) -> (usize, TranslitState) {
+        let matched_len = rule.romanization.len();
+        let romanization = &remaining[..matched_len];
 
-        // Find the longest match
-        if let Some(match_result) = self.find_longest_match(&remaining, skip_next_combination) {
-            return self.process_match(
-                chars,
-                index,
-                &match_result,
-                previous_char_was_consonant,
-                skip_next_combination,
-            );
-        }
-
-        // No match found - pass through the character
-        ProcessResult {
-            output: chars[index].to_string(),
-            new_index: index + 1,
-            previous_char_was_consonant: false,
-            skip_next_combination: false,
-            in_backticks: false,
-        }
-    }
-
-    fn find_longest_match(&self, input: &str, skip_next_combination: bool) -> Option<MatchResult> {
-        let mut longest_match: Option<MatchResult> = None;
-        let mut max_length = 0;
-
-        // Helper function to check a category
-        let check_category = |map: &std::collections::HashMap<String, Vec<String>>,
-                              category: CharCategory,
-                              current_max: usize|
-         -> Option<MatchResult> {
-            let mut best: Option<MatchResult> = None;
-            let mut best_len = current_max;
-
-            for (target_char, romanizations) in map {
-                for romanization in romanizations {
-                    if input.starts_with(romanization) {
-                        let len = romanization.len();
-                        // Equal spellings in one category (e.g. `Sh` for both श and ष) pick the
-                        // lower code point, so the result doesn't depend on HashMap order.
-                        let better = len > best_len
-                            || (len == best_len
-                                && best.as_ref().is_some_and(|b| *target_char < b.matched_char));
-                        if better && (!skip_next_combination || len == 1) {
-                            best = Some(MatchResult {
-                                matched_char: target_char.clone(),
-                                matched_length: len,
-                                category,
-                            });
-                            best_len = len;
-                        }
-                    }
-                }
-            }
-            best
-        };
-
-        // Check all categories
-        let categories = [
-            (&self.schema.consonants, CharCategory::Consonant),
-            (&self.schema.vowels, CharCategory::Vowel),
-            (&self.schema.vowel_marks, CharCategory::VowelMark),
-            (&self.schema.special_char, CharCategory::SpecialChar),
-            (&self.schema.digits, CharCategory::Digit),
-        ];
-
-        for (map, category) in categories {
-            if let Some(result) = check_category(map, category, max_length) {
-                if result.matched_length > max_length {
-                    max_length = result.matched_length;
-                    longest_match = Some(result);
-                }
-            }
-        }
-
-        longest_match
-    }
-
-    fn process_match(
-        &self,
-        chars: &[char],
-        index: usize,
-        match_result: &MatchResult,
-        previous_char_was_consonant: bool,
-        skip_next_combination: bool,
-    ) -> ProcessResult {
-        let mut output = String::new();
-        let mut new_previous_char_was_consonant = false;
-
-        match match_result.category {
-            CharCategory::Consonant => {
-                // Add explicit halant if previous was consonant
-                if previous_char_was_consonant && !skip_next_combination {
-                    output.push_str(&self.schema.exceptions.explicit_holonto);
-                }
-
-                // Check if next character is a consonant for joined forms
-                let next_consonant =
-                    self.find_next_consonant(chars, index + match_result.matched_length);
-
-                if next_consonant.is_some()
-                    && self
-                        .schema
-                        .exceptions
-                        .joined_consonants_before
-                        .contains_key(&match_result.matched_char)
-                {
-                    output.push_str(
-                        &self.schema.exceptions.joined_consonants_before
-                            [&match_result.matched_char],
-                    );
-                } else {
-                    output.push_str(&match_result.matched_char);
-                }
-
-                new_previous_char_was_consonant = true;
-            }
-            CharCategory::Vowel => {
-                if previous_char_was_consonant && !skip_next_combination {
-                    // Find corresponding vowel mark
-                    let mut found_mark = false;
-                    for (vowel_mark, romanizations) in &self.schema.vowel_marks {
-                        if let Some(first_rom) = self
-                            .schema
-                            .vowels
-                            .get(&match_result.matched_char)
-                            .and_then(|v| v.first())
-                        {
-                            if romanizations.contains(first_rom) {
-                                output.push_str(vowel_mark);
-                                found_mark = true;
-                                break;
-                            }
-                        }
-                    }
-                    if !found_mark {
-                        output.push_str(&match_result.matched_char);
-                    }
-                } else {
-                    output.push_str(&match_result.matched_char);
-                }
-            }
-            _ => {
-                output.push_str(&match_result.matched_char);
-            }
-        }
-
-        // Check for joined consonants after
-        let romanization: String = chars[index..index + match_result.matched_length]
-            .iter()
-            .collect();
-        if previous_char_was_consonant
-            && self
+        // Check joined consonants after (overrides normal output for this token)
+        if state.is_after_consonant() {
+            if let Some(joined) = self
                 .schema
                 .exceptions
                 .joined_consonants_after
-                .contains_key(&romanization)
-        {
-            output = format!(
-                "{}{}",
-                self.schema.exceptions.explicit_holonto,
-                self.schema.exceptions.joined_consonants_after[&romanization]
-            );
-            new_previous_char_was_consonant = true;
-        }
-
-        ProcessResult {
-            output,
-            new_index: index + match_result.matched_length,
-            previous_char_was_consonant: new_previous_char_was_consonant,
-            skip_next_combination: false,
-            in_backticks: false,
-        }
-    }
-
-    fn find_next_consonant(&self, chars: &[char], start_index: usize) -> Option<String> {
-        for i in start_index..chars.len() {
-            let remaining: String = chars[i..].iter().collect();
-            if let Some(match_result) = self.find_longest_match(&remaining, false) {
-                if match_result.category == CharCategory::Consonant {
-                    return Some(match_result.matched_char);
-                }
-                // If we matched something that's not a consonant, stop searching
-                break;
+                .get(romanization)
+            {
+                output.push_str(&self.schema.exceptions.explicit_holonto);
+                output.push_str(joined);
+                return (
+                    matched_len,
+                    TranslitState::AfterConsonant {
+                        suppress_conjunct: false,
+                    },
+                );
             }
         }
-        None
-    }
-}
 
-/// Result of processing a character
-struct ProcessResult {
-    output: String,
-    new_index: usize,
-    previous_char_was_consonant: bool,
-    skip_next_combination: bool,
-    in_backticks: bool,
+        let mut next_state = TranslitState::NEUTRAL;
+        match rule.category {
+            CharCategory::Consonant => {
+                if state.allows_combination() {
+                    output.push_str(&self.schema.exceptions.explicit_holonto);
+                }
+                if let Some(joined) = self
+                    .schema
+                    .exceptions
+                    .joined_consonants_before
+                    .get(&rule.target)
+                {
+                    if self.has_next_consonant(&remaining[matched_len..]) {
+                        output.push_str(joined);
+                    } else {
+                        output.push_str(&rule.target);
+                    }
+                } else {
+                    output.push_str(&rule.target);
+                }
+                next_state = TranslitState::AfterConsonant {
+                    suppress_conjunct: false,
+                };
+            }
+            CharCategory::Vowel if state.allows_combination() => {
+                if let Some(mark) = self.compiled.vowel_to_mark.get(&rule.target) {
+                    output.push_str(mark);
+                } else {
+                    output.push_str(&rule.target);
+                }
+            }
+            _ => {
+                output.push_str(&rule.target);
+            }
+        }
+
+        (matched_len, next_state)
+    }
+
+    fn has_next_consonant(&self, rest: &str) -> bool {
+        for (byte_offset, _) in rest.char_indices() {
+            if let Some(rule) = self.compiled.find_longest_match(&rest[byte_offset..], false) {
+                return rule.category == CharCategory::Consonant;
+            }
+        }
+        false
+    }
 }
 
 /// Standalone function to transliterate with a schema
 pub fn transliterate(input: &str, schema: &TransliterationSchema) -> String {
     let t = Transliterator::new(schema.clone());
     t.transliterate(input)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::Exceptions;
+
+    fn minimal_schema() -> TransliterationSchema {
+        let mut consonants = HashMap::new();
+        consonants.insert("ক".into(), vec!["k".into()]);
+        consonants.insert("খ".into(), vec!["kh".into()]);
+        consonants.insert("ত".into(), vec!["t".into()]);
+        let mut vowels = HashMap::new();
+        vowels.insert("আ".into(), vec!["a".into()]);
+        let mut vowel_marks = HashMap::new();
+        vowel_marks.insert("া".into(), vec!["a".into()]);
+        TransliterationSchema {
+            consonants,
+            vowels,
+            vowel_marks,
+            special_char: HashMap::new(),
+            digits: HashMap::new(),
+            exceptions: Exceptions {
+                explicit_holonto: "্".into(),
+                joined_consonants_before: HashMap::new(),
+                joined_consonants_after: HashMap::new(),
+                special_combinations: HashMap::new(),
+            },
+            loose: HashMap::new(),
+            optional_signs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn backtick_fsm_handles_unclosed_and_escaped_backticks() {
+        let t = Transliterator::new(minimal_schema());
+        assert_eq!(t.transliterate("k`raw`t"), "কrawত");
+        assert_eq!(t.transliterate("k`unclosed"), "কunclosed");
+        assert_eq!(t.transliterate("k`a\\`b`t"), "কa`bত");
+        assert_eq!(t.transliterate("k\\`t"), "ক`ত");
+    }
+
+    #[test]
+    fn single_dot_suppresses_conjunct_and_limits_multi_char_match() {
+        let t = Transliterator::new(minimal_schema());
+        // Without dot: k + t forms conjunct ক্ত
+        assert_eq!(t.transliterate("kt"), "ক্ত");
+        // Single dot suppresses conjunct: ক + ত (no halant)
+        assert_eq!(t.transliterate("k.t"), "কত");
+        // Single dot also suppresses multi-char match `kh` -> matches `k` then `h`
+        assert_eq!(t.transliterate("k.kh"), "ককh");
+        // Double dot inserts explicit halant
+        assert_eq!(t.transliterate("k..t"), "ক্ত");
+    }
 }

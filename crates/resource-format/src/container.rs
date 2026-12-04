@@ -111,7 +111,7 @@ pub fn build_pack(mut manifest: Manifest, payload: Vec<(String, Vec<u8>)>) -> Re
         .iter()
         .map(|(path, data)| PackFile { path: path.clone(), sha256: sha256_hex(data), size: data.len() as u64 })
         .collect();
-    let json = manifest_json(&manifest);
+    let json = manifest_json(&manifest)?;
     let mut files = vec![(MANIFEST.to_string(), json.into_bytes())];
     files.extend(payload);
     let bytes = write_zip(&files)?;
@@ -120,10 +120,10 @@ pub fn build_pack(mut manifest: Manifest, payload: Vec<(String, Vec<u8>)>) -> Re
 }
 
 /// `pack.json` as written by tools: pretty, two-space indent, trailing newline.
-pub fn manifest_json(manifest: &Manifest) -> String {
-    let mut json = serde_json::to_string_pretty(manifest).expect("manifests serialize");
+pub fn manifest_json(manifest: &Manifest) -> Result<String, ResourceError> {
+    let mut json = serde_json::to_string_pretty(manifest).map_err(archive)?;
     json.push('\n');
-    json
+    Ok(json)
 }
 
 /// A pack's id and version without reading its payload (for listings of large packs).

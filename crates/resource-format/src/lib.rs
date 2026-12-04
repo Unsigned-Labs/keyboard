@@ -613,7 +613,7 @@ impl Default for TransliterationSchema {
 #[derive(Debug, Clone)]
 pub enum Payload {
     KeyboardLayout(KeyboardLayout),
-    Transliteration(TransliterationSchema),
+    Transliteration(Box<TransliterationSchema>),
     InputMethod(InputMethod),
     Dictionary(Dictionary),
     Emoji(EmojiCatalog),
@@ -721,7 +721,7 @@ impl Pack {
                 let schema: TransliterationSchema = serde_json::from_slice(required("scheme.json"))
                     .map_err(|e| ValidationError::new("scheme.json", format!("{e}")))?;
                 schema.validate("scheme.json")?;
-                Payload::Transliteration(schema)
+                Payload::Transliteration(Box::new(schema))
             }
             ResourceKind::InputMethod => Payload::InputMethod(manifest.input_method.clone().expect("validated")),
             ResourceKind::Dictionary => {

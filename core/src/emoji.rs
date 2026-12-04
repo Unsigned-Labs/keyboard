@@ -212,7 +212,7 @@ impl EmojiIndex {
         in_name.sort();
         let mut keyword: Vec<usize> = annotations
             .iter()
-            .filter(|a| a.folded_keywords.iter().any(|k| *k == word))
+            .filter(|a| a.folded_keywords.contains(&word))
             .map(|a| a.entry)
             .collect();
         if keyword.len() > MAX_KEYWORD_EMOJI {
