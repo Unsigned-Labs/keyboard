@@ -17,6 +17,7 @@ struct Decoder {
     whisper_context *ctx;
     std::atomic<bool> cancelled{false};
     std::mutex decoding;
+    std::vector<float> audio;  // reused across nativeDecode calls under `decoding`
     explicit Decoder(whisper_context *value) : ctx(value) {}
     ~Decoder() { whisper_free(ctx); }
 };
@@ -25,7 +26,12 @@ std::unordered_map<jlong, std::shared_ptr<Decoder>> handles;
 jlong next_id = 1;
 
 void error(JNIEnv *env, const char *kind, const char *message) {
-    if (!env->ExceptionCheck()) env->ThrowNew(env->FindClass(kind), message);
+    if (env->ExceptionCheck()) return;
+    jclass cls = env->FindClass(kind);
+    if (cls) {
+        env->ThrowNew(cls, message);
+        env->DeleteLocalRef(cls);
+    }
 }
 void failure(JNIEnv *env) {
     try { throw; }
@@ -36,17 +42,25 @@ void failure(JNIEnv *env) {
 }
 std::string string_bytes(JNIEnv *env, jbyteArray bytes, size_t max) {
     if (!bytes) throw std::invalid_argument("Missing string");
-    auto count = env->GetArrayLength(bytes);
-    if (static_cast<size_t>(count) > max) throw std::invalid_argument("Voice argument is too long");
-    std::string text(count, '\0');
-    env->GetByteArrayRegion(bytes, 0, count, reinterpret_cast<jbyte *>(text.data()));
+    const auto count = env->GetArrayLength(bytes);
+    if (count < 0 || static_cast<size_t>(count) > max) throw std::invalid_argument("Voice argument is too long");
+    std::string text(static_cast<size_t>(count), '\0');
+    if (count > 0) {
+        env->GetByteArrayRegion(bytes, 0, count, reinterpret_cast<jbyte *>(text.data()));
+        if (env->ExceptionCheck()) throw std::runtime_error("Failed to read voice argument");
+    }
     if (text.find('\0') != std::string::npos) throw std::invalid_argument("NUL is not allowed in voice arguments");
     return text;
 }
 jbyteArray output(JNIEnv *env, const std::string &text) {
-    auto result = env->NewByteArray(static_cast<jsize>(text.size()));
-    if (result) env->SetByteArrayRegion(result, 0, static_cast<jsize>(text.size()),
-        reinterpret_cast<const jbyte *>(text.data()));
+    if (text.size() > static_cast<size_t>(INT32_MAX)) {
+        throw std::runtime_error("Voice transcript exceeds JNI array limit");
+    }
+    const auto len = static_cast<jsize>(text.size());
+    auto result = env->NewByteArray(len);
+    if (result && len > 0) {
+        env->SetByteArrayRegion(result, 0, len, reinterpret_cast<const jbyte *>(text.data()));
+    }
     return result;
 }
 std::shared_ptr<Decoder> lookup(jlong id) {
@@ -134,16 +148,19 @@ Java_in_unsigned_keyboard_voice_NativeWhisper_nativeDecode(JNIEnv *env, jclass, 
         if (cancelled(env, decoder)) return nullptr;
         if (!samples || threads < 1 || threads > 4) throw std::invalid_argument("Voice needs audio and 1–4 CPU threads");
         const auto count = env->GetArrayLength(samples);
-        if (count > 480000) throw std::invalid_argument("Voice segments must not exceed 30 seconds at 16 kHz");
+        if (count < 0 || count > 480000) throw std::invalid_argument("Voice segments must not exceed 30 seconds at 16 kHz");
         auto language = string_bytes(env, language_bytes, 16);
         auto prompt = string_bytes(env, prompt_bytes, 1024);
         if (language.empty() || whisper_lang_id(language.c_str()) < 0)
             throw std::invalid_argument("Unsupported explicit Whisper language");
         if (!whisper_is_multilingual(decoder->ctx) && language != "en")
             throw std::invalid_argument("This English-only voice model cannot transcribe the selected language");
-        std::vector<float> audio(count);
-        env->GetFloatArrayRegion(samples, 0, count, audio.data());
-        if (env->ExceptionCheck()) return nullptr;
+        auto &audio = decoder->audio;
+        audio.resize(static_cast<size_t>(count));
+        if (count > 0) {
+            env->GetFloatArrayRegion(samples, 0, count, audio.data());
+            if (env->ExceptionCheck()) return nullptr;
+        }
         double energy = 0;
         for (const auto value : audio) {
             if (!std::isfinite(value) || std::abs(value) > 1.0f)
@@ -175,7 +192,9 @@ Java_in_unsigned_keyboard_voice_NativeWhisper_nativeDecode(JNIEnv *env, jclass, 
         if (status != 0) throw std::runtime_error("Offline voice inference failed; stop and retry with a compatible model");
         std::string text;
         const auto segments = whisper_full_n_segments(decoder->ctx);
-        for (int i = 0; i < segments; ++i) text += whisper_full_get_segment_text(decoder->ctx, i);
+        for (int i = 0; i < segments; ++i) {
+            if (const char *seg = whisper_full_get_segment_text(decoder->ctx, i)) text += seg;
+        }
         if (cancelled(env, decoder)) return nullptr;
         return output(env, text);
     } catch (...) { failure(env); return nullptr; }
