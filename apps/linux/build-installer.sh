@@ -9,10 +9,8 @@ OUT_DIR="package"
 PAYLOAD_TAR="${OUT_DIR}/unsigned-keyboard-linux-${VERSION}.tar.gz"
 INSTALLER="${OUT_DIR}/unsigned-keyboard-linux-${ARCH}.run"
 
-if [ ! -f "$PAYLOAD_TAR" ]; then
-  echo "Building tarball first..."
-  VERSION="$VERSION" ./package.sh
-fi
+echo "Building fresh payload tarball..."
+VERSION="$VERSION" ./package.sh
 
 cat > "$INSTALLER" << 'HEADER'
 #!/usr/bin/env bash
@@ -70,38 +68,54 @@ SRC="$TMP_DIR/unsigned-keyboard-linux"
 if [ "$EUID" -eq 0 ]; then
   BIN_DIR="/usr/local/bin"
   SHARE_DIR="/usr/share/unsigned-keyboard"
+  PACKS_DIR="${SHARE_DIR}/packs"
   LIBEXEC_DIR="/usr/libexec"
+  IBUS_XML="/usr/share/ibus/component/unsigned.xml"
 else
   BIN_DIR="${HOME}/.local/bin"
   SHARE_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/unsigned-keyboard"
+  PACKS_DIR="${SHARE_DIR}/bundled-packs"
   LIBEXEC_DIR="${SHARE_DIR}/libexec"
+  IBUS_XML="${HOME}/.local/share/ibus/component/unsigned.xml"
 fi
 
-mkdir -p "$BIN_DIR" "$SHARE_DIR/bundled-packs" "$LIBEXEC_DIR"
+if [ "${1:-}" = "--uninstall" ]; then
+  echo "Removing Unsigned Keyboard..."
+  rm -f "$BIN_DIR/ibus-engine-unsigned" "$BIN_DIR/unsigned-keyboard" "$LIBEXEC_DIR/ibus-engine-unsigned.py" "$IBUS_XML"
+  rm -rf "$PACKS_DIR"
+  if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache >/dev/null 2>&1 || true
+  fi
+  echo "Uninstalled. User settings/learned data in ${XDG_DATA_HOME:-${HOME}/.local/share}/unsigned-keyboard were kept."
+  exit 0
+fi
+
+mkdir -p "$BIN_DIR" "$PACKS_DIR" "$LIBEXEC_DIR"
 
 echo "Installing binary to $BIN_DIR..."
 install -m755 "$SRC/ibus-engine-unsigned" "$BIN_DIR/ibus-engine-unsigned"
 ln -sf "$BIN_DIR/ibus-engine-unsigned" "$BIN_DIR/unsigned-keyboard"
 
-echo "Installing bundled packs to $SHARE_DIR/bundled-packs..."
-rm -rf "$SHARE_DIR/bundled-packs"
-mkdir -p "$SHARE_DIR/bundled-packs"
-cp -a "$SRC/packs/." "$SHARE_DIR/bundled-packs/"
+echo "Installing bundled packs to $PACKS_DIR..."
+rm -rf "$PACKS_DIR"
+mkdir -p "$PACKS_DIR"
+cp -a "$SRC/packs/." "$PACKS_DIR/"
 
-echo "Installing IBus & Fcitx5 wrappers to $LIBEXEC_DIR..."
+echo "Installing IBus wrapper to $LIBEXEC_DIR..."
 install -m755 "$SRC/ibus-engine-unsigned.py" "$LIBEXEC_DIR/ibus-engine-unsigned.py"
-if [ -f "$SRC/fcitx5-engine-unsigned.py" ]; then
-  install -m755 "$SRC/fcitx5-engine-unsigned.py" "$LIBEXEC_DIR/fcitx5-engine-unsigned.py"
-fi
 
 rm -rf "$TMP_DIR"
 TMP_DIR=""
 
 echo ""
-echo "Configuring input method framework (auto-detecting IBus / Fcitx5)..."
-if ! "$BIN_DIR/unsigned-keyboard" setup --framework auto --bin "$BIN_DIR/ibus-engine-unsigned" --wrappers "$LIBEXEC_DIR"; then
+echo "Configuring IBus input method..."
+if ! "$BIN_DIR/unsigned-keyboard" setup --framework ibus --bin "$BIN_DIR/ibus-engine-unsigned" --wrappers "$LIBEXEC_DIR"; then
   echo ""
-  echo "Automatic framework setup reported missing prerequisites (see diagnostics below)."
+  echo "Automatic IBus setup reported missing prerequisites (see diagnostics below)."
+fi
+
+if [ "$EUID" -ne 0 ] && command -v ibus >/dev/null 2>&1 && pgrep -x ibus-daemon >/dev/null 2>&1; then
+  ibus restart >/dev/null 2>&1 || true
 fi
 
 echo ""

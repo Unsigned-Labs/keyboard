@@ -184,11 +184,23 @@ pub fn setup_framework(
     }
 
     let mut report = String::new();
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| user_root.to_path_buf());
-
-    let component_dir = home.join(".local/share/ibus/component");
+    let is_root = fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("Uid:"))
+                .and_then(|l| l.split_whitespace().nth(2))
+                .map(|euid| euid == "0")
+        })
+        .unwrap_or(false);
+    let component_dir = if is_root {
+        PathBuf::from("/usr/share/ibus/component")
+    } else {
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| user_root.to_path_buf());
+        home.join(".local/share/ibus/component")
+    };
     fs::create_dir_all(&component_dir).map_err(|e| format!("{}: {e}", component_dir.display()))?;
     let py = wrapper_dir.join("ibus-engine-unsigned.py");
     let xml = format!(

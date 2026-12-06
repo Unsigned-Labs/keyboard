@@ -20,11 +20,14 @@ WORD_EXTRA_CHARS = {"'", "`"}
 
 def find_engine_binary():
     """Find the Rust engine binary."""
+    env_bin = os.environ.get("UNSIGNED_KEYBOARD_BIN")
+    if env_bin and os.path.exists(env_bin):
+        return env_bin
     here = os.path.dirname(os.path.abspath(__file__))
     paths = [
+        os.path.expanduser("~/.local/bin/ibus-engine-unsigned"),
         "/usr/local/bin/ibus-engine-unsigned",
         "/usr/bin/ibus-engine-unsigned",
-        os.path.expanduser("~/.local/bin/ibus-engine-unsigned"),
         os.path.join(here, "target/release/ibus-engine-unsigned"),
         os.path.join(here, "../target/release/ibus-engine-unsigned"),
     ]

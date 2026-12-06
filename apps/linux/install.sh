@@ -38,12 +38,9 @@ rm -rf /usr/share/unsigned-keyboard/packs
 install -d /usr/share/unsigned-keyboard/packs
 install -m644 packs/* /usr/share/unsigned-keyboard/packs/
 
-# Install Python wrappers (IBus & Fcitx5 bridge)
-echo "Installing IME wrappers..."
+# Install Python IBus wrapper
+echo "Installing IBus engine wrapper..."
 install -Dm755 ibus-engine-unsigned.py "$IBUS_ENGINE_DIR/ibus-engine-unsigned.py"
-if [ -f "fcitx5-engine-unsigned.py" ]; then
-    install -Dm755 fcitx5-engine-unsigned.py "$IBUS_ENGINE_DIR/fcitx5-engine-unsigned.py"
-fi
 
 # Install component XML
 echo "Installing IBus component..."
