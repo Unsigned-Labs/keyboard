@@ -1,0 +1,118 @@
+name: Publish to Zapstore
+
+# Automatically publishes a newly published Android GitHub Release (tag android-v*, non-draft,
+# non-prerelease) to Zapstore using the official zsp CLI and the Unsigned Labs NIP-46 bunker (Signet).
+#
+# Security model:
+# - The Unsigned Labs Nostr nsec NEVER enters GitHub Actions.
+# - CI holds only:
+#     ZSP_BUNKER_URL         bunker://<org-pubkey>?relay=wss://...  (secret= stripped after pairing)
+#     ZSP_BUNKER_CLIENT_KEY  dedicated 64-hex NIP-46 client key for this workflow
+# - Signet remains on "Always Ask" with per-kind "Always allow" grants ONLY for kinds
+#   32267, 30063, 3063, and 24242. See docs/maintainer.md for full setup instructions.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run `zsp check` only (verify listing, C1 proof, and APK without publishing)
+        type: boolean
+        default: true
+      overwrite_release:
+        description: Pass --overwrite-release to zsp publish (re-publish same versionCode)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'android-v'))
+    runs-on: ubuntu-24.04
+    env:
+      ZSP_VERSION: 2.1.0
+      ZSP_SHA256: 28160de61594c12d1d84ebd1dce8aa72ce6ff1be79375d90daa7f94ff8345125
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build pinned zsp v2.1.0 with Signet reconnect fix
+        run: |
+          git init "$RUNNER_TEMP/zsp-src"
+          git -C "$RUNNER_TEMP/zsp-src" fetch --depth 1 https://github.com/zapstore/zsp.git 6c6f8f8e51a54da7bbc1716d16bd1909a6a73339
+          git -C "$RUNNER_TEMP/zsp-src" checkout --detach FETCH_HEAD
+          sed -i '239i\    if bunkerURLSecret(bunkerURL) != "" {' "$RUNNER_TEMP/zsp-src/internal/nostr/signer.go"
+          sed -i '246a\    }' "$RUNNER_TEMP/zsp-src/internal/nostr/signer.go"
+          sed -i 's/"already connected")/"already connected") \&\& !replyContains(err, "Not authorized")/' "$RUNNER_TEMP/zsp-src/internal/nostr/signer.go"
+          (cd "$RUNNER_TEMP/zsp-src" && go build -o "$RUNNER_TEMP/zsp" ./cmd/zsp)
+          "$RUNNER_TEMP/zsp" --version
+
+      - name: Configure NIP-46 bunker client key
+        env:
+          ZSP_BUNKER_URL: ${{ secrets.ZSP_BUNKER_URL }}
+          ZSP_BUNKER_CLIENT_KEY: ${{ secrets.ZSP_BUNKER_CLIENT_KEY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$ZSP_BUNKER_URL" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "ZSP_BUNKER_URL not set; running read-only zsp check without signer."
+              exit 0
+            fi
+            echo "Error: ZSP_BUNKER_URL secret is not configured. See docs/maintainer.md." >&2
+            exit 1
+          fi
+          case "$ZSP_BUNKER_URL" in
+            bunker://*) ;;
+            *)
+              echo "Error: ZSP_BUNKER_URL must be a NIP-46 bunker:// URL (never an nsec)." >&2
+              exit 1
+              ;;
+          esac
+          if [ -z "$ZSP_BUNKER_CLIENT_KEY" ]; then
+            echo "Error: ZSP_BUNKER_CLIENT_KEY secret is not configured. See docs/maintainer.md." >&2
+            exit 1
+          fi
+          target_pubkey=$(printf '%s' "$ZSP_BUNKER_URL" | sed -nE 's|^bunker://([0-9a-fA-F]{64}).*|\1|p' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$target_pubkey" ]; then
+            echo "Error: could not extract 64-char hex pubkey from ZSP_BUNKER_URL." >&2
+            exit 1
+          fi
+          key_dir="$RUNNER_TEMP/zsp-config/zsp/bunker-keys"
+          mkdir -p "$key_dir"
+          chmod 700 "$RUNNER_TEMP/zsp-config" "$RUNNER_TEMP/zsp-config/zsp" "$key_dir"
+          printf '%s\n' "$ZSP_BUNKER_CLIENT_KEY" > "$key_dir/${target_pubkey}.key"
+          chmod 600 "$key_dir/${target_pubkey}.key"
+
+      - name: Check or publish to Zapstore
+        id: zsp
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/zsp-config
+          SIGN_WITH: ${{ secrets.ZSP_BUNKER_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          OVERWRITE: ${{ inputs.overwrite_release }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ]; then
+            out=$($RUNNER_TEMP/zsp check --json zapstore.yaml)
+          else
+            args=(-q --json)
+            if [ "$OVERWRITE" = "true" ]; then
+              args+=(--overwrite-release)
+            fi
+            out=$($RUNNER_TEMP/zsp publish "${args[@]}" zapstore.yaml)
+          fi
+          printf '%s\n' "$out"
+          action="publish"
+          if [ "$DRY_RUN" = "true" ]; then action="check"; fi
+          {
+            echo "### Zapstore (${action})"
+            echo '```json'
+            printf '%s\n' "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary bunker client key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/zsp-config"

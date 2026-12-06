@@ -1,6 +1,6 @@
 repository: https://github.com/Unsigned-Labs/keyboard
 release_source: https://github.com/Unsigned-Labs/keyboard
-release_filter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+release_filter: '^android-v[0-9]+\.[0-9]+\.[0-9]+$'
 match: '^keyboard-[0-9]+\.[0-9]+\.[0-9]+(-release)?\.apk$'
 
 name: Keyboard by Unsigned

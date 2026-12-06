@@ -10,9 +10,9 @@ Minimal reference for signing, NIP-46 bunker setup, static R2 registry publishin
 
 | Workflow | Trigger | Purpose | Required GitHub Secrets |
 |---|---|---|---|
-| `build-android.yml` | Tag `v*` or manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
-| `release-assets.yml` | GitHub Release published or manual (`tag`) | Builds & attaches Linux `.run` / `.deb` / `.rpm` / `.tar.gz`, Chrome/Firefox ZIPs, and SHA-256 sums | *(none; uses `GITHUB_TOKEN`)* |
-| `zapstore.yml` | GitHub Release published or manual (`dry_run`) | Publishes signed release APK (`keyboard-<ver>-release.apk`) to Zapstore via patched `zsp` | `ZSP_BUNKER_URL`, `ZSP_BUNKER_CLIENT_KEY` |
+| `build-android.yml` | Tag `android-v*` or manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
+| `release-assets.yml` | GitHub Release published (`linux-v*`) or manual (`tag`) | Builds & attaches Linux `.run` / `.deb` / `.rpm` / `.tar.gz`, Chrome/Firefox ZIPs, and SHA-256 sums | *(none; uses `GITHUB_TOKEN`)* |
+| `zapstore.yml` | GitHub Release published (`android-v*`) or manual (`dry_run`) | Publishes signed release APK (`keyboard-<ver>-release.apk`) to Zapstore via patched `zsp` | `ZSP_BUNKER_URL`, `ZSP_BUNKER_CLIENT_KEY` |
 | `nip34.yml` | Push to `main` or manual (`action`, `dry_run`) | Publishes NIP-34 kind `30618` repo state (or `30617` announcement) to Nostr relays | `NIP34_BUNKER_URL`, `NIP34_BUNKER_CLIENT_KEY` |
 | `nextjs.yml` | Push to `main` or manual | Builds WASM + Next.js static export and deploys to GitHub Pages | *(none)* |
 
@@ -102,9 +102,13 @@ Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (No
 
 ---
 
-## 4. Cutting a Release (`vX.Y.Z`)
+## 4. Cutting a Release (`android-vX.Y.Z` / `linux-vX.Y.Z`)
 
-1. **Bump version**: Increment `versionCode` and `versionName` in `apps/android/app/build.gradle`, add a `## [X.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
+Android and Linux are versioned and released independently from the same repository using prefixed tags (`android-vX.Y.Z` and `linux-vX.Y.Z`). Legacy lockstep tags (`v1.1.0`, `v1.2.0`) remain in git history.
+
+### Android release (`android-vX.Y.Z`)
+
+1. **Bump version**: Run `tools/bump-version.sh android <ver>` (updates `versionName` and increments `versionCode` in `apps/android/app/build.gradle`), add a `## [android-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
    *(Zapstore refuses to publish if `versionCode` is not strictly greater than the previously published code.)*
 2. **Build unsigned APK in CI**:
    ```sh
@@ -120,19 +124,31 @@ Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (No
    *(First-time Zapstore onboarding only: run `zsp` interactively once locally with your release keystore to publish the NIP-C1 kind `30509` certificate proof.)*
 4. **Publish GitHub Release**:
    ```sh
-   gh release create v<ver> \
+   gh release create android-v<ver> \
      keyboard-<ver>-release.apk keyboard-<ver>-release.apk.sha256 \
-     --repo Unsigned-Labs/keyboard --title "v<ver>" --generate-notes
+     --repo Unsigned-Labs/keyboard --title "Android v<ver>" --generate-notes
    ```
 5. **Confirm automation**:
+   - `zapstore.yml` matches `android-v*` (per `zapstore.yaml`), verifies `keyboard-<ver>-release.apk` against the C1 proof, and publishes to Zapstore via Signet.
+   - `release-assets.yml` skips `android-v*` releases.
+
+### Linux & Browser release (`linux-vX.Y.Z`)
+
+1. **Bump version**: Run `tools/bump-version.sh linux <ver>` (updates `apps/linux/Cargo.toml`, `ibus-engine-unsigned.py`, `unsigned.xml`, `package.sh`, `build-installer.sh`, and `nfpm.yaml`), add a `## [linux-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
+2. **Publish GitHub Release**:
+   ```sh
+   gh release create linux-v<ver> \
+     --repo Unsigned-Labs/keyboard --title "Linux v<ver>" --generate-notes
+   ```
+3. **Confirm automation**:
    - `release-assets.yml` builds and attaches `unsigned-keyboard-linux-x86_64.run`, `.deb`, `.rpm`, `.tar.gz`, `extension-chrome.zip`, `extension-firefox.zip`, and `SHA256SUMS-desktop-and-browser.txt`.
-   - `zapstore.yml` verifies `keyboard-<ver>-release.apk` against the C1 proof and publishes to Zapstore via Signet.
+   - `zapstore.yml` skips `linux-v*` releases.
 
 ---
 
 ## 5. NIP-34 Repository Announcement & State
 
-GitHub remains the Git host. `nip34.yml` automatically publishes kind `30618` (`HEAD`, `refs/heads/main`, peeled `refs/tags/v*`) on every push to `main` to the org's NIP-65 write relays (`wss://relay.unsigned.in`, `wss://relay.damus.io`, `wss://nos.lol`).
+GitHub remains the Git host. `nip34.yml` automatically publishes kind `30618` (`HEAD`, `refs/heads/main`, peeled `refs/tags/v*`, `refs/tags/android-v*`, `refs/tags/linux-v*`) on every push to `main` to the org's NIP-65 write relays (`wss://relay.unsigned.in`, `wss://relay.damus.io`, `wss://nos.lol`).
 
 To publish or update the kind `30617` repository announcement (one-time, or when metadata/relays change):
 

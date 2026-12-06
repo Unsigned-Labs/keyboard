@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import DownloadPage from "@/components/app/shared/DownloadPage";
+import ReleaseLink from "@/components/app/shared/ReleaseLink";
 
 export const metadata: Metadata = { title: "Browser extension · Keyboard by Unsigned" };
-
-const RELEASES_BASE = "https://github.com/Unsigned-Labs/keyboard/releases/latest";
 
 export default function BrowserDownload() {
   return (
@@ -11,8 +10,8 @@ export default function BrowserDownload() {
       <section className="mt-7 border-t pt-5">
         <h2 className="site-heading">Chrome and Chromium</h2>
         <div className="mt-3 flex flex-wrap gap-3">
-          <a href={`${RELEASES_BASE}/download/extension-chrome.zip`} className="site-control site-primary">Download Chrome ZIP</a>
-          <a href={RELEASES_BASE} target="_blank" rel="noreferrer" className="site-control">Releases &amp; checksums</a>
+          <ReleaseLink track="linux" assetName="extension-chrome.zip" showVersion className="site-control site-primary">Download Chrome ZIP</ReleaseLink>
+          <ReleaseLink track="linux" className="site-control">Releases &amp; checksums</ReleaseLink>
         </div>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed">
           <li>Unzip the download.</li>
@@ -22,7 +21,7 @@ export default function BrowserDownload() {
       </section>
       <section className="mt-7 border-t pt-5">
         <h2 className="site-heading">Firefox</h2>
-        <a href={`${RELEASES_BASE}/download/extension-firefox.zip`} className="site-control mt-3">Download Firefox ZIP</a>
+        <ReleaseLink track="linux" assetName="extension-firefox.zip" showVersion className="site-control mt-3">Download Firefox ZIP</ReleaseLink>
         <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed">
           <li>Unzip the download.</li>
           <li>Open <code className="site-mono">about:debugging</code> and select <strong>This Firefox</strong>.</li>

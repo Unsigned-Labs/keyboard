@@ -1,19 +1,26 @@
 name: Build Android
 
-# Run by hand from the Actions tab. "debug" is signed with the public debug key in the repo (installs as
-# in.unsigned.keyboard.debug, next to the release). "release" is unsigned: download it and sign it yourself.
+# Runs automatically on Android release tags (android-vX.Y.Z) to produce an unsigned release APK,
+# or by hand from the Actions tab in "release" or "debug" mode.
 #
-# Packs are not in the repository. The build needs a pack sources archive (made with
-# tools/archive-pack-sources.sh) at a URL you choose: give its URL and SHA-256 as the inputs below,
-# or set the repository variables UNSIGNED_PACK_SOURCES_URL and UNSIGNED_PACK_SOURCES_SHA256.
-# Without them the build stops at "Fetch pack sources" saying so (docs/packs.md).
+# - "release" builds an unsigned, zipaligned APK (app-release-unsigned.apk) to be downloaded,
+#   hash-verified, and signed locally with tools/sign-release-apk.sh before attaching to a GitHub
+#   Release. No release keystore or signing secret ever enters CI.
+# - "debug" is signed with the public debug key in the repo (installs as in.unsigned.keyboard.debug,
+#   side-by-side next to the release app).
+#
+# Packs are fetched from https://registry.keyboard.unsigned.in by default, or from the optional
+# UNSIGNED_PACK_SOURCES_URL / UNSIGNED_PACK_SOURCES_SHA256 repository variables or manual inputs.
 on:
+  push:
+    tags:
+      - 'android-v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [debug, release]
-        default: debug
+        options: [release, debug]
+        default: release
       pack_sources_url:
         description: URL of a pack sources archive (tools/archive-pack-sources.sh); default the UNSIGNED_PACK_SOURCES_URL variable
         type: string
@@ -30,9 +37,25 @@ jobs:
       contents: read
     env:
       NDK_VERSION: 27.0.12077973
+      BUILD_TOOLS_VERSION: 34.0.0
     steps:
       # Actions pinned to commit SHAs, not mutable tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve build metadata
+        id: meta
+        run: |
+          mode="${{ inputs.mode }}"
+          if [ -z "$mode" ]; then
+            mode="release"
+          fi
+          version_name=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]+"([^"]+)".*/\1/p' apps/android/app/build.gradle | head -n1)
+          version_code=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p' apps/android/app/build.gradle | head -n1)
+          sha_short=$(git rev-parse --short HEAD)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+          echo "sha_short=$sha_short" >> "$GITHUB_OUTPUT"
 
       - name: Fetch pack sources
         env:
@@ -42,18 +65,17 @@ jobs:
           dir=$(tools/fetch-pack-sources.sh "$URL" "$SHA256" "$RUNNER_TEMP/pack-sources")
           echo "UNSIGNED_PACK_SOURCES=$dir" >> "$GITHUB_ENV"
 
-      - name: Resolve short commit SHA
-        id: meta
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android NDK and CMake
+      - name: Install Android NDK, CMake, and build-tools
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "cmake;3.31.6" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;$NDK_VERSION" \
+            "cmake;3.31.6" \
+            "build-tools;$BUILD_TOOLS_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Install Rust Android targets and cargo-ndk
@@ -66,29 +88,58 @@ jobs:
         run: ./build.sh
 
       - name: Build APK
-        working-directory: apps/android
-        run: |
-          if [ "${{ inputs.mode }}" = debug ]; then
-            ./gradlew --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/unsigned-keyboard-debug.apk"
-          else
-            ./gradlew --no-daemon assembleRelease
-            cp app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/unsigned-keyboard-release-unsigned.apk"
-          fi
-
-      # The sha256 of the exact bytes uploaded, to compare against local builds or what gets signed later.
-      - name: Record artifact hash
         id: apk
+        working-directory: apps/android
+        env:
+          MODE: ${{ steps.meta.outputs.mode }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          SHA_SHORT: ${{ steps.meta.outputs.sha_short }}
         run: |
-          f=$(ls unsigned-keyboard-*.apk)
-          echo "file=$f" >> "$GITHUB_OUTPUT"
-          echo "### Artifact hash" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          sha256sum "$f" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ "$MODE" = debug ]; then
+            ./gradlew --no-daemon assembleDebug
+            out="unsigned-keyboard-${VERSION_NAME}-debug-${SHA_SHORT}.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/$out"
+          else
+            ./gradlew --no-daemon -PunsignedRelease assembleRelease
+            out="unsigned-keyboard-${VERSION_NAME}-release-unsigned.apk"
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign" -f -p 4 \
+              app/build/outputs/apk/release/app-release-unsigned.apk \
+              "$GITHUB_WORKSPACE/$out"
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign" -c -v 4 "$GITHUB_WORKSPACE/$out" > /dev/null
+          fi
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+
+      # Record the exact SHA-256 of the uploaded artifact so local signing verifies identical bytes.
+      - name: Record artifact hash and signing instructions
+        env:
+          FILE: ${{ steps.apk.outputs.file }}
+          MODE: ${{ steps.meta.outputs.mode }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+        run: |
+          sha256sum "$FILE" > "${FILE}.sha256"
+          {
+            echo "### Android build (${MODE})"
+            echo "- Version: \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)"
+            echo "- Artifact: \`${FILE}\`"
+            echo ""
+            echo '```'
+            cat "${FILE}.sha256"
+            echo '```'
+            if [ "$MODE" = release ]; then
+              echo ""
+              echo "Next steps (local machine with your release keystore — see \`docs/maintainer.md\`):"
+              echo '```sh'
+              echo "sha256sum -c ${FILE}.sha256"
+              echo "tools/sign-release-apk.sh ${FILE} keyboard-${VERSION_NAME}-release.apk"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unsigned-keyboard-${{ inputs.mode }}-${{ steps.meta.outputs.sha_short }}
-          path: ${{ steps.apk.outputs.file }}
+          name: unsigned-keyboard-${{ steps.meta.outputs.mode }}-${{ steps.meta.outputs.version_name }}-${{ steps.meta.outputs.sha_short }}
+          path: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.file }}.sha256
           retention-days: 30

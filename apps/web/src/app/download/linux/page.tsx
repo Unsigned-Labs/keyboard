@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
 import DownloadPage from "@/components/app/shared/DownloadPage";
+import ReleaseLink from "@/components/app/shared/ReleaseLink";
 
 export const metadata: Metadata = { title: "Download for Linux · Keyboard by Unsigned" };
-
-const RELEASES_BASE = "https://github.com/Unsigned-Labs/keyboard/releases/latest";
-const UNIVERSAL_INSTALLER = `${RELEASES_BASE}/download/unsigned-keyboard-linux-x86_64.run`;
 
 export default function LinuxDownload() {
   return (
     <DownloadPage
       title="Download for Linux"
-      description="Type across Linux apps with IBus or Fcitx5, and manage Nostr-verified offline voice & translation models."
+      description="Type across Linux apps with IBus, and manage Nostr-verified offline voice & translation models."
     >
       <div className="mt-5 flex flex-wrap gap-3">
-        <a href={UNIVERSAL_INSTALLER} className="site-control site-primary">
+        <ReleaseLink
+          track="linux"
+          assetName="unsigned-keyboard-linux-x86_64.run"
+          showVersion
+          className="site-control site-primary"
+        >
           Download Universal Installer (.run)
-        </a>
-        <a href={RELEASES_BASE} target="_blank" rel="noreferrer" className="site-control">
+        </ReleaseLink>
+        <ReleaseLink track="linux" className="site-control">
           All releases &amp; checksums
-        </a>
+        </ReleaseLink>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         One executable for Ubuntu, Debian, Fedora, Arch, openSUSE, and other x86_64 Linux distros. Installs per-user (no <code className="site-mono">sudo</code> needed) and configures IBus or Fcitx5 automatically.
@@ -54,17 +57,17 @@ export default function LinuxDownload() {
           <ul className="space-y-2">
             <li>
               <strong>Debian, Ubuntu, Mint, Pop!_OS (.deb):</strong>{" "}
-              <a href={RELEASES_BASE} target="_blank" rel="noreferrer" className="site-link">Download .deb from Releases</a>, then run{" "}
+              <ReleaseLink track="linux" assetPattern="\.deb$" className="site-link">Download .deb from Releases</ReleaseLink>, then run{" "}
               <code className="site-mono break-words">sudo apt install ./unsigned-keyboard_*.deb</code>.
             </li>
             <li>
               <strong>Fedora, RHEL, openSUSE (.rpm):</strong>{" "}
-              <a href={RELEASES_BASE} target="_blank" rel="noreferrer" className="site-link">Download .rpm from Releases</a>, then run{" "}
+              <ReleaseLink track="linux" assetPattern="\.rpm$" className="site-link">Download .rpm from Releases</ReleaseLink>, then run{" "}
               <code className="site-mono break-words">sudo dnf install ./unsigned-keyboard-*.rpm</code>.
             </li>
             <li>
               <strong>Arch, NixOS, or manual archive (.tar.gz):</strong>{" "}
-              <a href={RELEASES_BASE} target="_blank" rel="noreferrer" className="site-link">Download .tar.gz from Releases</a>, extract, and run{" "}
+              <ReleaseLink track="linux" assetPattern="^unsigned-keyboard-linux-.*\.tar\.gz$" className="site-link">Download .tar.gz from Releases</ReleaseLink>, extract, and run{" "}
               <code className="site-mono">sudo ./install.sh</code>.
             </li>
           </ul>

@@ -156,7 +156,12 @@ func earliestUniqueCommit(repoDir string) (string, error) {
 }
 
 func collectReleaseTags(repoDir string, pattern string) (map[string]string, error) {
-	out, err := gitOutput(repoDir, "tag", "-l", pattern)
+	patterns := splitCSV(pattern)
+	if len(patterns) == 0 {
+		return make(map[string]string), nil
+	}
+	args := append([]string{"tag", "-l"}, patterns...)
+	out, err := gitOutput(repoDir, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +201,7 @@ func main() {
 	eucFlag := fs.String("euc", "", "earliest unique commit SHA (auto-detected if empty)")
 	branchFlag := fs.String("branch", "main", "branch name to publish in state event")
 	commitFlag := fs.String("commit", "", "override branch tip commit SHA (defaults to git rev-parse HEAD)")
-	tagPattern := fs.String("tag-pattern", "v*", "git tag glob to include in state event")
+	tagPattern := fs.String("tag-pattern", "v*,android-v*,linux-v*", "comma-separated git tag globs to include in state event")
 	clientKeyFlag := fs.String("client-key", "", "NIP-46 client key hex or path (defaults to NIP34_BUNKER_CLIENT_KEY or ~/.config/unsigned-nip34/bunker-keys/<pubkey>.key)")
 	dryRun := fs.Bool("dry-run", false, "build (and sign if SIGN_WITH is set) without publishing to relays")
 	minRelays := fs.Int("min-relays", 1, "minimum number of relays that must accept the event")
