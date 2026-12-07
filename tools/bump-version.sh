@@ -37,12 +37,14 @@ case "$TRACK" in
     ;;
   linux)
     sed -i -E "s/^version = \"[0-9]+\.[0-9]+\.[0-9]+\"/version = \"${VERSION}\"/" "$REPO_ROOT/apps/linux/Cargo.toml"
+    sed -i -E "s/^version = \"[0-9]+\.[0-9]+\.[0-9]+\"/version = \"${VERSION}\"/" "$REPO_ROOT/apps/linux/gui/Cargo.toml"
+    sed -i -E "s/^(project\(fcitx5-unsigned VERSION )[0-9]+\.[0-9]+\.[0-9]+/\1${VERSION}/" "$REPO_ROOT/apps/linux/fcitx5/CMakeLists.txt"
     sed -i -E "s/^(VERSION[[:space:]]*=[[:space:]]*\")[0-9]+\.[0-9]+\.[0-9]+\"/\1${VERSION}\"/" "$REPO_ROOT/apps/linux/ibus-engine-unsigned.py"
     sed -i -E "s|<version>[0-9]+\.[0-9]+\.[0-9]+</version>|<version>${VERSION}</version>|" "$REPO_ROOT/apps/linux/unsigned.xml"
     sed -i -E "s/^VERSION=\"\$\{VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}\"/VERSION=\"\$\{VERSION:-${VERSION}\}\"/" "$REPO_ROOT/apps/linux/package.sh"
     sed -i -E "s/^VERSION=\"\$\{VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}\"/VERSION=\"\$\{VERSION:-${VERSION}\}\"/" "$REPO_ROOT/apps/linux/build-installer.sh"
     sed -i -E "s/^version: \"\$\{VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}\"/version: \"\$\{VERSION:-${VERSION}\}\"/" "$REPO_ROOT/apps/linux/nfpm.yaml"
-    echo "Linux: bumped 6 version references to ${VERSION}"
+    echo "Linux: bumped 8 version references to ${VERSION}"
     echo "Next: update CHANGELOG.md with ## [linux-v${VERSION}], then tag linux-v${VERSION}"
     ;;
   *)
