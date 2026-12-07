@@ -3,7 +3,7 @@
     <name>in.unsigned.IBus.Unsigned</name>
     <description>Unsigned Keyboard Input Method</description>
     <exec>${libexecdir}/ibus-engine-unsigned.py --ibus</exec>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
     <author>Unsigned Labs</author>
     <license>MIT</license>
     <homepage>https://keyboard.unsigned.in</homepage>
