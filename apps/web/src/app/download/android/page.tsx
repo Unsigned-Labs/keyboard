@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
 import DownloadPage from "@/components/app/shared/DownloadPage";
+import ReleaseLink from "@/components/app/shared/ReleaseLink";
 
 export const metadata: Metadata = { title: "Download for Android · Keyboard by Unsigned" };
-
-const RELEASES_URL = "https://github.com/Unsigned-Labs/keyboard/releases/latest";
 
 export default function AndroidDownload() {
   return (
     <DownloadPage title="Download for Android" description="Type in Assamese, Bangla, Hindi, and English from any Android app. Offline by default; requires Android 7.0 or later.">
       <div className="mt-5 flex flex-wrap gap-3">
-        <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="site-control site-primary">
-          Download APK (GitHub Releases)
-        </a>
+        <ReleaseLink
+          track="android"
+          assetPattern="^keyboard-.*-release\.apk$"
+          showVersion
+          className="site-control site-primary"
+        >
+          Download APK
+        </ReleaseLink>
+        <ReleaseLink track="android" className="site-control">
+          GitHub Release &amp; checksum
+        </ReleaseLink>
         <a href="https://zapstore.dev" target="_blank" rel="noreferrer" className="site-control">
           Install via Zapstore
         </a>

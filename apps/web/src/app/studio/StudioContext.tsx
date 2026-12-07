@@ -343,9 +343,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       .then((pack) => {
         if (signal.aborted) return;
         setRules(JSON.stringify(pack.schema, null, 2));
+        const currentMethodId = draft?.method.id;
+        if (currentMethodId) {
+          setScheme(schemeFrom(currentMethodId, pack.language, pack.script, pack.schema));
+        }
         setDraft((current) => {
           if (!current) return current;
-          setScheme(schemeFrom(current.method.id, pack.language, pack.script, pack.schema));
           const native = new Intl.DisplayNames([pack.language], { type: "language" }).of(pack.language) ?? pack.language;
           return {
             ...current,
@@ -362,7 +365,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         if (!signal.aborted) setSchemeError(errorMessage(error));
       });
     return () => controller.abort();
-  }, [schemeChoice]);
+  }, [schemeChoice, draft?.method.id]);
 
   const languagePreview = useMemo(() => {
     if (!draft || (!scheme && !words.trim() && !draft.layout.layout.composition?.transforms?.length)) return;
@@ -375,15 +378,22 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (engine !== "ready" || !languagePreview?.draft) return;
-    const store = new PackStore();
-    try {
-      store.import(buildDraft(JSON.stringify(languagePreview.draft)), true);
-      setPreviewStore({ key: languagePreview, store });
-      return () => store.free();
-    } catch (error) {
-      store.free();
-      setPreviewStore({ key: languagePreview, error: errorMessage(error) });
-    }
+    let store: PackStore | null = null;
+    const timer = setTimeout(() => {
+      const nextStore = new PackStore();
+      try {
+        nextStore.import(buildDraft(JSON.stringify(languagePreview.draft)), true);
+        store = nextStore;
+        setPreviewStore({ key: languagePreview, store: nextStore });
+      } catch (error) {
+        nextStore.free();
+        setPreviewStore({ key: languagePreview, error: errorMessage(error) });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      store?.free();
+    };
   }, [engine, languagePreview]);
 
   const activePreview = previewStore?.key === languagePreview ? previewStore : undefined;

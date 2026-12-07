@@ -14,19 +14,41 @@ PACKAGE_DIR="package/${PACKAGE_NAME}"
 rm -rf package
 mkdir -p "$PACKAGE_DIR"
 
-# Copy binary
-echo "Copying binary..."
+# Copy engine binary
+echo "Copying engine binary..."
 cp target/release/ibus-engine-unsigned "$PACKAGE_DIR/"
+
+# Copy native egui setup & settings GUI if built
+if [ -f gui/target/release/unsigned-keyboard-gui ]; then
+    echo "Copying setup & settings GUI..."
+    cp gui/target/release/unsigned-keyboard-gui "$PACKAGE_DIR/"
+    chmod +x "$PACKAGE_DIR/unsigned-keyboard-gui"
+else
+    echo "Warning: gui/target/release/unsigned-keyboard-gui not found (run ./build.sh to build it)." >&2
+fi
+
+if [ -f unsigned-keyboard.desktop ]; then
+    cp unsigned-keyboard.desktop "$PACKAGE_DIR/"
+fi
+
+# Copy native Fcitx5 addon if built
+if [ -f fcitx5/build/libunsigned-fcitx5.so ]; then
+    echo "Copying Fcitx5 addon..."
+    cp fcitx5/build/libunsigned-fcitx5.so "$PACKAGE_DIR/"
+else
+    echo "Warning: fcitx5/build/libunsigned-fcitx5.so not found (Fcitx5 addon will not be bundled)." >&2
+fi
+
+if [ -f fcitx5/unsigned.conf ]; then
+    cp fcitx5/unsigned.conf "$PACKAGE_DIR/"
+fi
 
 # Copy packs
 cp -r packs "$PACKAGE_DIR/"
 
-# Copy Python wrappers (IBus + Fcitx5 bridge)
-echo "Copying IBus & Fcitx5 engine wrappers..."
+# Copy Python IBus wrapper
+echo "Copying IBus engine wrapper..."
 cp ibus-engine-unsigned.py "$PACKAGE_DIR/"
-if [ -f fcitx5-engine-unsigned.py ]; then
-  cp fcitx5-engine-unsigned.py "$PACKAGE_DIR/"
-fi
 
 # Copy XML component
 echo "Copying IBus component..."
@@ -42,73 +64,43 @@ echo "Creating README..."
 cat > "$PACKAGE_DIR/README.md" << 'EOF'
 # Unsigned Keyboard - Linux Desktop IME
 
-IBus-based input method engine for typing in Indian languages (Hindi, Assamese, Bengali).
+Offline Indian-language input method engine (Assamese, Bangla, Hindi, English) for Linux with native Fcitx5 & IBus support and a native egui setup/settings GUI.
 
-## System Requirements
+## Input Method Frameworks
 
-- **Supported Distributions**: Ubuntu 20.04+, Debian 11+, Fedora 35+, Pop!_OS 20.04+, Linux Mint 20+, and other Linux distributions with IBus support
-- **Desktop Environments**: GNOME, KDE Plasma, XFCE, MATE, Cinnamon
-- **Dependencies**:
-  - IBus (usually pre-installed)
-  - Python 3.6+
-  - python3-gi (GObject introspection)
+- **Fcitx5 (recommended on Hyprland, Sway, KDE Plasma, and Wayland compositors)**: Native C++ addon (`libunsigned-fcitx5.so`).
+- **IBus (recommended on GNOME / X11)**: Python GObject wrapper (`ibus-engine-unsigned.py`).
 
 ## Installation
-
-### Install Dependencies
-
-**Ubuntu/Debian/Pop!_OS/Linux Mint:**
-```bash
-sudo apt install -y ibus python3-gi
-```
-
-**Fedora:**
-```bash
-sudo dnf install -y ibus python3-gobject
-```
-
-**Arch Linux:**
-```bash
-sudo pacman -S ibus python-gobject
-```
-
-### Install Unsigned Keyboard
 
 ```bash
 chmod +x install.sh
 sudo ./install.sh
 ```
 
+## Setup & Diagnostics
+
+Launch the desktop setup & settings app:
+```bash
+unsigned-keyboard-gui
+```
+
+Or use the CLI:
+```bash
+unsigned-keyboard setup --framework auto
+unsigned-keyboard doctor
+```
+
 ### Activate Input Method
 
-After installation:
-
-1. Open **Settings** → **Keyboard** → **Input Sources** (or **Region & Language**)
-2. Click the **+** button to add an input source
-3. Search for **"Assamese (Unsigned)"**, **"Bangla (Unsigned)"**, or **"Hindi (Unsigned)"**
-4. Add your preferred language(s)
-5. Use **Super+Space** (Windows+Space) to switch between input methods
-
-**Alternative**: Run `ibus-setup` from terminal to configure.
-
-### Usage
-
-1. Switch to Unsigned Keyboard using **Super+Space**
-2. Type in English - text will be transliterated in real-time
-3. Press **Space** to confirm and insert the transliterated text
-4. Use backticks (\`) around English words to keep them in English
+- **Fcitx5**: Run `fcitx5-configtool` and add **Unsigned Keyboard**.
+- **IBus**: Open **Settings** -> **Keyboard** -> **Input Sources** (or `ibus-setup`) and add **Assamese (Unsigned)**, **Bangla (Unsigned)**, or **Hindi (Unsigned)**.
 
 ## Uninstallation
 
 ```bash
 sudo ./uninstall.sh
 ```
-
-## Supported Languages
-
-- **Hindi (हिंदी)**
-- **Assamese (অসমীয়া)**
-- **Bangla (বাংলা)**
 
 ## License
 
@@ -119,7 +111,6 @@ EOF
 chmod +x "$PACKAGE_DIR/install.sh"
 chmod +x "$PACKAGE_DIR/uninstall.sh"
 chmod +x "$PACKAGE_DIR/ibus-engine-unsigned.py"
-[ -f "$PACKAGE_DIR/fcitx5-engine-unsigned.py" ] && chmod +x "$PACKAGE_DIR/fcitx5-engine-unsigned.py"
 
 # Create tarball
 echo ""

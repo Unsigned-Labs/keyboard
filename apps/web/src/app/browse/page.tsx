@@ -176,10 +176,18 @@ export default function BrowsePacksPage() {
                   <p className="site-mono mt-1 break-all text-xs text-muted-foreground">{pack.id}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {pack.language ? `${languageName(pack.language)}${pack.script ? ` (${pack.script})` : ""}` : "Language-independent"}
-                    {" · "}
-                    {formatSize(pack.size)}
-                    {" · "}
-                    <span className="site-mono">sha256:{pack.sha256.slice(0, 12)}</span>
+                    {pack.size != null && (
+                      <>
+                        {" · "}
+                        {formatSize(pack.size)}
+                      </>
+                    )}
+                    {pack.sha256 && (
+                      <>
+                        {" · "}
+                        <span className="site-mono">sha256:{pack.sha256.slice(0, 12)}</span>
+                      </>
+                    )}
                   </p>
                   {pack.requires && pack.requires.length > 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">

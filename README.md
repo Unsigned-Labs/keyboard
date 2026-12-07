@@ -3,7 +3,7 @@
 Offline Indian-language keyboard for **Assamese, Bangla, Hindi, and English** across Android, Linux, Web, and Browser extensions.
 
 - **Website & browser demo**: https://keyboard.unsigned.in
-- **Downloads**: [GitHub Releases](https://github.com/Unsigned-Labs/keyboard/releases/latest) · [Zapstore](https://zapstore.dev) (`in.unsigned.keyboard`)
+- **Downloads**: [GitHub Releases](https://github.com/Unsigned-Labs/keyboard/releases) · [Zapstore](https://zapstore.dev) (`in.unsigned.keyboard`)
 - **Pack registry**: https://registry.keyboard.unsigned.in (Nostr-signed static catalog)
 
 ## Repository Layout

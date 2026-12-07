@@ -7,7 +7,12 @@ import { ensurePack, packIndex, typingInputMethods, type PackIndexEntry } from "
 let storePromise: Promise<PackStore> | null = null;
 
 function getStore(): Promise<PackStore> {
-  storePromise ??= init({ module_or_path: "/transliterator_wasm_bg.wasm" }).then(() => new PackStore());
+  if (!storePromise) {
+    storePromise = init({ module_or_path: "/transliterator_wasm_bg.wasm" }).then(() => new PackStore());
+    storePromise.catch(() => {
+      storePromise = null;
+    });
+  }
   return storePromise;
 }
 
@@ -25,7 +30,7 @@ export function usePacks(inputMethodId: string | null) {
 
   useEffect(() => {
     let cancelled = false;
-    getStore().then(async (s) => ({ s, ims: await typingInputMethods(s), index: await packIndex() }))
+    getStore().then(async (s) => ({ s, ims: await typingInputMethods(), index: await packIndex() }))
       .then(({ s, ims, index }) => {
         if (cancelled) return;
         setDefaultInputMethod(index.default_input_method);

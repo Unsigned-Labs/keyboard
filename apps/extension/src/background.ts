@@ -1,7 +1,15 @@
 import init, { PackStore } from "@unsigned/transliterator-wasm";
 import {
+  addLearnedPair,
+  getLearnedPairs,
+  indexTypingInputMethods,
+  resolvePackClosure,
+  type LearnedMap,
+} from "@unsigned/pack-client";
+import {
   DEFAULT_SETTINGS,
   LEARNED_KEY,
+  STATE_KEY,
   packIndex,
   savedState,
   type Candidate,
@@ -9,30 +17,55 @@ import {
   type InputStyle,
 } from "./packs";
 
-const storeReady: Promise<PackStore> = init({
-  module_or_path: chrome.runtime.getURL("transliterator_wasm_bg.wasm"),
-}).then(() => new PackStore());
-storeReady.catch((err) => console.error("Failed to initialize WASM module:", err));
-
-let catalogReady: Promise<void> | null = null;
+let storePromise: Promise<PackStore> | null = null;
+const loadedPacks = new Set<string>();
+const inflightPacks = new Map<string, Promise<void>>();
 let lastState: string | null = null;
 
-async function activeStore(): Promise<PackStore> {
-  const store = await storeReady;
-  catalogReady ??= (async () => {
-    const index = await packIndex();
-    const files = await Promise.all(
-      index.packs.map(async (entry) => {
-        const response = await fetch(chrome.runtime.getURL(`packs/${entry.file}`));
-        if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
-        return { entry, bytes: new Uint8Array(await response.arrayBuffer()) };
-      })
-    );
-    for (const { entry, bytes } of files) store.addBundled(bytes, entry.removable);
-  })();
-  await catalogReady;
+function getStore(): Promise<PackStore> {
+  if (!storePromise) {
+    storePromise = init({
+      module_or_path: chrome.runtime.getURL("transliterator_wasm_bg.wasm"),
+    }).then(() => new PackStore());
+    storePromise.catch((err) => {
+      console.error("Failed to initialize WASM module:", err);
+      storePromise = null;
+      loadedPacks.clear();
+      inflightPacks.clear();
+      lastState = null;
+    });
+  }
+  return storePromise;
+}
+
+/** Lazy-load only the requested input method and its transitive `requires` closure. */
+async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
+  const [store, index] = await Promise.all([getStore(), packIndex()]);
+  const closure = resolvePackClosure(index, [inputMethodId]);
+  let addedAny = false;
+
+  await Promise.all(
+    closure.map(async (entry) => {
+      if (loadedPacks.has(entry.id)) return;
+      let pending = inflightPacks.get(entry.id);
+      if (!pending) {
+        pending = (async () => {
+          const response = await fetch(chrome.runtime.getURL(`packs/${entry.file}`));
+          if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          store.addBundled(bytes, entry.removable);
+          loadedPacks.add(entry.id);
+          addedAny = true;
+        })();
+        inflightPacks.set(entry.id, pending);
+        pending.finally(() => inflightPacks.delete(entry.id));
+      }
+      await pending;
+    })
+  );
+
   const state = await savedState();
-  if (state !== lastState) {
+  if (addedAny || state !== lastState) {
     store.setState(state);
     store.rebuild();
     lastState = state;
@@ -48,25 +81,8 @@ function methodStyle(store: PackStore, id: string): InputStyle {
 }
 
 async function inputMethods() {
-  const store = await activeStore();
-  const active = new Map<string, InputStyle>();
-  for (const p of JSON.parse(store.list()) as { id: string; kind: string; active: boolean }[]) {
-    if (p.kind !== "input_method" || !p.active) continue;
-    const detail = JSON.parse(store.packJson(p.id)!) as {
-      script?: string;
-      input_method?: { transliteration?: string | null };
-    };
-    if (detail.input_method?.transliteration) active.set(p.id, "phonetic");
-    else if (detail.script?.toLowerCase() === "latn") active.set(p.id, "latin");
-  }
-  const order = (id: string, lang?: string) => {
-    if (active.get(id) === "phonetic") return 0;
-    if (lang === "en") return 2;
-    return 1;
-  };
-  return (await packIndex()).packs
-    .filter((p) => active.has(p.id))
-    .sort((a, b) => order(a.id, a.language) - order(b.id, b.language) || a.id.localeCompare(b.id));
+  const [index, state] = await Promise.all([packIndex(), savedState()]);
+  return indexTypingInputMethods(index, state);
 }
 
 async function getSettings(): Promise<ExtensionSettings> {
@@ -91,8 +107,6 @@ async function currentInputMethod(): Promise<string> {
   return methods.find((p) => p.id === preferred)?.id ?? methods.find((p) => p.id === fallback)?.id ?? methods[0]?.id ?? "";
 }
 
-type LearnedMap = Record<string, Record<string, Record<string, number>>>;
-
 async function readLearned(): Promise<LearnedMap> {
   return new Promise((resolve) =>
     chrome.storage.local.get(LEARNED_KEY, (data) => {
@@ -105,20 +119,8 @@ async function readLearned(): Promise<LearnedMap> {
 async function recordLearned(methodId: string, previous: string, word: string) {
   const settings = await getSettings();
   if (settings.incognito) return;
-  const prev = previous.trim().toLowerCase();
-  const next = word.trim();
-  if (!prev || !next || next.length > 40) return;
   const all = await readLearned();
-  const byMethod = (all[methodId] ??= {});
-  const keys = Object.keys(byMethod);
-  if (!byMethod[prev] && keys.length >= 200) delete byMethod[keys[0]];
-  const followers = (byMethod[prev] ??= {});
-  followers[next] = Math.min(1000, (followers[next] ?? 0) + 1);
-  const entries = Object.entries(followers);
-  if (entries.length > 16) {
-    entries.sort((a, b) => b[1] - a[1]);
-    byMethod[prev] = Object.fromEntries(entries.slice(0, 16));
-  }
+  if (!addLearnedPair(all, methodId, previous, word)) return;
   await new Promise<void>((resolve) => chrome.storage.local.set({ [LEARNED_KEY]: all }, () => resolve()));
 }
 
@@ -128,7 +130,8 @@ async function queryCandidates(word: string): Promise<{
   correction?: string;
 }> {
   const inputMethod = await currentInputMethod();
-  const store = await activeStore();
+  if (!inputMethod) return { candidates: [], style: "phonetic" };
+  const store = await ensurePackLoaded(inputMethod);
   const settings = await getSettings();
   const style = methodStyle(store, inputMethod);
   if (style === "phonetic") {
@@ -148,16 +151,25 @@ async function queryNextWords(previous: string): Promise<string[]> {
   const settings = await getSettings();
   if (!settings.nextWord || !previous.trim()) return [];
   const inputMethod = await currentInputMethod();
-  const store = await activeStore();
+  if (!inputMethod) return [];
+  const store = await ensurePackLoaded(inputMethod);
   let learned: [string, number][] = [];
   if (!settings.incognito) {
-    const all = await readLearned();
-    const map = all[inputMethod]?.[previous.trim().toLowerCase()];
-    if (map) learned = Object.entries(map).filter(([, c]) => typeof c === "number" && c > 0);
+    learned = getLearnedPairs(await readLearned(), inputMethod, previous);
   }
   const words = JSON.parse(store.nextWords(inputMethod, previous, JSON.stringify(learned), 8)) as string[];
   return words.filter((w) => !store.blockedWord(inputMethod, w, true)).slice(0, 5);
 }
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(STATE_KEY in changes)) return;
+  const next = changes[STATE_KEY].newValue ?? "";
+  storePromise?.then((store) => {
+    store.setState(next);
+    store.rebuild();
+    lastState = next;
+  });
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.sync.get(["isEnabled", "autocorrect", "nextWord", "incognito"], (data) => {

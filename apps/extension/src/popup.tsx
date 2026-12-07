@@ -49,21 +49,29 @@ const PopupContent: React.FC = () => {
       .catch(() => setLanguages([]));
   }, []);
 
+  const broadcastToAllTabs = (message: Record<string, unknown>) => {
+    chrome.tabs.query({}, (tabs) => {
+      for (const tab of tabs) {
+        if (tab.id !== undefined) {
+          chrome.tabs.sendMessage(tab.id, message, () => {
+            void chrome.runtime.lastError;
+          });
+        }
+      }
+    });
+  };
+
   const handleLanguageChange = (language: Language) => {
     setSelectedId(language.id);
     chrome.storage.sync.set({ inputMethod: language.id });
+    broadcastToAllTabs({ action: "inputMethodChanged", inputMethod: language.id });
   };
 
   const updateSetting = (key: keyof ExtensionSettings, checked: boolean) => {
     const next = { ...settings, [key]: checked };
     setSettings(next);
     chrome.storage.sync.set({ [key]: checked });
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const tabId = tabs[0]?.id;
-      if (tabId !== undefined) {
-        chrome.tabs.sendMessage(tabId, { action: "settingsChanged", settings: next });
-      }
-    });
+    broadcastToAllTabs({ action: "settingsChanged", settings: next });
   };
 
   const clearLearned = () => {

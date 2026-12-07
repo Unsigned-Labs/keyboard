@@ -32,9 +32,15 @@ internal class SelectionActionBar(
         fun onSelectionSaveMemory(text: String)
     }
 
+    private sealed interface LanguagePickerState {
+        data object Closed : LanguagePickerState
+        data object PickingSource : LanguagePickerState
+        data object PickingTarget : LanguagePickerState
+    }
+
     private var mode = SelectionActionMode.TRANSLATE
     private var pair = LanguagePair("en", "hi")
-    private var pickingSource: Boolean? = null
+    private var pickerState: LanguagePickerState = LanguagePickerState.Closed
     private var originalText = ""
     private var proposedText = ""
     private var incognitoMode = false
@@ -158,7 +164,7 @@ internal class SelectionActionBar(
 
     fun setPair(next: LanguagePair, notify: Boolean = false) {
         pair = next
-        pickingSource = null
+        pickerState = LanguagePickerState.Closed
         langChoices.visibility = GONE
         sourceBtn.text = translateLanguageName(pair.source)
         targetBtn.text = translateTargetName(pair.source, pair.target)
@@ -184,7 +190,7 @@ internal class SelectionActionBar(
 
     private fun switchMode(next: SelectionActionMode) {
         mode = next
-        pickingSource = null
+        pickerState = LanguagePickerState.Closed
         langChoices.visibility = GONE
         for ((btn, m) in listOf(
             tabTranslate to SelectionActionMode.TRANSLATE,
@@ -236,12 +242,13 @@ internal class SelectionActionBar(
     }
 
     private fun pickLanguage(sourceSide: Boolean) {
-        if (pickingSource == sourceSide) {
-            pickingSource = null
+        val targetState = if (sourceSide) LanguagePickerState.PickingSource else LanguagePickerState.PickingTarget
+        if (pickerState == targetState) {
+            pickerState = LanguagePickerState.Closed
             langChoices.visibility = GONE
             return
         }
-        pickingSource = sourceSide
+        pickerState = targetState
         langChoices.removeAllViews()
         for (language in TRANSLATE_LANGUAGES) {
             val chosen = language == (if (sourceSide) pair.source else pair.target)

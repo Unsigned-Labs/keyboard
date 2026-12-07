@@ -12,17 +12,22 @@ from gi.repository import IBus, GLib
 # IBus engines are named "unsigned:<input method pack id>"; the Rust engine lists them from the
 # installed packs (see `ibus-engine-unsigned --ibus-xml`).
 ENGINE_PREFIX = "unsigned:"
+ENGINE_VERSION = "1.2.0"
 
 SELECT_KEYS = {getattr(IBus, f"KEY_{n}"): n - 1 for n in range(1, 10)}
+WORD_EXTRA_CHARS = {"'", "`"}
 
 
 def find_engine_binary():
     """Find the Rust engine binary."""
+    env_bin = os.environ.get("UNSIGNED_KEYBOARD_BIN")
+    if env_bin and os.path.exists(env_bin):
+        return env_bin
     here = os.path.dirname(os.path.abspath(__file__))
     paths = [
+        os.path.expanduser("~/.local/bin/ibus-engine-unsigned"),
         "/usr/local/bin/ibus-engine-unsigned",
         "/usr/bin/ibus-engine-unsigned",
-        os.path.expanduser("~/.local/bin/ibus-engine-unsigned"),
         os.path.join(here, "target/release/ibus-engine-unsigned"),
         os.path.join(here, "../target/release/ibus-engine-unsigned"),
     ]
@@ -37,6 +42,7 @@ class Backend:
 
     def __init__(self):
         self.proc = None
+        self.active_im = None
 
     def _start(self):
         self.proc = subprocess.Popen(
@@ -46,7 +52,13 @@ class Backend:
             text=True,
             bufsize=1,
         )
+        self.active_im = None
         self.proc.stdout.readline()  # READY
+
+    def set_input_method(self, im):
+        if im and self.active_im != im:
+            self.ask(f"SET_INPUT_METHOD {im}")
+            self.active_im = im
 
     def ask(self, line):
         for _ in range(2):
@@ -59,6 +71,7 @@ class Backend:
             except (OSError, ValueError) as e:
                 print(f"engine error: {e}", file=sys.stderr)
                 self.proc = None
+                self.active_im = None
         return ""
 
 
@@ -140,7 +153,7 @@ class UnsignedEngine(IBus.Engine):
             self.hide_preedit_text()
             self.hide_lookup_table()
             return
-        BACKEND.ask(f"SET_INPUT_METHOD {self._input_method()}")
+        BACKEND.set_input_method(self._input_method())
         reply = BACKEND.ask(f"CANDIDATES {self.buffer}")
         try:
             items = [c["text"] for c in json.loads(reply.split(" ", 1)[1])]
@@ -163,7 +176,7 @@ class UnsignedEngine(IBus.Engine):
     def _show_next_words(self, previous):
         if not previous:
             return
-        BACKEND.ask(f"SET_INPUT_METHOD {self._input_method()}")
+        BACKEND.set_input_method(self._input_method())
         reply = BACKEND.ask(f"NEXT_WORDS {previous}")
         try:
             preds = json.loads(reply.split(" ", 1)[1])
@@ -193,6 +206,7 @@ class UnsignedEngine(IBus.Engine):
             if index is not None and 0 <= index < len(self.candidates):
                 chosen = self.candidates[index]
                 self.commit_text(IBus.Text.new_from_string(chosen + " "))
+                self._clear()
                 self._learn_and_predict(chosen)
                 return
             self._clear()
@@ -204,7 +218,7 @@ class UnsignedEngine(IBus.Engine):
             index = self.table.get_cursor_pos()
         text = self.candidates[index] if 0 <= index < len(self.candidates) else self.buffer
         if allow_autocorrect and index == 0:
-            BACKEND.ask(f"SET_INPUT_METHOD {self._input_method()}")
+            BACKEND.set_input_method(self._input_method())
             reply = BACKEND.ask(f"CORRECT {self.buffer}")
             parts = reply.split(" ", 1)
             if len(parts) == 2 and parts[0] == "CORRECTION" and parts[1]:
@@ -219,7 +233,7 @@ class UnsignedEngine(IBus.Engine):
     def _learn_and_predict(self, committed):
         word = committed.strip()
         if self.last_word and word:
-            BACKEND.ask(f"SET_INPUT_METHOD {self._input_method()}")
+            BACKEND.set_input_method(self._input_method())
             BACKEND.ask(f"LEARN {self.last_word}\t{word}")
         self.last_word = word
         self._show_next_words(word)
@@ -241,6 +255,9 @@ class UnsignedEngine(IBus.Engine):
         if self.mode == "predict" and self.candidates:
             if keyval in SELECT_KEYS and SELECT_KEYS[keyval] < len(self.candidates):
                 self._commit(SELECT_KEYS[keyval])
+                return True
+            if keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter, IBus.KEY_space):
+                self._commit(self.table.get_cursor_pos())
                 return True
             if keyval in (IBus.KEY_Right, IBus.KEY_Down, IBus.KEY_Tab):
                 self.table.cursor_down()
@@ -299,9 +316,16 @@ class UnsignedEngine(IBus.Engine):
             return False
 
         if 0x21 <= keyval <= 0x7E:
-            self.buffer += chr(keyval)
-            self._refresh()
-            return True
+            ch = chr(keyval)
+            if ch.isalpha() or ch in WORD_EXTRA_CHARS:
+                self.buffer += ch
+                self._refresh()
+                return True
+            if self.buffer:
+                self._commit(allow_autocorrect=True)
+            if ch in ".!?;:":
+                self.last_word = ""
+            return False
 
         if self.buffer:
             self._commit()
@@ -368,7 +392,7 @@ class IMApp:
         component = IBus.Component.new(
             "in.unsigned.IBus.Unsigned",
             "Unsigned Keyboard",
-            "0.2.0",
+            ENGINE_VERSION,
             "MIT",
             "Unsigned Labs",
             "https://keyboard.unsigned.in",

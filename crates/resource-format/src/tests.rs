@@ -180,7 +180,7 @@ fn a_file_with_several_packs_splits_into_them() {
     let (_, one) = layout_pack();
     let both = write_zip(&[("b.zip".into(), one.clone()), ("a.zip".into(), one.clone()), ("readme.txt".into(), b"x".to_vec())]).unwrap();
     assert_eq!(split_packs(&both).unwrap().len(), 2);
-    assert_eq!(split_packs(&one).unwrap(), [one.clone()]);
+    assert_eq!(split_packs(&one).unwrap(), std::slice::from_ref(&one));
     let neither = write_zip(&[("readme.txt".into(), b"x".to_vec())]).unwrap();
     assert!(split_packs(&neither).is_err());
     assert!(split_packs(b"{\"format_version\": 1}").is_err());
@@ -301,7 +301,7 @@ fn speech_manifest(model: &[u8], languages: &[&str]) -> Manifest {
 
 fn speech_zip(m: &Manifest, model: &[u8], stored: &[&str], extra: Option<(&str, &[u8])>) -> Vec<u8> {
     let mut files = vec![
-        ("pack.json".to_string(), container::manifest_json(m).into_bytes()),
+        ("pack.json".to_string(), container::manifest_json(m).unwrap().into_bytes()),
         ("model.bin".to_string(), model.to_vec()),
         ("LICENSE".to_string(), b"MIT".to_vec()),
     ];
@@ -345,7 +345,7 @@ fn speech_packs_refuse_compressed_tampered_unlisted_and_mislabelled_models() {
     bad[0] = 0;
     let m = speech_manifest(&bad, &["en"]);
     assert!(open(speech_zip(&m, &bad, &["model.bin"], None)).contains("bad magic"));
-    let not_speech = write_zip(&[("pack.json".into(), container::manifest_json(&layout_pack().0).into_bytes())]).unwrap();
+    let not_speech = write_zip(&[("pack.json".into(), container::manifest_json(&layout_pack().0).unwrap().into_bytes())]).unwrap();
     assert!(open(not_speech).contains("not a speech_to_text pack"));
 }
 
@@ -415,7 +415,7 @@ fn translation_manifest(files: &[(String, Vec<u8>)], targets: &[&str]) -> Manife
 }
 
 fn translation_zip(m: &Manifest, files: &[(String, Vec<u8>)], stored: &[&str], extra: Option<(&str, &[u8])>) -> Vec<u8> {
-    let mut all = vec![("pack.json".to_string(), container::manifest_json(m).into_bytes())];
+    let mut all = vec![("pack.json".to_string(), container::manifest_json(m).unwrap().into_bytes())];
     all.extend(files.iter().cloned());
     if let Some((name, data)) = extra {
         all.push((name.to_string(), data.to_vec()));
@@ -469,7 +469,7 @@ fn translation_packs_refuse_compressed_tampered_unlisted_and_mismatched_models()
     let start_bos = br#"{"add_source_eos": true, "decoder_start_token": "<s>"}"#.to_vec();
     assert_eq!(check(("config.json", start_bos)), "config.json: doesn't match IndicTrans2 (add_source_eos, decoder_start_token </s>)");
     assert_eq!(check(("target_vocabulary.json", b"{}".to_vec())), "target_vocabulary.json: must be a JSON array of tokens");
-    let not_translation = write_zip(&[("pack.json".into(), container::manifest_json(&layout_pack().0).into_bytes())]).unwrap();
+    let not_translation = write_zip(&[("pack.json".into(), container::manifest_json(&layout_pack().0).unwrap().into_bytes())]).unwrap();
     assert_eq!(open(not_translation), "kind: not a translation pack");
 }
 

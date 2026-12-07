@@ -104,6 +104,10 @@ class UnsignedKeyboardService : InputMethodService() {
     private var voice: VoiceInput? = null
     /** Changes whenever an input session starts or ends, so a late transcript can't land elsewhere. */
     private var inputGeneration = 0L
+    private var overlayState: OverlayState = OverlayState.Keyboard
+    private val imeIoExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "ime-io").apply { isDaemon = true }
+    }
     private val inlineAutofill by lazy { InlineAutofillUi(this) }
 
     private var inputMethod: InputMethodInfo? = null
@@ -385,6 +389,7 @@ class UnsignedKeyboardService : InputMethodService() {
         clipboardPanel = null
         editPanel = null
         searchTarget = null
+        overlayState = OverlayState.Keyboard
         panelFrame = FrameLayout(this).apply { visibility = View.GONE }
         applyPreferences()
         (inlineAutofill.view.parent as? ViewGroup)?.removeView(inlineAutofill.view)
@@ -460,7 +465,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private val clipboardHistoryOn get() = prefs.getBoolean(PREF_CLIPBOARD_HISTORY, true)
 
-    private fun showPanel(panel: View) {
+    private fun showPanel(panel: View, kind: OverlayState.PanelKind) {
         clearSwipe()
         keyboardView.cancelGesture()
         resetDirectContext()
@@ -474,18 +479,23 @@ class UnsignedKeyboardService : InputMethodService() {
             (panel.parent as? ViewGroup)?.removeView(panel)
             panelFrame.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
+        overlayState = OverlayState.Panel(kind)
         panelFrame.visibility = View.VISIBLE
         // Invisible keys keep their size but leave touch and accessibility to the panel.
         keyboardView.visibility = View.INVISIBLE
     }
 
     private fun hidePanel() {
-        if (voicePanel?.parent === panelFrame && panelFrame.visibility == View.VISIBLE) voice?.cancel()
+        if (overlayState == OverlayState.Panel(OverlayState.PanelKind.VOICE)) voice?.cancel()
         endSearch()
-        if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) return
+        if (!::panelFrame.isInitialized || panelFrame.visibility == View.GONE) {
+            if (overlayState.isPanel) overlayState = OverlayState.Keyboard
+            return
+        }
         mediaPanel?.dismissPopups()
         clipboardPanel?.dismissPopups()
         editPanel?.setSelecting(false)
+        overlayState = OverlayState.Keyboard
         panelFrame.visibility = View.GONE
         keyboardView.visibility = View.VISIBLE
         updateShiftState()
@@ -493,19 +503,19 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun showEmojiPanel() {
         val panel = mediaPanel ?: MediaPanel(this, panelUi, mediaListener).also { mediaPanel = it }
-        showPanel(panel)
+        showPanel(panel, OverlayState.PanelKind.EMOJI)
         panel.showEmoji()
     }
 
     private fun showClipboardPanel() {
         val panel = clipboardPanel ?: ClipboardPanel(this, panelUi, clipboardListener).also { clipboardPanel = it }
-        showPanel(panel)
+        showPanel(panel, OverlayState.PanelKind.CLIPBOARD)
         panel.refresh()
     }
 
     private fun showEditPanel() {
         val panel = editPanel ?: EditPanel(this, panelUi, editListener).also { editPanel = it }
-        showPanel(panel)
+        showPanel(panel, OverlayState.PanelKind.EDIT)
         panel.setSelecting(false)
     }
 
@@ -553,6 +563,15 @@ class UnsignedKeyboardService : InputMethodService() {
         mediaPanel?.dismissPopups()
         clipboardPanel?.dismissPopups()
         searchTarget = target
+        overlayState = OverlayState.Bar(
+            when (target) {
+                SEARCH_TRANSLATE -> OverlayState.BarKind.TRANSLATE
+                SEARCH_WORDSTYLE -> OverlayState.BarKind.WORD_STYLE
+                SEARCH_SELECTION -> OverlayState.BarKind.SELECTION_ACTION
+                SEARCH_CLIPBOARD -> OverlayState.BarKind.CLIPBOARD_SEARCH
+                else -> OverlayState.BarKind.EMOJI_SEARCH
+            }
+        )
         searchTyped.clear()
         panelFrame.visibility = View.GONE
         keyboardView.visibility = View.VISIBLE
@@ -588,6 +607,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (searchTarget == SEARCH_WORDSTYLE) return endWordStyles()
         if (searchTarget == null) return
         searchTarget = null
+        if (overlayState.isBar) overlayState = OverlayState.Keyboard
         searchTyped.clear()
         searchFrame.visibility = View.GONE
         keyboardView.setStripSuppressed(false)
@@ -774,31 +794,44 @@ class UnsignedKeyboardService : InputMethodService() {
             wordStyleBar?.show(text, blocked)
             return
         }
-        val ic = currentInputConnection ?: return
-        val info = currentInputEditorInfo ?: return
-        val file = runCatching { WordStyleRenderer.renderToPngFile(this, text, preset, keyboardView.colors) }.getOrNull()
-        if (file == null) {
-            wordStyleBar?.show(text, getString(R.string.wordstyle_send_failed))
-            return
-        }
-        val committed = runCatching {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val contentInfo = InputContentInfoCompat(
-                uri,
-                ClipDescription(text, arrayOf(WORDSTYLE_MIME_PNG)),
-                null,
-            )
-            var flags = 0
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
-                flags = flags or InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
-            } else if (!info.packageName.isNullOrEmpty()) {
-                grantUriPermission(info.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (currentInputConnection == null || currentInputEditorInfo == null) return
+        val gen = inputGeneration
+        val colors = keyboardView.colors
+        val appContext = applicationContext
+        runCatching {
+            imeIoExecutor.execute {
+                val file = runCatching { WordStyleRenderer.renderToPngFile(appContext, text, preset, colors) }.getOrNull()
+                translateHandler.post {
+                    if (gen != inputGeneration || !inputSession) return@post
+                    val ic = currentInputConnection ?: return@post
+                    val info = currentInputEditorInfo ?: return@post
+                    if (file == null) {
+                        wordStyleBar?.show(text, getString(R.string.wordstyle_send_failed))
+                        return@post
+                    }
+                    val committed = runCatching {
+                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                        val contentInfo = InputContentInfoCompat(
+                            uri,
+                            ClipDescription(text, arrayOf(WORDSTYLE_MIME_PNG)),
+                            null,
+                        )
+                        var flags = 0
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                            flags = flags or InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
+                        } else if (!info.packageName.isNullOrEmpty()) {
+                            grantUriPermission(info.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        InputConnectionCompat.commitContent(ic, info, contentInfo, flags, null)
+                    }.getOrDefault(false)
+                    if (committed) {
+                        endWordStyles()
+                    } else {
+                        wordStyleBar?.show(text, getString(R.string.wordstyle_send_failed))
+                    }
+                }
             }
-            InputConnectionCompat.commitContent(ic, info, contentInfo, flags, null)
-        }.getOrDefault(false)
-        if (committed) {
-            endWordStyles()
-        } else {
+        }.onFailure {
             wordStyleBar?.show(text, getString(R.string.wordstyle_send_failed))
         }
     }
@@ -808,6 +841,7 @@ class UnsignedKeyboardService : InputMethodService() {
         if (incognito) WordStyleRenderer.clearCache(this)
         if (searchTarget != SEARCH_WORDSTYLE) return
         searchTarget = null
+        if (overlayState.isBar) overlayState = OverlayState.Keyboard
         searchTyped.clear()
         searchDirectContext = ""
         searchFrame.visibility = View.GONE
@@ -915,10 +949,12 @@ class UnsignedKeyboardService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        PackRepository.preloadAsync(this)
         runCatching { clipboardManager?.addPrimaryClipChangedListener(clipChanged) }
     }
 
     override fun onDestroy() {
+        translateHandler.removeCallbacksAndMessages(null)
         voice?.release()
         voice = null
         endTranslate()
@@ -927,6 +963,7 @@ class UnsignedKeyboardService : InputMethodService() {
         WordStyleRenderer.clearCache(this)
         translateSession?.shutdown()
         translateSession = null
+        imeIoExecutor.shutdownNow()
         runCatching { clipboardManager?.removePrimaryClipChangedListener(clipChanged) }
         super.onDestroy()
     }
@@ -937,9 +974,14 @@ class UnsignedKeyboardService : InputMethodService() {
         val allowed = clipAllowed(clip.description.isSensitive(), incognito, text)
         recentClip = text?.takeIf { allowed }
         recentClipAt = SystemClock.uptimeMillis()
-        if (allowed && clipboardHistoryOn) runCatching { clipboardStore().edit("add", text!!) }
+        if (allowed && clipboardHistoryOn) {
+            clipboardStore().editAsync("add", text!!) {
+                translateHandler.post { if (clipboardPanel?.isShown == true) clipboardPanel?.refresh() }
+            }
+        } else if (clipboardPanel?.isShown == true) {
+            clipboardPanel?.refresh()
+        }
         updateClipChip()
-        if (clipboardPanel?.isShown == true) clipboardPanel?.refresh()
     }
 
     private fun updateClipChip() {
@@ -1263,7 +1305,7 @@ class UnsignedKeyboardService : InputMethodService() {
 
     private fun startVoice() {
         val panel = voicePanel ?: VoicePanel(this, panelUi, voicePanelListener).also { voicePanel = it }
-        showPanel(panel)
+        showPanel(panel, OverlayState.PanelKind.VOICE)
         val blocked = voiceBlocked()
         if (blocked != null) { panel.show(VoiceInput.State.Failed(blocked), ""); return }
         val model = VoiceModels.selected(this, prefs.getString(VoiceModels.PREF_MODEL, null))
@@ -1417,6 +1459,7 @@ class UnsignedKeyboardService : InputMethodService() {
         selectionSnapshot = null
         translateTargetField = null
         searchTarget = null
+        if (overlayState.isBar) overlayState = OverlayState.Keyboard
         searchTyped.clear()
         searchDirectContext = ""
         searchFrame.visibility = View.GONE
@@ -1476,6 +1519,7 @@ class UnsignedKeyboardService : InputMethodService() {
         translateInserted = ""
         translateTargetField = null
         searchTarget = null
+        if (overlayState.isBar) overlayState = OverlayState.Keyboard
         searchTyped.clear()
         searchDirectContext = ""
         searchFrame.visibility = View.GONE

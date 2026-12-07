@@ -8,6 +8,7 @@ import android.os.PersistableBundle
 import `in`.unsigned.keyboard.Engine
 import org.json.JSONArray
 import java.io.File
+import java.util.concurrent.Executors
 import `in`.unsigned.keyboard.backup.UserDataGate
 
 internal data class StoredClip(val text: String, val time: Long, val pinned: Boolean)
@@ -27,11 +28,14 @@ internal class ClipboardStore(private val file: File) {
 
     private fun write(json: String) {
         synchronized(UserDataGate.lock) {
-            file.parentFile?.let { check(it.isDirectory || it.mkdirs()) }
-            val staged = File.createTempFile("clipboard-", ".tmp", file.parentFile)
+            val dir = file.parentFile
+            if (dir != null && !dir.isDirectory && !dir.mkdirs()) return
+            val staged = File.createTempFile("clipboard-", ".tmp", dir)
             try {
                 staged.writeText(json)
-                check(staged.renameTo(file))
+                if (!staged.renameTo(file)) {
+                    staged.copyTo(file, overwrite = true)
+                }
             } finally {
                 staged.delete()
             }
@@ -46,14 +50,27 @@ internal class ClipboardStore(private val file: File) {
         }
     }
 
+    /** Runs [edit] on a dedicated single-thread I/O executor so clipboard listeners never block the UI thread. */
+    fun editAsync(op: String, text: String = "", now: Long = System.currentTimeMillis(), onComplete: (() -> Unit)? = null) {
+        ioExecutor.execute {
+            runCatching { edit(op, text, now) }
+            onComplete?.invoke()
+        }
+    }
+
     /** Clips matching [query] (all when blank), pinned first, after dropping expired ones. */
     fun clips(query: String = "", now: Long = System.currentTimeMillis()): List<StoredClip> {
         synchronized(UserDataGate.lock) {
             edit("expire", now = now)
-            val json = JSONArray(Engine.clipboardSearch(read(), query))
-            return (0 until json.length()).map { i ->
-                val clip = json.getJSONObject(i)
-                StoredClip(clip.getString("text"), clip.getLong("time"), clip.optBoolean("pinned"))
+            val raw = runCatching { Engine.clipboardSearch(read(), query) }.getOrDefault("[]")
+            val json = runCatching { JSONArray(raw) }.getOrElse { return emptyList() }
+            return buildList(json.length()) {
+                for (i in 0 until json.length()) {
+                    val clip = json.optJSONObject(i) ?: continue
+                    val text = clip.optString("text", "")
+                    if (text.isEmpty()) continue
+                    add(StoredClip(text, clip.optLong("time", 0L), clip.optBoolean("pinned", false)))
+                }
             }
         }
     }
@@ -61,7 +78,13 @@ internal class ClipboardStore(private val file: File) {
     /** Erases the history file entirely, pins included. */
     fun erase() {
         synchronized(UserDataGate.lock) {
-            if (file.exists()) check(file.delete())
+            if (file.exists()) file.delete()
+        }
+    }
+
+    companion object {
+        private val ioExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "clipboard-store-io").apply { isDaemon = true }
         }
     }
 }

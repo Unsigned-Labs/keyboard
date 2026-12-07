@@ -34,14 +34,14 @@ class BackupRestoreFragment : Fragment(), RefreshableSettings {
         val bytes = exporting
         exporting = null
         if (result.resultCode == Activity.RESULT_OK) action {
-            requireNotNull(bytes) { "Backup preview was lost; export again" }
+            requireNotNull(bytes) { getString(R.string.backup_preview_lost) }
             val uri = requireNotNull(result.data?.data)
             requireContext().contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-                ?: error("Couldn't write backup")
+                ?: error(getString(R.string.backup_write_failed))
             // Read back the selected document, not just the bytes supplied to its provider.
             val actual = requireContext().contentResolver.openInputStream(uri)?.use { BackupArchive.readBounded(it) }
-            check(actual?.contentEquals(bytes) == true) { "Backup readback failed" }
-            toast("Backup saved and verified")
+            check(actual?.contentEquals(bytes) == true) { getString(R.string.backup_readback_failed) }
+            toast(getString(R.string.backup_saved_verified))
         }
     }
 
@@ -49,17 +49,17 @@ class BackupRestoreFragment : Fragment(), RefreshableSettings {
         if (result.resultCode == Activity.RESULT_OK) action {
             val uri = requireNotNull(result.data?.data)
             val bytes = requireContext().contentResolver.openInputStream(uri)?.use { BackupArchive.readBounded(it) }
-                ?: error("Couldn't read backup")
+                ?: error(getString(R.string.backup_read_failed))
             val files = BackupArchive.decode(bytes, requireContext().cacheDir)
             BackupRepository.validate(requireContext(), files)
             val available = BackupCategory.entries.filter { "${it.prefix}/_category" in files }.toSet()
-            choose("Restore contents", available, files) { selected ->
-                MaterialAlertDialogBuilder(requireContext()).setTitle("Replace selected data?")
-                    .setMessage("Selected categories replace current data; unselected categories stay unchanged. Clipboard restores only pins, retaining unpinned history.\n\n" + summary(files, selected))
+            choose(getString(R.string.backup_restore_contents), available, files) { selected ->
+                MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.backup_replace_title)
+                    .setMessage(getString(R.string.backup_replace_message, summary(files, selected)))
                     .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton("Restore") { _, _ -> action {
+                    .setPositiveButton(R.string.backup_restore_action) { _, _ -> action {
                         BackupRepository.restore(requireContext(), files, selected)
-                        toast("Selected data restored")
+                        toast(getString(R.string.backup_restored_toast))
                         // Rebuild all screens from committed preferences.
                         requireActivity().recreate()
                     } }.show()
@@ -100,24 +100,24 @@ class BackupRestoreFragment : Fragment(), RefreshableSettings {
                 context,
                 palette,
                 getString(R.string.ui_nav_backup),
-                "Move your settings to another phone, or keep a copy.",
+                getString(R.string.backup_subtitle),
             ) { requireActivity().onBackPressedDispatcher.onBackPressed() },
         )
 
         // BACKUP
-        content.addSettingsSection(palette, title = "Backup") {
+        content.addSettingsSection(palette, title = getString(R.string.backup_section)) {
             actionRow(
-                label = "Export backup",
-                desc = "Choose what to include and save a ZIP. It isn’t encrypted, so keep it private. Clipboard pins are left out unless you pick them.",
+                label = getString(R.string.backup_export_label),
+                desc = getString(R.string.backup_export_desc),
                 tagKey = "backup_export",
             ) {
-                choose("Export contents", BackupCategory.entries.toSet()) { selected ->
+                choose(getString(R.string.backup_export_contents), BackupCategory.entries.toSet()) { selected ->
                     action {
                         val files = BackupRepository.snapshot(requireContext(), selected)
-                        MaterialAlertDialogBuilder(requireContext()).setTitle("Backup preview")
-                            .setMessage("Not encrypted. Personal words, learned words and clipboard pins can contain private text. No password/incognito session data or unpinned clipboard history is collected.\n\n" + summary(files, selected))
+                        MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.backup_preview_title)
+                            .setMessage(getString(R.string.backup_preview_message, summary(files, selected)))
                             .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton("Choose file") { _, _ ->
+                            .setPositiveButton(R.string.backup_choose_file) { _, _ ->
                                 action {
                                     exporting = BackupArchive.encode(files)
                                     create.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -132,8 +132,8 @@ class BackupRestoreFragment : Fragment(), RefreshableSettings {
                 }
             }
             actionRow(
-                label = "Restore backup",
-                desc = "See everything in a backup before it replaces anything",
+                label = getString(R.string.backup_restore_label),
+                desc = getString(R.string.backup_restore_desc),
                 tagKey = "backup_restore",
             ) {
                 open.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -147,21 +147,21 @@ class BackupRestoreFragment : Fragment(), RefreshableSettings {
         // Standalone pack import hint card
         content.addSettingsSection(palette) {
             navRow(
-                label = "Importing a pack?",
-                desc = "Pack files go in Packs, not here",
+                label = getString(R.string.backup_import_pack_label),
+                desc = getString(R.string.backup_import_pack_desc),
             ) { activity?.showLanguageResources() }
         }
 
         // ABOUT
-        content.addSettingsSection(palette, title = "About") {
+        content.addSettingsSection(palette, title = getString(R.string.backup_section_about)) {
             kvRow(
-                label = "Version",
-                value = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                label = getString(R.string.backup_version_label),
+                value = getString(R.string.backup_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 tagKey = "version",
             )
             navRow(
-                label = "Third-party notices",
-                desc = "Unicode emoji data and CLDR annotations",
+                label = getString(R.string.backup_notices_label),
+                desc = getString(R.string.backup_notices_desc),
                 tagKey = "third_party_notices",
             ) {
                 val text = resources.openRawResource(R.raw.third_party_notices).bufferedReader().use { it.readText() }
@@ -179,25 +179,29 @@ class BackupRestoreFragment : Fragment(), RefreshableSettings {
         val selected = categories.filter { it.defaultSelected }.toMutableSet()
         MaterialAlertDialogBuilder(requireContext()).setTitle(title)
             .setMultiChoiceItems(categories.map { category ->
-                category.label + if (files == null) "" else " — ${files.keys.count { it.startsWith("${category.prefix}/") && !it.endsWith("/_category") }} files"
+                if (files == null) category.label else getString(
+                    R.string.backup_category_files,
+                    category.label,
+                    files.keys.count { it.startsWith("${category.prefix}/") && !it.endsWith("/_category") },
+                )
             }.toTypedArray(), BooleanArray(categories.size) { categories[it] in selected }) { _, index, checked ->
                 if (checked) selected.add(categories[index]) else selected.remove(categories[index])
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Continue") { _, _ -> if (selected.isNotEmpty()) done(selected) else toast("Choose at least one category") }
+            .setPositiveButton(R.string.backup_continue) { _, _ -> if (selected.isNotEmpty()) done(selected) else toast(getString(R.string.backup_choose_at_least_one)) }
             .show()
     }
 
     private fun summary(files: Map<String, ByteArray>, categories: Set<BackupCategory>): String = categories.joinToString("\n") { category ->
         val entries = files.filterKeys { it.startsWith("${category.prefix}/") && !it.endsWith("/_category") }
-        "${category.label}: ${entries.size} files, ${entries.values.sumOf { it.size.toLong() }} bytes" +
+        getString(R.string.backup_summary_line, category.label, entries.size, entries.values.sumOf { it.size.toLong() }) +
             if (category == BackupCategory.PACKS) "\n" + entries.keys.filter { it.endsWith(".zip") }.joinToString("\n") { it.substringAfter('/') } else ""
     }
 
     private fun action(block: () -> Unit) {
         try { block() } catch (error: Exception) {
-            MaterialAlertDialogBuilder(requireContext()).setTitle("Backup operation failed")
-                .setMessage(error.message ?: "Couldn't complete backup operation")
+            MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.backup_error_title)
+                .setMessage(error.message ?: getString(R.string.backup_error_fallback))
                 .setPositiveButton(android.R.string.ok, null).show()
         }
     }

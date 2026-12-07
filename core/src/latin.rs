@@ -65,7 +65,7 @@ fn match_case_and_apostrophe(word: &str, typed: &str) -> String {
     }
 }
 
-fn rank(dictionary: &Dictionary, words: &mut Vec<String>) {
+fn rank(dictionary: &Dictionary, words: &mut [String]) {
     words.sort_by(|a, b| {
         dictionary.count(b).cmp(&dictionary.count(a)).then_with(|| a.cmp(b))
     });

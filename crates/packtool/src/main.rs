@@ -58,16 +58,33 @@ fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(dirs)
 }
 
-fn read_dir_pack(dir: &Path) -> Result<(Pack, Vec<(String, Vec<u8>)>), String> {
-    let manifest_bytes = fs::read(dir.join(MANIFEST)).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let pack = Pack::from_files(|path| fs::read(dir.join(path)).ok()).map_err(|e| format!("{}: {e}", dir.display()))?;
+type DirPack = (Pack, Vec<(String, Vec<u8>)>);
+
+fn read_dir_pack(dir: &Path) -> Result<DirPack, String> {
+    let mut cached: std::collections::HashMap<String, Vec<u8>> = std::collections::HashMap::new();
+    let pack = Pack::from_files(|path| {
+        if let Some(bytes) = cached.get(path) {
+            return Some(bytes.clone());
+        }
+        let bytes = fs::read(dir.join(path)).ok()?;
+        cached.insert(path.to_string(), bytes.clone());
+        Some(bytes)
+    })
+    .map_err(|e| format!("{}: {e}", dir.display()))?;
     let name = dir.file_name().unwrap_or_default().to_string_lossy();
     if name != pack.manifest.id {
         return Err(format!("{}: the directory must be named after the pack id {}", dir.display(), pack.manifest.id));
     }
+    let manifest_bytes = cached
+        .remove(MANIFEST)
+        .ok_or_else(|| format!("{}: missing {MANIFEST}", dir.display()))?;
     let mut files = vec![(MANIFEST.to_string(), manifest_bytes)];
     for file in &pack.manifest.files {
-        files.push((file.path.clone(), fs::read(dir.join(&file.path)).map_err(|e| e.to_string())?));
+        let bytes = match cached.remove(&file.path) {
+            Some(bytes) => bytes,
+            None => fs::read(dir.join(&file.path)).map_err(|e| e.to_string())?,
+        };
+        files.push((file.path.clone(), bytes));
     }
     Ok((pack, files))
 }
@@ -169,7 +186,8 @@ fn hash(dir: &Path) -> Result<(), String> {
         .collect::<Result<_, _>>()?;
     let (filled, _) = build_pack(manifest.clone(), payload).map_err(|e| format!("{}: {e}", dir.display()))?;
     manifest.files = filled.files;
-    fs::write(&path, manifest_json(&manifest)).map_err(|e| e.to_string())?;
+    let json = manifest_json(&manifest).map_err(|e| e.to_string())?;
+    fs::write(&path, json).map_err(|e| e.to_string())?;
     println!("{}", manifest.id);
     Ok(())
 }
@@ -212,7 +230,7 @@ fn verify_catalog_cmd(catalog_path: &Path, sig_path: &Path, pubkey: &str) -> Res
 
 fn run(args: &[String]) -> Result<(), String> {
     let usage = "usage: packtool build <out-dir> --platform <name> [--packs <packs-dir>] | check [<packs-dir>] | hash <pack-dir>... | zip <pack-dir> <out.zip> | registry <out-dir> <source-dir-or-zip>... | verify-catalog <catalog.json> [<catalog.json.sig>] [--pubkey <hex>]";
-    match (args.first().map(String::as_str), &args.get(1..).unwrap_or_default()[..]) {
+    match (args.first().map(String::as_str), args.get(1..).unwrap_or_default()) {
         (Some("registry"), [out, sources @ ..]) if !sources.is_empty() => registry::build(Path::new(out), sources),
         (Some("verify-catalog"), [catalog]) => {
             let sig = PathBuf::from(format!("{catalog}.sig"));
@@ -358,13 +376,20 @@ mod tests {
         let base = std::env::temp_dir().join(format!("packtool-speech-{}", std::process::id()));
         let dir = base.join("src/org.example.voice.tiny");
         fs::create_dir_all(&dir).unwrap();
+        let limits = registry::RegistryLimits {
+            typing_pack: 16 * 1024,
+            speech_pack: 64 * 1024,
+            translation_pack: 128 * 1024,
+            typing_catalog: 64 * 1024,
+            model_catalog: 256 * 1024,
+        };
         // Synthetic whisper.cpp GGML header + filler: a format fixture, not a model. Larger than
-        // the 32 MiB typing-pack limit, which speech packs are allowed to exceed.
+        // the parameterized typing-pack limit, which speech packs are allowed to exceed.
         let mut model = 0x6767_6d6cu32.to_le_bytes().to_vec();
         for value in [51865i32, 1500, 384, 6, 4, 448, 384, 6, 4, 80, 1008] {
             model.extend_from_slice(&value.to_le_bytes());
         }
-        model.resize(33 * 1024 * 1024, 7);
+        model.resize(20 * 1024, 7);
         fs::write(dir.join("model.bin"), &model).unwrap();
         fs::write(dir.join("LICENSE"), "MIT").unwrap();
         let manifest = serde_json::json!({
@@ -382,7 +407,7 @@ mod tests {
         let pack = speech::open_speech_pack(fs::File::open(&zipped).unwrap()).unwrap();
         assert_eq!(pack.model_size, model.len() as u64);
         let catalog = base.join("catalog");
-        registry::build(&catalog, &[dir.to_string_lossy().into(), fixture_packs().join("org.example.theme.light").to_string_lossy().into()]).unwrap();
+        registry::build_with_limits(&catalog, &[dir.to_string_lossy().into(), fixture_packs().join("org.example.theme.light").to_string_lossy().into()], limits).unwrap();
         let index: serde_json::Value = serde_json::from_slice(&fs::read(catalog.join("catalog.json")).unwrap()).unwrap();
         let entry = index["packs"].as_array().unwrap().iter().find(|p| p["id"] == "org.example.voice.tiny").unwrap();
         assert_eq!(entry["kind"], "speech_to_text");
@@ -391,7 +416,7 @@ mod tests {
         assert_eq!(fs::read(&object).unwrap(), fs::read(&zipped).unwrap(), "same deterministic stored ZIP");
         // A tampered model is refused before anything is published.
         fs::write(dir.join("model.bin"), [&model[..100], &[0u8], &model[101..]].concat()).unwrap();
-        assert!(registry::build(&base.join("bad"), &[dir.to_string_lossy().into()]).unwrap_err().contains("model.bin"));
+        assert!(registry::build_with_limits(&base.join("bad"), &[dir.to_string_lossy().into()], limits).unwrap_err().contains("model.bin"));
         assert!(!base.join("bad/catalog.json").exists());
         fs::remove_dir_all(base).unwrap();
     }
@@ -401,12 +426,22 @@ mod tests {
         let base = std::env::temp_dir().join(format!("packtool-translate-{}", std::process::id()));
         let dir = base.join("src/org.example.translate.en-indic");
         fs::create_dir_all(&dir).unwrap();
+        // Parameterized limits mirror the production tiering (translation > speech > typing,
+        // and two translation packs > typing_catalog) without writing ~800 MiB to temp storage.
+        let limits = registry::RegistryLimits {
+            typing_pack: 16 * 1024,
+            speech_pack: 32 * 1024,
+            translation_pack: 128 * 1024,
+            typing_catalog: 64 * 1024,
+            model_catalog: 256 * 1024,
+        };
+        let model_size = 40 * 1024;
         // Synthetic CTranslate2 header + filler: a format fixture, not a model. Larger than the
-        // 192 MiB speech limit, which translation packs may exceed.
+        // parameterized speech limit, which translation packs may exceed.
         let mut model = 6u32.to_le_bytes().to_vec();
         model.extend_from_slice(&16u16.to_le_bytes());
         model.extend_from_slice(b"TransformerSpec\0");
-        model.resize(200 * 1024 * 1024, 3);
+        model.resize(model_size, 3);
         let vocabulary = br#"["<s>", "<blank>", "</s>", "<unk>", "eng_Latn", "hin_Deva", "asm_Beng"]"#.to_vec();
         let files: Vec<(&str, Vec<u8>)> = vec![
             ("model.bin", model),
@@ -430,8 +465,8 @@ mod tests {
         let zipped = base.join("translate.zip");
         zip(&dir, &zipped).unwrap();
         let pack = translation::open_translation_pack(fs::File::open(&zipped).unwrap()).unwrap();
-        assert_eq!(pack.regions["model.bin"].size, 200 * 1024 * 1024);
-        // The opposite direction as a second pack: together over the typing packs' 256 MiB budget.
+        assert_eq!(pack.regions["model.bin"].size, model_size as u64);
+        // The opposite direction as a second pack: together over the typing packs' catalog budget.
         let reverse = base.join("src/org.example.translate.indic-en");
         fs::create_dir_all(&reverse).unwrap();
         for (name, data) in &files {
@@ -443,7 +478,7 @@ mod tests {
         reverse_manifest["translation"]["target_languages"] = serde_json::json!(["en"]);
         fs::write(reverse.join("pack.json"), serde_json::to_vec_pretty(&reverse_manifest).unwrap()).unwrap();
         let catalog = base.join("catalog");
-        registry::build(&catalog, &[dir.to_string_lossy().into(), reverse.to_string_lossy().into()]).unwrap();
+        registry::build_with_limits(&catalog, &[dir.to_string_lossy().into(), reverse.to_string_lossy().into()], limits).unwrap();
         let index: serde_json::Value = serde_json::from_slice(&fs::read(catalog.join("catalog.json")).unwrap()).unwrap();
         let entry = &index["packs"][0];
         assert_eq!((entry["kind"].as_str(), &entry["languages"]), (Some("translation"), &serde_json::json!(["en", "hi", "as"])));
@@ -454,7 +489,7 @@ mod tests {
         let mut broken = manifest.clone();
         broken["translation"]["target_languages"] = serde_json::json!(["bn"]);
         fs::write(dir.join("pack.json"), serde_json::to_vec_pretty(&broken).unwrap()).unwrap();
-        assert!(registry::build(&base.join("bad"), &[dir.to_string_lossy().into()]).unwrap_err().contains("has no ben_Beng tag"));
+        assert!(registry::build_with_limits(&base.join("bad"), &[dir.to_string_lossy().into()], limits).unwrap_err().contains("has no ben_Beng tag"));
         assert!(!base.join("bad/catalog.json").exists());
         fs::remove_dir_all(base).unwrap();
     }

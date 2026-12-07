@@ -214,7 +214,7 @@ pub fn open_draft(bytes: &[u8]) -> Result<Draft, String> {
         method: method.manifest.clone(),
         layout: LayoutDraft { manifest: layout.manifest.clone(), layout: projection.clone() },
         scheme: scheme.map(|p| match &p.payload {
-            Payload::Transliteration(schema) => SchemeDraft { manifest: p.manifest.clone(), schema: schema.clone() },
+            Payload::Transliteration(schema) => SchemeDraft { manifest: p.manifest.clone(), schema: (**schema).clone() },
             _ => unreachable!(),
         }),
         dictionary: dictionary.map(|p| match &p.payload {
