@@ -37,7 +37,7 @@ const (
 	defaultDescription = "Offline Indian-language keyboard for Assamese, Bangla, Hindi, and English (Android, Linux, Web, Extension)."
 	defaultCloneURL    = "https://github.com/Unsigned-Labs/keyboard.git"
 	defaultWebURLs     = "https://github.com/Unsigned-Labs/keyboard,https://keyboard.unsigned.in"
-	defaultRelays      = "wss://relay.ngit.dev,wss://gitnostr.com,wss://relay.damus.io,wss://nos.lol,wss://relay.nostr.band"
+	defaultRelays      = "wss://relay.unsigned.in,wss://relay.damus.io,wss://nos.lol"
 )
 
 type announceConfig struct {

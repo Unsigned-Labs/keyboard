@@ -1,0 +1,77 @@
+name: Publish Git State to Nostr (NIP-34)
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "NIP-34 event to publish (state = kind 30618, announce = kind 30617)"
+        required: false
+        type: choice
+        default: state
+        options:
+          - state
+          - announce
+      dry_run:
+        description: "Build and sign (if secrets are configured) without publishing to relays"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nip34-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: tools/publish-nip34/go.sum
+
+      - name: Publish NIP-34 event via Signet NIP-46 bunker
+        working-directory: tools/publish-nip34
+        env:
+          SIGN_WITH: ${{ secrets.NIP34_BUNKER_URL }}
+          NIP34_BUNKER_CLIENT_KEY: ${{ secrets.NIP34_BUNKER_CLIENT_KEY }}
+          ACTION: ${{ inputs.action || 'state' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SIGN_WITH" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "NIP34_BUNKER_URL not set; running unsigned dry-run."
+              go run . "$ACTION" --repo ../.. --dry-run
+              exit 0
+            fi
+            echo "Error: NIP34_BUNKER_URL secret is not configured. See docs/nip34.md." >&2
+            exit 1
+          fi
+          case "$SIGN_WITH" in
+            bunker://*) ;;
+            *)
+              echo "Error: NIP34_BUNKER_URL must be a NIP-46 bunker:// URL (never an nsec)." >&2
+              exit 1
+              ;;
+          esac
+          if [ -z "$NIP34_BUNKER_CLIENT_KEY" ]; then
+            echo "Error: NIP34_BUNKER_CLIENT_KEY secret is not configured. See docs/nip34.md." >&2
+            exit 1
+          fi
+          args=("$ACTION" --repo ../..)
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          go run . "${args[@]}"

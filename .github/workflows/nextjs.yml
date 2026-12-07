@@ -72,17 +72,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The site's browser and Linux downloads are build outputs, copied by scripts/copy-assets.mjs.
-      # The Android APK is the signed release, which is not built here: its link stays dead
-      # until a signed APK is provided (docs/packs.md).
-      - name: Package the browser extension
-        working-directory: apps/extension
-        run: npm ci && npm run package
-
-      - name: Package the Linux engine
-        working-directory: apps/linux
-        run: ./build.sh && ./package.sh
-
+      # App installers (Android APK, Linux universal .run / .deb / .rpm, browser extensions)
+      # are built by release-assets.yml / build-android.yml and hosted on GitHub Releases.
       - name: Build with Next.js
         run: pnpm build
 
