@@ -9,7 +9,7 @@ section: "utils"
 priority: "optional"
 maintainer: "Unsigned Labs <hello@unsigned.in>"
 description: |
-  Offline Indian-language keyboard engine & companion CLI for Linux (IBus).
+  Offline Indian-language keyboard engine, native desktop GUI, and companion CLI for Linux (Fcitx5 & IBus).
   Supports Assamese, Bangla, Hindi (phonetic & Romanized Latin), English, and
   Nostr-verified offline speech & translation models from registry.keyboard.unsigned.in.
 homepage: "https://keyboard.unsigned.in"
@@ -18,16 +18,18 @@ license: "MIT"
 overrides:
   deb:
     depends:
-      - ibus
       - python3
     recommends:
+      - fcitx5
+      - ibus
       - python3-gi
       - curl
   rpm:
     depends:
-      - ibus
       - python3
     recommends:
+      - fcitx5
+      - ibus
       - python3-gobject
       - curl
 
@@ -39,10 +41,30 @@ contents:
   - src: /usr/bin/ibus-engine-unsigned
     dst: /usr/bin/unsigned-keyboard
     type: symlink
+  - src: ./gui/target/release/unsigned-keyboard-gui
+    dst: /usr/bin/unsigned-keyboard-gui
+    file_info:
+      mode: 0755
+  - src: ./unsigned-keyboard.desktop
+    dst: /usr/share/applications/unsigned-keyboard.desktop
+    file_info:
+      mode: 0644
   - src: ./ibus-engine-unsigned.py
     dst: /usr/libexec/ibus-engine-unsigned.py
     file_info:
       mode: 0755
+  - src: ./fcitx5/build/libunsigned-fcitx5.so
+    dst: /usr/libexec/libunsigned-fcitx5.so
+    file_info:
+      mode: 0755
+  - src: ./fcitx5/build/libunsigned-fcitx5.so
+    dst: /usr/lib/fcitx5/libunsigned-fcitx5.so
+    file_info:
+      mode: 0755
+  - src: ./fcitx5/unsigned.conf
+    dst: /usr/share/fcitx5/addon/unsigned.conf
+    file_info:
+      mode: 0644
   - src: ./packs/
     dst: /usr/share/unsigned-keyboard/packs/
   - src: ./unsigned.xml

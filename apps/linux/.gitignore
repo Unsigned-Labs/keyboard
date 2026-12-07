@@ -1,5 +1,8 @@
 target/
 Cargo.lock
+gui/target/
+gui/Cargo.lock
+fcitx5/build/
 
 # Package artifacts
 package/

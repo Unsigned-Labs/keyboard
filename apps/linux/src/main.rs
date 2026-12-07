@@ -581,15 +581,16 @@ fn print_help() {
     print!(
         "Unsigned Keyboard — Linux IME & Companion CLI\n\n\
 Commands:\n\
-  unsigned-keyboard doctor                               Diagnose distro, Wayland/X11, IBus, packs & models\n\
-  unsigned-keyboard setup [--framework auto|ibus]        Configure IBus integration\n\
+  unsigned-keyboard doctor                                        Diagnose distro, Wayland/X11, Fcitx5/IBus conflicts, packs & models\n\
+  unsigned-keyboard setup [--framework auto|fcitx5|ibus|both]     Configure Fcitx5 and/or IBus integration\n\
   unsigned-keyboard packs [list|import|enable|disable|remove|restore]\n\
   unsigned-keyboard settings [show|set <key> <on|off>|clear-learned]\n\
   unsigned-keyboard registry [list [--kind <kind>]|install <pack-id>]\n\
   unsigned-keyboard models [list|remove <id>]\n\
   unsigned-keyboard translate --from <lang> --to <lang> <text>\n\
   unsigned-keyboard transcribe <audio.wav>\n\
-  unsigned-keyboard --ibus-xml                           Print IBus engines XML\n"
+  unsigned-keyboard --ibus-xml                                    Print IBus engines XML\n\
+  unsigned-keyboard-gui                                           Launch the setup & settings GUI\n"
     );
 }
 
@@ -634,7 +635,15 @@ fn main() {
             print!("{}", ibus_engines_xml(&load().0));
             return;
         }
-        Some("doctor") => Some(Ok(companion::doctor_report(&load().0, &user_dir()))),
+        Some("doctor") => {
+            let as_json = args.get(1).is_some_and(|a| a == "--json");
+            let out = if as_json {
+                companion::doctor_json(&load().0, &user_dir())
+            } else {
+                companion::doctor_report(&load().0, &user_dir())
+            };
+            Some(Ok(out))
+        }
         Some("setup") => Some(setup_command(&args[1..])),
         Some("packs") => Some(packs_command(&args[1..])),
         Some("settings") => Some(settings_command(&args[1..])),
