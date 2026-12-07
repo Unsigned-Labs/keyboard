@@ -32,6 +32,13 @@ jobs:
         working-directory: ./apps/linux
       - name: Syntax check IBus engine
         run: python3 -m py_compile apps/linux/ibus-engine-unsigned.py
+      - name: Build Fcitx5 addon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libfcitx5core-dev
+          cmake -S apps/linux/fcitx5 -B apps/linux/fcitx5/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build apps/linux/fcitx5/build --parallel
+          nm -D --defined-only apps/linux/fcitx5/build/libunsigned-fcitx5.so | grep fcitx_addon_factory_instance
 
   web-extension-cli:
     name: Web, Extension & CLI
