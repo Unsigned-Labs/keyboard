@@ -887,4 +887,17 @@ void UnsignedEngine::reloadConfig() {
 
 } // namespace unsigned_ime
 
+#if defined(FCITX_ADDON_FACTORY_V2_BACKWARDS)
 FCITX_ADDON_FACTORY_V2_BACKWARDS(unsigned, unsigned_ime::UnsignedEngineFactory)
+#elif defined(FCITX_ADDON_FACTORY_V2)
+FCITX_ADDON_FACTORY_V2(unsigned, unsigned_ime::UnsignedEngineFactory)
+FCITX_ADDON_FACTORY(unsigned_ime::UnsignedEngineFactory)
+#else
+FCITX_ADDON_FACTORY(unsigned_ime::UnsignedEngineFactory)
+extern "C" {
+FCITXCORE_EXPORT
+::fcitx::AddonFactory *fcitx_addon_factory_instance_unsigned() {
+    return fcitx_addon_factory_instance();
+}
+}
+#endif
