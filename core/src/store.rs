@@ -15,7 +15,7 @@ use unsigned_resource_format::{
 
 use crate::dictionary::word_lookup_key;
 use crate::emoji::EmojiIndex;
-use crate::{Candidate, CandidateModel, Dictionary, Transliterator};
+use crate::{Candidate, CandidateKind, CandidateModel, Dictionary, Transliterator};
 
 struct WordList {
     lookup: Dictionary,
@@ -681,11 +681,16 @@ impl PackStore {
 
     /// Ranked candidates for what was typed with an input method: dictionary words, the exact
     /// transliteration, completions and the input itself. See [`CandidateModel::candidates`].
+    /// A style with its own letters on the keys gets [`Self::letter_candidates`].
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> Vec<Candidate> {
-        let Some((_, im)) = self.input_method(input_method_id) else {
+        let Some((pack, im)) = self.input_method(input_method_id) else {
             return vec![];
         };
-        let Some((transliterator, model)) = im.transliteration.as_deref().and_then(|id| self.transliterators.get(id)) else {
+        let Some(scheme) = im.transliteration.as_deref() else {
+            let latin = pack.manifest.script.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Latn"));
+            return if latin { vec![] } else { self.letter_candidates(im, input, limit) };
+        };
+        let Some((transliterator, model)) = self.transliterators.get(scheme) else {
             return vec![];
         };
         let dictionary = self.word_list(im).map(|list| &list.lookup);
@@ -714,6 +719,29 @@ impl PackStore {
             candidate.text = format!("{lead}{}{trail}", candidate.text);
         }
         candidates
+    }
+
+    /// Candidates for letters typed straight from the keys: the word as typed first (Space keeps
+    /// it), then completions and one-edit corrections from the style's word list.
+    fn letter_candidates(&self, im: &InputMethod, input: &str, limit: usize) -> Vec<Candidate> {
+        use unicode_normalization::UnicodeNormalization;
+        let typed: String = input.nfc().collect();
+        let list = self.word_list(im);
+        let lexicon = list.map(|list| self.lexicon(im, list));
+        let known = |word: &str| list.is_some_and(|list| list.lookup.count(word).is_some());
+        crate::latin::compose_lexicon(lexicon.as_ref(), &typed, limit)
+            .into_iter()
+            .map(|text| {
+                let kind = if text != typed {
+                    if text.starts_with(&typed) { CandidateKind::Completion } else { CandidateKind::Word }
+                } else if known(&text) {
+                    CandidateKind::Word
+                } else {
+                    CandidateKind::Typed
+                };
+                Candidate { text, kind }
+            })
+            .collect()
     }
 
     /// A short JSON description of an input method for apps (the manifest section plus language).

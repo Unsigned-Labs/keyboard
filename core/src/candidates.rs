@@ -25,6 +25,8 @@ pub enum CandidateKind {
     Completion,
     /// The input as typed, for Latin-script words.
     Latin,
+    /// The word as typed with a style's own letters on the keys, not in its word list.
+    Typed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
