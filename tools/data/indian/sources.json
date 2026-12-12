@@ -1,0 +1,907 @@
+{
+  "description": "Pinned upstream inputs for tools/build-indian-packs.py (all Indian languages beyond bundled as/bn/hi). All datasets are verified open-licensed primary sources.",
+  "cldr_json": {
+    "name": "Unicode CLDR JSON",
+    "repository": "https://github.com/unicode-org/cldr-json",
+    "release": "49.0.0",
+    "commit": "a4b67247b446fd51b475991017a2481911210c60",
+    "license": "Unicode-3.0",
+    "numberingSystems": {
+      "path": "cldr-json/cldr-core/supplemental/numberingSystems.json",
+      "size": 7744,
+      "sha256": "ec54371a9ffeb03f92bef807d06afec16f65b024182ce29806b56f7582c9c367"
+    },
+    "numbers": {
+      "as": {
+        "size": 14523,
+        "sha256": "00667171bd67e94c2ed5e58eecef1aaad7accb428013edc006e9db3bca12c88f"
+      },
+      "bgc": {
+        "size": 8125,
+        "sha256": "feb780a1e6f7b4ef155fe69a7abcbf7c55c2c9807eb39157fb9accd6694eb0e1"
+      },
+      "bho": {
+        "size": 8117,
+        "sha256": "14c9607bf460ddb970650538f66d5de7f6973914e859043fb654b65b3dffa783"
+      },
+      "bn-IN": {
+        "size": 18047,
+        "sha256": "7ecf52d4bf80bde317f6a01506bef0ea5a5354ab2c1fc17ca5ba44157679cafc"
+      },
+      "bn": {
+        "size": 18128,
+        "sha256": "98a625e83661664103705ec32cd36867b77e9dc44f93bfed1b5e387b3c7111ce"
+      },
+      "bo-IN": {
+        "size": 8171,
+        "sha256": "754d07a56238c41bd4d29a33c09eee5bac379567db95e081e026719ddc0ee00c"
+      },
+      "bo": {
+        "size": 8141,
+        "sha256": "13a25ffed9de3902612988ce7da6f0b92b763dcd4c02adb719a2d6e5f2f28cfa"
+      },
+      "brx": {
+        "size": 12823,
+        "sha256": "0065b6dd65d0f53a4ae276df6770b71b162734eaba7cfdcba037a78afa51b206"
+      },
+      "ccp-IN": {
+        "size": 9512,
+        "sha256": "76f5e0842f6a03cddaf55b41b6cd9186489989f0fd552fafc3af981dda7588b8"
+      },
+      "ccp": {
+        "size": 9482,
+        "sha256": "14545818c3f0a7a0f7191d321625b59e61d4d703d3d047b69f1db6646d010d16"
+      },
+      "doi": {
+        "size": 8117,
+        "sha256": "4f6539a9335a31714172b7442cdf66b7735757bb8bb73a73ff0c43df5f823619"
+      },
+      "dz": {
+        "size": 8966,
+        "sha256": "f3e949d77aa8f7728ba10304118b6b94c81a4e0df41e6db89982268a75f4fac4"
+      },
+      "gu": {
+        "size": 18580,
+        "sha256": "7a87464916a5e07e8be2de3264677402e113dae963d290c9ff3bce548a9a55a4"
+      },
+      "hi-Latn": {
+        "size": 8181,
+        "sha256": "ed970eb301bf1665daef646cfa62fd0dcc9d8f67e5b752bfc46feb4169770f72"
+      },
+      "hi": {
+        "size": 17376,
+        "sha256": "8aa092c2e983e0c3d9deb5d6f95ed61f0070557a8ac7045e2bba7f93013d0efc"
+      },
+      "kn": {
+        "size": 17718,
+        "sha256": "503397b104c980a9bd5dac8a4d26e106ae4dd0bdb192f211b40ad927d8744c95"
+      },
+      "kok-Deva": {
+        "size": 17131,
+        "sha256": "733077c632ec3a87194223e6f818406c2afb5def067fe7362d234cc81f09c0a8"
+      },
+      "kok-Latn": {
+        "size": 5444,
+        "sha256": "6a9e5df50af33f24c86dc8b93fd820341a6f1abf81a66f7179bffbea9180ac8f"
+      },
+      "kok": {
+        "size": 17100,
+        "sha256": "f56d1d96b46b06ed816b0645183c96ba645993aabbdca458b951482f26125d88"
+      },
+      "ks-Arab": {
+        "size": 8493,
+        "sha256": "512a98ac7b22c35ae50c57beb19a227bd80754ed0169e61d50843ca67076308f"
+      },
+      "ks-Deva": {
+        "size": 4274,
+        "sha256": "858a2ea8da13df94b942d3e64aab9f6ff0b3c53cc8114032ae9ef5c2467c28ba"
+      },
+      "ks": {
+        "size": 8462,
+        "sha256": "47bddd24c0fe41fca6720f0db35347c20b362ed52bfdc837b5d26c3312444662"
+      },
+      "kxv-Deva": {
+        "size": 8190,
+        "sha256": "91c096fe619f7c5cb4cd1f9c807e3e71fb18132cb975dbb083cb24b6738f44db"
+      },
+      "kxv-Latn": {
+        "size": 5309,
+        "sha256": "b75b68a4d96a49b74cac950fc6ea3485cfa9da1e6affb89d314fae4ab559e064"
+      },
+      "kxv-Orya": {
+        "size": 8190,
+        "sha256": "d3b68a6ae677a652ec350652a65697e34af18d664717525b862d62b19deb4297"
+      },
+      "kxv-Telu": {
+        "size": 8190,
+        "sha256": "c17405414091f3b90513d7d448d28efb2d3a4d76785c807ede449f91cb920adb"
+      },
+      "kxv": {
+        "size": 5278,
+        "sha256": "e27cfd15c503c0cd0c459623d07751510b52e9f130ae1b56d99912803b5fa535"
+      },
+      "mai": {
+        "size": 8129,
+        "sha256": "4aa05b733825db1497f11a407882b2ed8320da3f23bb14bf3ffc69e6d4f87c4b"
+      },
+      "ml": {
+        "size": 15779,
+        "sha256": "e5c536d776226f37817d9571886cceb3b244ca3ac2b225f92814510d8a793376"
+      },
+      "mni-Beng": {
+        "size": 8156,
+        "sha256": "e1ba9de801bbc53149db092a6f7952b6d29eceb97affdab7f6b02544a6b3121f"
+      },
+      "mni": {
+        "size": 8125,
+        "sha256": "82aa4af9ff026ded330927c26b42ef9d76d792636fa8bd624e1609eaf7097df6"
+      },
+      "mr": {
+        "size": 18096,
+        "sha256": "05f1a4799c698e858d0c22b8879c39e7ed1155bd9494994e6404ef23cc843111"
+      },
+      "ne-IN": {
+        "size": 13407,
+        "sha256": "5d923bc5b7e46002a14f8a515a7082dcd0be7305d4931a6433c3e18357b55dce"
+      },
+      "ne": {
+        "size": 13377,
+        "sha256": "300deb7f5f2b8614813e3a421718e3f0c411ebdccd1522b3a3949b6f7bd1ee83"
+      },
+      "or": {
+        "size": 17141,
+        "sha256": "3056c2c27c7e0d3b7ce213fb4d05b9fd94b0028ad2702e7c9f1927759deed2af"
+      },
+      "pa-Arab": {
+        "size": 8208,
+        "sha256": "3c15d31c68e458c8b7d2a135eeac009a07f124a69397a6e36cdddd404c5ec493"
+      },
+      "pa-Guru": {
+        "size": 17418,
+        "sha256": "f0cb02dfbc86e9cdc748864ee761d50172dbe1d81a09b0902ee79193d5c61a05"
+      },
+      "pa": {
+        "size": 17387,
+        "sha256": "cd4a91c96f3c63f5852701057f6a8ddf78b6b96013e9e3e1797178773e6e8a40"
+      },
+      "raj": {
+        "size": 8125,
+        "sha256": "503f86b1207cedbcc40f0d01b969ac4a8c9c60230e01f08fa328941862a76ce1"
+      },
+      "sa": {
+        "size": 8141,
+        "sha256": "429d6f7d71b18e77f75ca5d7a50c3f32b0f9a26654c3bd5dc0d76052dba8a067"
+      },
+      "sat-Olck": {
+        "size": 8732,
+        "sha256": "58dc4fe88df6f36ff209c49a2f88b69ffd281b7f3c60206f4c69db052a2627fb"
+      },
+      "sat": {
+        "size": 8701,
+        "sha256": "69bcfd408dc689ba0eeae7c6ef408983ae02557d5bfb04492aa3e6a4f43613d4"
+      },
+      "sd-Arab": {
+        "size": 11329,
+        "sha256": "0cef4619c4da88bba3683026895f4aeeb1661d673213dcfc94b698d9d1af5a4b"
+      },
+      "sd-Deva": {
+        "size": 4228,
+        "sha256": "3f922e3287eb54f26de98ba69313cf2b551cddb9968f6fb4fb2d9dc03dc5cfdf"
+      },
+      "sd": {
+        "size": 11298,
+        "sha256": "599b9e7fef97c3e9e886f470eb71462a13ce8c3bcdf37b8c3b9b40e00b679625"
+      },
+      "ta-LK": {
+        "size": 16775,
+        "sha256": "4922408f7ede8bc4d6f2244bc2a47fc64c765943ba5de5f2bdacc8009ea461a2"
+      },
+      "ta-MY": {
+        "size": 16763,
+        "sha256": "4813790840c2d8658fabe72165240bcec33edcef53d4f67fdaede058274585fb"
+      },
+      "ta-SG": {
+        "size": 16763,
+        "sha256": "2e617f2f6d1072dff3f131478a2b0dbc20b25d6fd98033c1871182a0ff8778dd"
+      },
+      "ta": {
+        "size": 16745,
+        "sha256": "21bb965e868ec3c25223a884884a493605c6bdcf71005165b9d89b5d09935148"
+      },
+      "te": {
+        "size": 17677,
+        "sha256": "54a1e9b7d7fd52b27c35c48352bf533dd687a7c3da581f153f0312e5c68d5512"
+      },
+      "ur-IN": {
+        "size": 17025,
+        "sha256": "d8d4acae48bb1dd1466234cb43238282b8908d3c2f30eb1d963ba64e2cd8a5b9"
+      },
+      "ur": {
+        "size": 16996,
+        "sha256": "eb3357cc71504f0b030b3e0b9e2f26f76b7e372a3a263c1dcb12b14ac2ed03ab"
+      },
+      "xnr": {
+        "size": 10858,
+        "sha256": "63b8f4253c7ef5f302e84a9cd09099f91384682ccad144c6d378016e33e54878"
+      }
+    },
+    "annotations": {
+      "ccp": {
+        "base": {
+          "size": 3531,
+          "sha256": "71931add967fda5cf5d9393aa71018eb894754566907bbea3ea141f103654aef"
+        },
+        "derived": {
+          "size": 50179,
+          "sha256": "ca15439812b11c00b60c190c5925da56db6ab327c37b27c3e13851a2eed6c5e1"
+        }
+      },
+      "doi": {
+        "base": {
+          "size": 1367,
+          "sha256": "ce7d1ef7183777d5dfe3cd8a132ec8145a0c6b10a385fe919e7e83ba4b31537c"
+        },
+        "derived": {
+          "size": 209,
+          "sha256": "07bdba8323e73944a0826176480bd12657ad4f3923d0f00604be3c3c0789e520"
+        }
+      },
+      "gu": {
+        "base": {
+          "size": 713481,
+          "sha256": "ccca00f263d650e624d8b19aeec101f371e35e079103be7ac481c20895270a4f"
+        },
+        "derived": {
+          "size": 1270498,
+          "sha256": "e8b111ad11a15347df8f6de6e892a9fca3adb6ea604aa4ef3bd826df97cdd49f"
+        }
+      },
+      "hi-Latn": {
+        "base": {
+          "size": 160403,
+          "sha256": "0abad612e13096391d5035f0c907779bfff84ffd4c430dd9af00ea893310d91a"
+        },
+        "derived": {
+          "size": 601823,
+          "sha256": "da6a203542f6a4ace7a9542fc85a4256e2bb8e54ca5a038360dd26d8778ae67c"
+        }
+      },
+      "kn": {
+        "base": {
+          "size": 767016,
+          "sha256": "f0b9bacad6ccfe698701c49ce66affa4d16e2ce8e02207e8b581d59c1694b81c"
+        },
+        "derived": {
+          "size": 1331296,
+          "sha256": "9ca599948147860b1c6d64183cfdb1d176325a3d8ac2f4f70c79cc6046348182"
+        }
+      },
+      "kok": {
+        "base": {
+          "size": 529146,
+          "sha256": "ac8834ae8551a7c406c33217bc1eebf98868ce26fd36cc49046c76a54b941aab"
+        },
+        "derived": {
+          "size": 1006105,
+          "sha256": "2d76efb146f35147dbd185e6a559752b706535d78370edf079f4fc85dbbf6212"
+        }
+      },
+      "mai": {
+        "base": {
+          "size": 717,
+          "sha256": "5801c58f3847dd55b5fa39d914f995363081f41fa0b80133c8637ed9de1e74b4"
+        },
+        "derived": {
+          "size": 209,
+          "sha256": "99a0778b33f813047e265e4202eff197b7fd417ce5356b8b4f926bc01175cee2"
+        }
+      },
+      "ml": {
+        "base": {
+          "size": 616614,
+          "sha256": "8e78bcfd5d7e075d710d66f5a4e16202c72ae4d09f3e45d65741ed86d61ddf9e"
+        },
+        "derived": {
+          "size": 1200774,
+          "sha256": "2c238288313cead74b6d7d7bdf27d1be2ccf2e4d7a192e717e76103a8521114a"
+        }
+      },
+      "mni": {
+        "base": {
+          "size": 1232,
+          "sha256": "51c7685d92aee50d397644e5e842ec9b833d122348807797aae098c62b32d312"
+        },
+        "derived": {
+          "size": 218,
+          "sha256": "79a725e58bafbe203738d508637a859663c5a7cbd84879861e07d9f9cef24e63"
+        }
+      },
+      "mr": {
+        "base": {
+          "size": 680234,
+          "sha256": "18b839473606bfe57ef19e916f54cffbb7c9fa56f1231ba69f6588e746056708"
+        },
+        "derived": {
+          "size": 1226127,
+          "sha256": "fce222ee93639ec544e1ae89ec9a2dc5c2343725cb7f7a58c2dd482bd2e13877"
+        }
+      },
+      "ne": {
+        "base": {
+          "size": 556070,
+          "sha256": "7868015992cf08faa89f02c8dedeb9118a08309d2bf42f9573e53a3bc71764b9"
+        },
+        "derived": {
+          "size": 994314,
+          "sha256": "062952187597ae781f557f1cdd9e309dc975a2528867182a3fbbad48d3dedb3f"
+        }
+      },
+      "or": {
+        "base": {
+          "size": 552793,
+          "sha256": "f87b5120bbe7f253002b91f8fc238475f8a5a0fd420865a07c996269145bed4e"
+        },
+        "derived": {
+          "size": 974301,
+          "sha256": "4716890539d4a1a3cf66d855db592e6cc7785c1e3dab6fd17f951a594767afe0"
+        }
+      },
+      "pa-Arab": {
+        "base": {
+          "size": 289777,
+          "sha256": "f443c7d1f33812ae522ec2784f53ee9ab4b365714ddafe705ccc1ec74c67ae5f"
+        },
+        "derived": {
+          "size": 581538,
+          "sha256": "d6321a1a92a93cc18d654fd2daab75dcf4b9dce73e999bbfa7a0547b64ead5ec"
+        }
+      },
+      "pa": {
+        "base": {
+          "size": 631290,
+          "sha256": "3a7e450444ee95a86697f46e90305eca5604b9ddbc0ea5a43109f57fde14f783"
+        },
+        "derived": {
+          "size": 1114511,
+          "sha256": "9c25487797efcc2cda2fca568026be178aef8d62d616c5f834ff9c0167733d2f"
+        }
+      },
+      "sa": {
+        "base": {
+          "size": 1454,
+          "sha256": "07d42f632a2d33ce5ec3d489555dea67380ea9eb6a24eb3b28f6d6e59b21f438"
+        },
+        "derived": {
+          "size": 208,
+          "sha256": "124413263e5a9390646240434b8c9a1747a19663267710aa9170682c54911210"
+        }
+      },
+      "sat": {
+        "base": {
+          "size": 2351,
+          "sha256": "1d900c3f774bde448f26844eeaa10cb0198fcbf3c3d6dff3327e85ad8ff254f0"
+        },
+        "derived": {
+          "size": 43893,
+          "sha256": "facae4aceb4bf93d18d4f31a3758aa6d8cff3290b528205fd1d532a3ba0fd05f"
+        }
+      },
+      "sd": {
+        "base": {
+          "size": 421040,
+          "sha256": "12dd4ca221545b1edafbd791159ba146c54ca05fe665e935c2248b44a0247084"
+        },
+        "derived": {
+          "size": 693525,
+          "sha256": "f11bcbfdeae898070a6c2f3d74fecd40775c31964642eedc6a6cffc549e3eb4a"
+        }
+      },
+      "ta": {
+        "base": {
+          "size": 726764,
+          "sha256": "be3c7e58fda6643d261bea6eec66134c5c7a11064618a3eb383b6642210bf68a"
+        },
+        "derived": {
+          "size": 1076906,
+          "sha256": "3ae2944c2fc1eccf66b1fb2450b02eb2dd9980475136a74c039543b1eb39fb9e"
+        }
+      },
+      "te": {
+        "base": {
+          "size": 771239,
+          "sha256": "f3648fb86bd3c9f13aed110cd4c1013969c0a141f89c18cdc4441bd1ee099462"
+        },
+        "derived": {
+          "size": 1438677,
+          "sha256": "5e8f0aeabc1cee252a9b891fbafad0255d6122efaaad1342252cfcb971ea93a0"
+        }
+      },
+      "ur": {
+        "base": {
+          "size": 561487,
+          "sha256": "b7189602ef7cebfee938269133cd96e88e71e354c6013d77016eb53ac377d64c"
+        },
+        "derived": {
+          "size": 1078165,
+          "sha256": "5fd877f0b0822450798abe8cd3e0405c356f0c44dc3d9a24c1ea3aae7c46cef6"
+        }
+      }
+    }
+  },
+  "cldr_transforms": {
+    "name": "Unicode CLDR transforms",
+    "repository": "https://github.com/unicode-org/cldr",
+    "release": "release-49",
+    "commit": "96e54b273d2da4ec6fbad350ba19ff23fa24a588",
+    "license": "Unicode-3.0",
+    "files": {
+      "Arabic-Latin.xml": {
+        "size": 6871,
+        "sha256": "857401302b6ffb777631bf6d257ca871e137edab521e220ea3d3f5d4aff8b3e2"
+      },
+      "Bengali-InterIndic.xml": {
+        "size": 3504,
+        "sha256": "3b50b59c884259dddbf5442a3ffef116388ef54f902998a13c269fcbb0708b30"
+      },
+      "Devanagari-InterIndic.xml": {
+        "size": 3904,
+        "sha256": "d50781a28a82ddb3b6b6bd6d8d90880ef30e275fbaf8f9a70232d7aa6c693d80"
+      },
+      "Gujarati-InterIndic.xml": {
+        "size": 2940,
+        "sha256": "a71b61d357447487bbca74b053edb24f02e9d4e0f1d5ac0afb90ddc34af4fb55"
+      },
+      "Gurmukhi-InterIndic.xml": {
+        "size": 2923,
+        "sha256": "1af4989452c93cafb5cfece9e30522b32d3b6642f5c71ad8471a7154a4e00131"
+      },
+      "InterIndic-Latin.xml": {
+        "size": 11322,
+        "sha256": "eba69758af36ead84ffac57b53670ed5e85c08e510ea9465a8237fe99084b247"
+      },
+      "InterIndic-ur.xml": {
+        "size": 3382,
+        "sha256": "25688542062cd6b06051bada2f1e65957de5005fe26e0e2a564ea941e56a14bd"
+      },
+      "Kannada-InterIndic.xml": {
+        "size": 3935,
+        "sha256": "8ffcc2652df2c89a24e3575bdb02c6c17318550c1f8e28ee4ae191d71ebc38b5"
+      },
+      "LICENSE": {
+        "size": 3193,
+        "sha256": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804"
+      },
+      "Latin-InterIndic.xml": {
+        "size": 7924,
+        "sha256": "b507390654d3aa2f5a6791b652f91dde5c045629416f232c872f7a865bbed909"
+      },
+      "Malayalam-InterIndic.xml": {
+        "size": 3183,
+        "sha256": "6ffcddea82aec71ff77bfbde9673ffc40a81c10752c5b0b414c4b26837b6b85c"
+      },
+      "Oriya-InterIndic.xml": {
+        "size": 3306,
+        "sha256": "d5620e31b6ed4798d21958778b8f8f3e1d87ff115411483f66586602a2705954"
+      },
+      "Tamil-InterIndic.xml": {
+        "size": 2774,
+        "sha256": "aea90d0dfec315c8fa843c50eb63ff0f2b0d04dd9d66b95b047d1db91b29649a"
+      },
+      "Telugu-InterIndic.xml": {
+        "size": 3261,
+        "sha256": "c419904dee0d7e0dedbd7d4e9d3362961dbf36e582274e13f99e40837f2b6f14"
+      }
+    }
+  },
+  "m17n_db": {
+    "name": "m17n-db input method tables",
+    "repository": "https://git.savannah.nongnu.org/git/m17n/m17n-db.git",
+    "revision": "ea13b5a7b3e5e66f98814435fedf74cc3723f247",
+    "license": "LGPL-2.1-or-later",
+    "copying_sha256": "5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a",
+    "files": {
+      "bo-tcrc.mim": {
+        "size": 4831,
+        "sha256": "cea1258991f855b881a21917ca388e1e188d66203f439c4e1ef638b1ea16d247"
+      },
+      "brx-inscript2-deva.mim": {
+        "size": 3042,
+        "sha256": "de958b72d2667736ac3ed9ff3513103fe2019ac1639716270b9d1ba0d32f4460"
+      },
+      "doi-inscript2-deva.mim": {
+        "size": 3053,
+        "sha256": "31286a53fae56f02f3c77e01128ecd2f0e45b985bd4f3f02f533a59f092e91c9"
+      },
+      "gu-inscript2.mim": {
+        "size": 3055,
+        "sha256": "3ef6d9016f6e7429dc7be318bbc461b898d0511dd056ccecd45cc373cd0367d0"
+      },
+      "kn-inscript2.mim": {
+        "size": 3716,
+        "sha256": "7e2ab46e9dbc70a8f14a797cfb279a81e8a3dfa346c1c9ffaf945fbf9c56121f"
+      },
+      "kok-inscript2-deva.mim": {
+        "size": 3126,
+        "sha256": "5e128a0c644e722b8b2cafd8f6cd2709d138640ae2edc2ac25959d1e48b3716e"
+      },
+      "ks-inscript2-deva.mim": {
+        "size": 3301,
+        "sha256": "b2ffc61c3dab6faf0ecf0b58fa30a3817ff908a733ce765f81c63ca052089552"
+      },
+      "ks-kbd.mim": {
+        "size": 2729,
+        "sha256": "b87e6a5abeb4c7e91c46e8ed4d7d8a82eabdb7e71b2a9cbd6cba1b6eda0aca0d"
+      },
+      "mai-inscript2.mim": {
+        "size": 3296,
+        "sha256": "bbdb57788bcc3afd338102f68e7109f1f4bc3df2187a5b132d305e945352984b"
+      },
+      "ml-inscript2.mim": {
+        "size": 6042,
+        "sha256": "2d74e78d287cf20455841f0ee346296ec446702499ba0c665667ffa4e0fbb2a1"
+      },
+      "mni-inscript2-beng.mim": {
+        "size": 3197,
+        "sha256": "0e1466bb0bd0381696da00d80440b0cb202a768b6b18e5f348a9bb83c3247002"
+      },
+      "mni-inscript2-mtei.mim": {
+        "size": 2539,
+        "sha256": "3f714ec45d035095665cd69b607b742bf2a2812e3f8d8bd0c2413dfe64cd1f95"
+      },
+      "mr-inscript2.mim": {
+        "size": 3080,
+        "sha256": "10d59372eb6d4ba5f8adb69a4c3a4d335b114615700a284568fbf2dfb725dcec"
+      },
+      "ne-inscript2-deva.mim": {
+        "size": 3021,
+        "sha256": "2c194696db527b246e00cd5453632976e36f1d0d0413fe0d8eb0bb606905ddc2"
+      },
+      "ne-trad.mim": {
+        "size": 2582,
+        "sha256": "d0ab82625bc74a54cf7c8b17dd6b6b6631c9d78800b864fb0249de638c397662"
+      },
+      "or-inscript2.mim": {
+        "size": 3123,
+        "sha256": "47dae1f2b459fe263d3639da54ab9ad7d2a3f8661b73af030dec245c935e6dba"
+      },
+      "pa-inscript2-guru.mim": {
+        "size": 3386,
+        "sha256": "2306bfe20c9f0a0e8b589996feea1bab812ef95604a759ad8c153145c5f28516"
+      },
+      "sa-inscript2.mim": {
+        "size": 2979,
+        "sha256": "023ed979b92d8a50de792241869e74b2b9a69b66dc7a94a4f81258ab0099812c"
+      },
+      "sat-inscript2-deva.mim": {
+        "size": 2870,
+        "sha256": "71590535f328c6338fccf3655dd7c4cc085d558a0a88a6f88c236232f1ab037d"
+      },
+      "sat-inscript2-olck.mim": {
+        "size": 2055,
+        "sha256": "92184509050fef3c58b7b5d1e7eac6f00e73b44632163a3cf8492fa6f7760016"
+      },
+      "sd-inscript2-deva.mim": {
+        "size": 3116,
+        "sha256": "d5f1fb5d29b29586c6b72f08a0a901351e878c85deee151250d63147999df86e"
+      },
+      "ta-inscript2.mim": {
+        "size": 2596,
+        "sha256": "9928d0e19eee31426e8175bfbef87c7c0ffcb5531ea67578afa20f9c3a3597ae"
+      },
+      "te-inscript2.mim": {
+        "size": 3869,
+        "sha256": "53fd44e5db59b6b97282b5e9d6cd594e4e0b3c5b7ea67e365c6dff4d2e14caa7"
+      },
+      "ur-phonetic.mim": {
+        "size": 2388,
+        "sha256": "b41a30ca37cf0cb44e61b6595d7577c7a6c37b9408ca019224a26c3dab39158d"
+      }
+    }
+  },
+  "aksharantar": {
+    "name": "AI4Bharat Aksharantar",
+    "repository": "https://huggingface.co/datasets/ai4bharat/Aksharantar",
+    "revision": "e418c1fc928d9f5393af33268472cf20c1891be8",
+    "url_template": "https://huggingface.co/datasets/ai4bharat/Aksharantar/resolve/{revision}/{file}",
+    "license": "CC-BY-4.0",
+    "license_note": "Manually collected pairs (AK-Freq, Ak-Freq, AK-Uni, AK-NEI, AK-NEF): CC-BY-4.0. Mined pairs (IndicCorp, Samanantar, Wikidata): CC0-1.0. Dakshina (CC-BY-SA-4.0) and Existing (unnamed) excluded.",
+    "citation": "Yash Madhani, Sushane Parthan, Priyanka Bedekar, Ruchi Khapra, Anoop Kunchukuttan, Pratyush Kumar and Mitesh Shantadevi Khapra. Aksharantar: Towards Building Open Transliteration Tools for the Next Billion Users. 2022, arXiv:2205.03018.",
+    "splits_used": [
+      "train",
+      "valid"
+    ],
+    "excluded_sources": [
+      "Dakshina",
+      "Existing"
+    ],
+    "files": {
+      "brx": {
+        "file": "brx.zip",
+        "size": 953631,
+        "sha256": "4117f9dab514ca613174fd0af6c79fcd74233c6f2a1916e8cc73de0f8ffc0d1b"
+      },
+      "doi": {
+        "file": "doi.zip",
+        "size": 59706,
+        "sha256": "a5f79317baa51be6815d89b1e10fd86c5456fb2877b26bdfb5b979b102b33885"
+      },
+      "guj": {
+        "file": "guj.zip",
+        "size": 31121598,
+        "sha256": "2b83105a76c8d9b93007fc6fb6b5593b9ef45e0ae7d753036fe7a2c82a4b6208"
+      },
+      "kan": {
+        "file": "kan.zip",
+        "size": 87634360,
+        "sha256": "a0c18fa0a8bf06b34d413b09c3e7b9505b74ba3f7f1fa2ae724793fc3fc7d650"
+      },
+      "kas": {
+        "file": "kas.zip",
+        "size": 1150033,
+        "sha256": "e2488d3972b440bf75ce16db5b43333a83362c9b2c633c914e50dfb6e07d255b"
+      },
+      "kok": {
+        "file": "kok.zip",
+        "size": 17375655,
+        "sha256": "c08a2896ef3b85f44937c6fcfa75fefdc0736ffb3deceaf0cf9cf64227cc85e9"
+      },
+      "mai": {
+        "file": "mai.zip",
+        "size": 7070276,
+        "sha256": "bef959e8b98c981d22c03c4a0e23cac25ca69b74c2cbc5bf8e5d0a2061ce3dfd"
+      },
+      "mal": {
+        "file": "mal.zip",
+        "size": 130628425,
+        "sha256": "182a7c4e30cb6144e35accdddb5669c6001bc18d68184dec2ec34cdc8a6cce09"
+      },
+      "mar": {
+        "file": "mar.zip",
+        "size": 41821084,
+        "sha256": "47aab4119094f44e907d017a26aff5a33590bb42e115f19e79b957c5eb0056ef"
+      },
+      "mni": {
+        "file": "mni.zip",
+        "size": 320027,
+        "sha256": "55d59376fcf08b376dd3db87735869d7d6dd49c78b237582dfcad9f956ed31ad"
+      },
+      "nep": {
+        "file": "nep.zip",
+        "size": 70147764,
+        "sha256": "8bdcc5957d701ea36b63c00c713b43bc30902774b70736737d480e77929de92c"
+      },
+      "ori": {
+        "file": "ori.zip",
+        "size": 9518458,
+        "sha256": "9095e8dc4221708ad02826e84c1bbb7e5033e1cbf4e4f7396272ded0947b7c0b"
+      },
+      "pan": {
+        "file": "pan.zip",
+        "size": 12700117,
+        "sha256": "d4d13450866a02974fd887f124ec73bcd5afe71d3c2c859bb0e9faab2d95b48d"
+      },
+      "san": {
+        "file": "san.zip",
+        "size": 58641114,
+        "sha256": "8cdc6e500743194116f9d40938c72f8995bd2e9073a7183bee9da3d3cb655168"
+      },
+      "sid": {
+        "file": "sid.zip",
+        "size": 1435769,
+        "sha256": "865059fbbe102ca8198b8cd19054c0b1193a83e968ac682c52b36dd5e48665cd"
+      },
+      "tam": {
+        "file": "tam.zip",
+        "size": 97129851,
+        "sha256": "d019cffcdc2264870a96b8ffaea0b66a3b175c8c7d56c095d9f6dd4bbeb313a2"
+      },
+      "tel": {
+        "file": "tel.zip",
+        "size": 72402915,
+        "sha256": "08f1c2841f4d02fcc2a56362f7760ec16fc52d8a199029c68d44024ab0d22c1a"
+      },
+      "urd": {
+        "file": "urd.zip",
+        "size": 17846555,
+        "sha256": "5d2b06eccefdfa457b27c03120aec2131e1316368d3439631396f7d3defb7e3a"
+      }
+    }
+  },
+  "tatoeba": {
+    "name": "Tatoeba sentences (per-language exports)",
+    "repository": "https://tatoeba.org/en/downloads",
+    "url_template": "https://downloads.tatoeba.org/exports/per_language/{lang}/{lang}_sentences.tsv.bz2",
+    "license": "LicenseRef-CC-BY-2.0-FR",
+    "snapshot_date": "2026-12-05",
+    "files": {
+      "awa": {
+        "file": "awa_sentences.tsv.bz2",
+        "size": 2325,
+        "sha256": "d1b4d21bd78e374f3de9f9cd6c15ea03fd41d1f89558050a18429d5d8180c956"
+      },
+      "bho": {
+        "file": "bho_sentences.tsv.bz2",
+        "size": 1005,
+        "sha256": "4289be5aa9a30d38f2052b3123855bffa09c04b4d18893344e87675423661c5a"
+      },
+      "bod": {
+        "file": "bod_sentences.tsv.bz2",
+        "size": 1253,
+        "sha256": "ab36864bd9086bd48446dc311e52f293bd6e9fb3b0d0364572d96f91f21a1162"
+      },
+      "brx": {
+        "file": "brx_sentences.tsv.bz2",
+        "size": 296,
+        "sha256": "131025dd1e19360aaa43ddf0ffd8d09d26848d7fc442872a38ce21005f53f47f"
+      },
+      "gbm": {
+        "file": "gbm_sentences.tsv.bz2",
+        "size": 493,
+        "sha256": "64ba06e4bbb45dcf962defff34f517dca76e918cd7c3405388ba1c7b8805e1a7"
+      },
+      "gom": {
+        "file": "gom_sentences.tsv.bz2",
+        "size": 353,
+        "sha256": "36f68534b98bf0805b9fb4908cf38efbaeafd142878c497f6fa020a0468f1e99"
+      },
+      "guj": {
+        "file": "guj_sentences.tsv.bz2",
+        "size": 2625,
+        "sha256": "1ff20e6ed3012bce0a45e2232d3eb8227a1fee19ff3d0009d7e299aeadedde05"
+      },
+      "hoc": {
+        "file": "hoc_sentences.tsv.bz2",
+        "size": 32269,
+        "sha256": "799a21f94bb1150f5796a507fb6e68af7665f08fc93cef80535ee0c0c8e0d7fa"
+      },
+      "kan": {
+        "file": "kan_sentences.tsv.bz2",
+        "size": 4760,
+        "sha256": "3cc8e6ed74cf67f72ebe15d94dfc8aae7d1339f4c1a5a5f5f1381a30e62369e5"
+      },
+      "kas": {
+        "file": "kas_sentences.tsv.bz2",
+        "size": 3409,
+        "sha256": "4c83184bff2d543d25cc13b9b8c4d3d8177dddd3f881cf81f3a6e10d116a6a77"
+      },
+      "kha": {
+        "file": "kha_sentences.tsv.bz2",
+        "size": 26777,
+        "sha256": "82f28cbb708453eb7600a59e753692d1fb4206135fa679b62a45c4cbbcd6cff2"
+      },
+      "mai": {
+        "file": "mai_sentences.tsv.bz2",
+        "size": 170,
+        "sha256": "0882b63b7916051f35c550771cfd3cf49fbb6432f858c0e434d3e5b1a54c61c9"
+      },
+      "mal": {
+        "file": "mal_sentences.tsv.bz2",
+        "size": 13518,
+        "sha256": "963324bfc52a9550033e269220b0da6bf6d39b81bab124c6968fec54f260b980"
+      },
+      "mar": {
+        "file": "mar_sentences.tsv.bz2",
+        "size": 886390,
+        "sha256": "6989ed31ebff86ecbf7bab8a2db91e2b485997da9c0a533e1acc2257da00f2e9"
+      },
+      "mni": {
+        "file": "mni_sentences.tsv.bz2",
+        "size": 390,
+        "sha256": "acf25c6247ea41daeff8139a3a18760dc165f12c27f80abd1335f91140b861fd"
+      },
+      "new": {
+        "file": "new_sentences.tsv.bz2",
+        "size": 338,
+        "sha256": "b676712a74807b08c50afff37482cd42a37740efbbec6d4b9a110cdfd1a7f657"
+      },
+      "njo": {
+        "file": "njo_sentences.tsv.bz2",
+        "size": 2388,
+        "sha256": "cf806bed708521d649d1b5b4aa64a219d391e405e8db07ed9ca9090684c044f9"
+      },
+      "npi": {
+        "file": "npi_sentences.tsv.bz2",
+        "size": 52179,
+        "sha256": "77b4a319813cb15207862469312e28449e4a207d3935aa577811642254457b5e"
+      },
+      "ori": {
+        "file": "ori_sentences.tsv.bz2",
+        "size": 4113,
+        "sha256": "20173b8b3f993915b7d7ab03108b0cb0f5e60be93fc3934089d5796d859e9a8c"
+      },
+      "pan": {
+        "file": "pan_sentences.tsv.bz2",
+        "size": 4061,
+        "sha256": "30673a1d9e9b07c9d4e27fbe54ce63bb1beeb716f90dab0687aa63f182cbc3c8"
+      },
+      "pnb": {
+        "file": "pnb_sentences.tsv.bz2",
+        "size": 1314,
+        "sha256": "4d462f07825d44db7352500c4d72e81c0059bd038bb69a9ba4383313895dfad5"
+      },
+      "san": {
+        "file": "san_sentences.tsv.bz2",
+        "size": 2776,
+        "sha256": "d3143768a711f707f2776bd0586acf8f2fed62d1ecde83707a3513763603c529"
+      },
+      "sat": {
+        "file": "sat_sentences.tsv.bz2",
+        "size": 57265,
+        "sha256": "cb391c99d149e0d60a0085110fd9f56755dce2f91d1ec595479f9348bc357aec"
+      },
+      "skr": {
+        "file": "skr_sentences.tsv.bz2",
+        "size": 2009,
+        "sha256": "d5cdd3fc0c37691803a3931cafcb24c64bfa0a44cc572eee240f518e75c63d6b"
+      },
+      "snd": {
+        "file": "snd_sentences.tsv.bz2",
+        "size": 242,
+        "sha256": "8c63a9d1f85cfe3f5b7f840e0186e80f36be3ad0992cac6030c16289b51ed25a"
+      },
+      "syl": {
+        "file": "syl_sentences.tsv.bz2",
+        "size": 390,
+        "sha256": "076ec987e6fe02e279e03c50c399ab1aa59f5d93aaea8f2cdf9547288d39796e"
+      },
+      "tam": {
+        "file": "tam_sentences.tsv.bz2",
+        "size": 8122,
+        "sha256": "7e806956dac93743e195790b5bceb864bb5390c5fdfbefb8e0257a06d9141e92"
+      },
+      "tel": {
+        "file": "tel_sentences.tsv.bz2",
+        "size": 5006,
+        "sha256": "7cfa1953b97586dd163421501a2a506b8cf620ccc0644d8ebc2608f5b689cd9f"
+      },
+      "urd": {
+        "file": "urd_sentences.tsv.bz2",
+        "size": 38788,
+        "sha256": "a3c527c10f3504e91f9d2da6ee4bb4c23af1f52334b296c4b45e83033daf2ef0"
+      }
+    }
+  },
+  "keyman_keyboards": {
+    "name": "Keyman keyboards",
+    "repository": "https://github.com/keymanapp/keyboards",
+    "revision": "a69e78be389caf9e6c3c7da60a06c60dfce77931",
+    "download": "https://raw.githubusercontent.com/keymanapp/keyboards/<revision>/<path>/<file in source/ or the keyboard root>, cached as <scratch>/keyman/<keyboard>/<file name>",
+    "keyboards": {
+      "sylheti_nagri": {
+        "path": "release/s/sylheti_nagri",
+        "version": "1.1.1",
+        "author": "Sylheti Translation and Research",
+        "license": "MIT",
+        "files": {
+          "sylheti_nagri.kmn": {
+            "size": 2957,
+            "sha256": "bbeb494b7e278677df921ef2a24469dd4c0a6621f14aee51d5d5b2cc7726008a"
+          },
+          "sylheti_nagri.keyman-touch-layout": {
+            "size": 14565,
+            "sha256": "95801ff7502bbe58503efc68b670eb5de337edbf393a4b20bfe540db0da45892"
+          },
+          "LICENSE.md": {
+            "size": 1103,
+            "sha256": "967284b05e166ea0cab69da3fc2c02de1bf7782f21f8b4b87727ee598b3bb913"
+          }
+        }
+      }
+    }
+  },
+  "wikipedia": {
+    "name": "Wikipedia article dumps (pages-articles)",
+    "repository": "https://dumps.wikimedia.org/",
+    "license": "CC-BY-SA-4.0",
+    "note": "Share-alike text: word lists counted from it are registry packs only, never bundled. Cached as <scratch>/wikipedia/<path>.",
+    "files": {
+      "syl": {
+        "wiki": "Sylheti Wikipedia",
+        "url": "https://dumps.wikimedia.org/sylwiki/20261201/sylwiki-20261201-pages-articles.xml.bz2",
+        "path": "sylwiki-20261201-pages-articles.xml.bz2",
+        "size": 2135816,
+        "sha256": "1481d1b5c53328817afab2916426ccffff5928778aa97db622e44e32637ceaba"
+      }
+    }
+  }
+}

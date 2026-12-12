@@ -9,8 +9,9 @@
 //! `{"op":"next","method":…,"previous":…,"limit":4}` -> next-word suggestions,
 //! `{"op":"known","method":…,"typed":…}` -> whether the method's word list has the word,
 //! `{"op":"candidates","method":…,"typed":…,"limit":8}` -> a phonetic style's candidates (texts),
-//! `{"op":"phonetic_correct","method":…,"typed":…}` -> a phonetic style's Space correction or null.
-//! Used by tools/eval-romanized.py and tools/eval-language-data.py.
+//! `{"op":"phonetic_correct","method":…,"typed":…}` -> a phonetic style's Space correction or null,
+//! `{"op":"convert","method":…,"typed":…}` -> what typing the text and Space commits.
+//! Used by tools/eval-romanized.py, tools/eval-language-data.py and tools/eval-phonetic-typing.py.
 
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -61,6 +62,7 @@ fn main() {
                 json!(store.candidates(&text("method"), &text("typed"), limit).into_iter().map(|c| c.text).collect::<Vec<_>>())
             }
             Some("phonetic_correct") => json!(store.phonetic_correction(&text("method"), &text("typed"))),
+            Some("convert") => json!(store.convert(&text("method"), &text("typed"))),
             Some("known") => {
                 let typed = text("typed").to_lowercase();
                 json!(store.latin_predictions(&text("method"), &typed, 1).first() == Some(&typed))

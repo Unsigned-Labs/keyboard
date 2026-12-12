@@ -39,7 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import romanized  # noqa: E402
-from packfiles import combined, default_packs, extra_packs, pinned, read_combined, update_pack  # noqa: E402
+from packfiles import combined, default_packs, extra_packs, pack_version, pinned, read_combined, update_pack  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data" / "romanized"
 CORPORA = Path(__file__).resolve().parent / "data" / "corpora" / "sources.json"
@@ -187,8 +187,10 @@ def main():
     licence = " AND ".join(dict.fromkeys(native_manifest["license"].split(" AND ") + ["CC-BY-4.0"]))
     source_note = native_manifest["attribution"].split(". Shared under", 1)[0].split(". Details", 1)[0]
     head = {
-        "format_version": 2, "id": pack_id, "kind": "dictionary", "version": "1.0.0",
-        "name": f"{name} (Latin) dictionary" + (f" ({native_manifest['name']})" if base else ""),
+        "format_version": 2, "id": pack_id, "kind": "dictionary", "version": pack_version(pack_id),
+        "name": f"{name} (Latin) dictionary" + (" (Wikipedia)" if base else ""),
+        "description": (f"Adds words from {name} Wikipedia, in English letters, to word suggestions." if base
+                        else f"{name} words in English letters for suggestions and autocorrect."),
         "language": args.tag, "script": "Latn", "license": licence,
         "attribution": (f"Romanized {name} spellings by Unsigned Labs, adapted from: {source_note}; and a spelling model "
                         "trained on AI4Bharat Aksharantar (Madhani et al., CC BY 4.0 / CC0). Details: PROVENANCE.md."),

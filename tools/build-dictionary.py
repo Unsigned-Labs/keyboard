@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import romanized  # noqa: E402
-from packfiles import combined, extra_packs, pinned, update_pack  # noqa: E402
+from packfiles import combined, extra_packs, pack_version, pinned, update_pack  # noqa: E402
 
 LOCKFILE = Path(__file__).resolve().parent / "data" / "corpora" / "sources.json"
 
@@ -154,8 +154,11 @@ def main():
     manifest_path = pack_dir / "pack.json"
     old = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     manifest_path.write_text(json.dumps({
-        "format_version": 2, "id": f"{base}.wikipedia", "kind": "dictionary", "version": "1.0.0",
-        "name": f"{lang['name']} dictionary (Wikipedia)", "language": args.tag, "script": lang["script"],
+        "format_version": 2, "id": f"{base}.wikipedia", "kind": "dictionary",
+        "version": pack_version(f"{base}.wikipedia"),
+        "name": f"{lang['name']} dictionary (Wikipedia)",
+        "description": f"Adds words from {lang['name']} Wikipedia to word suggestions.",
+        "language": args.tag, "script": lang["script"],
         "license": "CC-BY-SA-4.0",
         "attribution": (f"Word and word-pair counts from {lang['name']} Wikipedia ({entry['url']}), Wikipedia "
                         "contributors, CC BY-SA 4.0. Adds to the bundled list."),

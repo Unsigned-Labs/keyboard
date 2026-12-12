@@ -54,7 +54,7 @@
       "৯"
     ],
     "input": "direct",
-    "name": "অসমীয়া বৰ্ণমালা",
+    "name": "Assamese · Letters layout",
     "pages": [
       {
         "id": "main",
@@ -1098,7 +1098,7 @@
       "৯"
     ],
     "input": "direct",
-    "name": "বাংলা বর্ণমালা",
+    "name": "Bengali · Letters layout",
     "pages": [
       {
         "id": "main",
@@ -2168,7 +2168,7 @@
       "९"
     ],
     "input": "direct",
-    "name": "हिन्दी देवनागरी",
+    "name": "Hindi · Letters layout",
     "pages": [
       {
         "id": "main",

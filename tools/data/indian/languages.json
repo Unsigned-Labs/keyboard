@@ -1,0 +1,1406 @@
+{
+  "description": "The Indian languages we offer. tools/build-indian-packs.py builds the packs of every entry except bundled ones (as, bn, hi: hand-authored packs in default/, see tools/build-dictionary.py). tools/generate-android-languages.py lists, for the Android app, every entry without a script subtag whose language has a typing style in the pack sources. short_name: the name without its script; code_aliases: other ISO 639 codes for the language; search_aliases: other names people search for.",
+  "languages": [
+    {
+      "id": "as",
+      "language": "as",
+      "script": "Beng",
+      "name": "Assamese",
+      "native_name": "অসমীয়া",
+      "search_aliases": [
+        "asamiya",
+        "axomiya"
+      ],
+      "schedule8": true,
+      "bundled": true
+    },
+    {
+      "id": "bn",
+      "language": "bn",
+      "script": "Beng",
+      "name": "Bengali",
+      "native_name": "বাংলা",
+      "search_aliases": [
+        "bangla"
+      ],
+      "schedule8": true,
+      "bundled": true
+    },
+    {
+      "id": "brx",
+      "language": "brx",
+      "script": "Deva",
+      "name": "Bodo",
+      "native_name": "बड़ो",
+      "search_aliases": [
+        "boro"
+      ],
+      "letters": "Devanagari",
+      "example": {"typed": "khulumbay", "native": "खुलुमबाय", "chat": "khulumbai"},
+      "short_label": "बड़",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "brx-inscript2-deva.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "brx",
+      "tatoeba": "brx",
+      "tatoeba_script": "DEVANAGARI",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "doi",
+      "language": "doi",
+      "script": "Deva",
+      "name": "Dogri",
+      "native_name": "डोगरी",
+      "letters": "Devanagari",
+      "example": {
+        "typed": "namaste",
+        "native": "नमस्ते",
+        "chat": "namaste"
+      },
+      "short_label": "डो",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "doi-inscript2-deva.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "doi",
+      "emoji_locale": "doi",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "gu",
+      "language": "gu",
+      "script": "Gujr",
+      "name": "Gujarati",
+      "native_name": "ગુજરાતી",
+      "letters": "Gujarati",
+      "example": {"typed": "kem cho", "native": "કેમ છો", "chat": "kem cho"},
+      "short_label": "ગુ",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "gu-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Gujarati"
+      },
+      "aksharantar": "guj",
+      "tatoeba": "guj",
+      "tatoeba_script": "GUJARATI",
+      "emoji_locale": "gu",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "hi",
+      "language": "hi",
+      "script": "Deva",
+      "name": "Hindi",
+      "native_name": "हिन्दी",
+      "search_aliases": [
+        "devanagari",
+        "hindustani",
+        "hinglish"
+      ],
+      "schedule8": true,
+      "bundled": true
+    },
+    {
+      "id": "kn",
+      "language": "kn",
+      "script": "Knda",
+      "name": "Kannada",
+      "native_name": "ಕನ್ನಡ",
+      "letters": "Kannada",
+      "example": {"typed": "namaskara", "native": "ನಮಸ್ಕಾರ", "chat": "namaskara"},
+      "short_label": "ಕ",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "kn-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Kannada"
+      },
+      "aksharantar": "kan",
+      "tatoeba": "kan",
+      "tatoeba_script": "KANNADA",
+      "emoji_locale": "kn",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ks",
+      "language": "ks",
+      "script": "Arab",
+      "name": "Kashmiri",
+      "native_name": "کٲشُر",
+      "search_aliases": [
+        "koshur"
+      ],
+      "letters": "Kashmiri",
+      "example": {"typed": "salaam", "native": "سلام", "chat": "salaam"},
+      "short_label": "کش",
+      "full_stop": "۔",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "native",
+          "mim": "ks-kbd.mim",
+          "way": "Letters"
+        }
+      ],
+      "transliteration": {
+        "type": "arabic"
+      },
+      "aksharantar": "kas",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ks_deva",
+      "language": "ks-Deva",
+      "script": "Deva",
+      "name": "Kashmiri (Devanagari)",
+      "short_name": "Kashmiri",
+      "native_name": "कॉशुर",
+      "written": "Kashmiri in Devanagari",
+      "letters": "Devanagari",
+      "example": {
+        "typed": "namaste",
+        "native": "नमस्ते"
+      },
+      "short_label": "कॉ",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "ks-inscript2-deva.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      }
+    },
+    {
+      "id": "kok",
+      "language": "kok",
+      "script": "Deva",
+      "name": "Konkani",
+      "native_name": "कोंकणी",
+      "code_aliases": [
+        "gom"
+      ],
+      "letters": "Devanagari",
+      "example": {"typed": "konkani", "native": "कोंकणी", "chat": "namaskar"},
+      "short_label": "कों",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "kok-inscript2-deva.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "kok",
+      "tatoeba": "gom",
+      "tatoeba_script": "DEVANAGARI",
+      "emoji_locale": "kok",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mai",
+      "language": "mai",
+      "script": "Deva",
+      "name": "Maithili",
+      "native_name": "मैथिली",
+      "letters": "Devanagari",
+      "example": {"typed": "pranam", "native": "प्रणाम", "chat": "pranam"},
+      "short_label": "मै",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "mai-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "mai",
+      "tatoeba": "mai",
+      "tatoeba_script": "DEVANAGARI",
+      "emoji_locale": "mai",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ml",
+      "language": "ml",
+      "script": "Mlym",
+      "name": "Malayalam",
+      "native_name": "മലയാളം",
+      "letters": "Malayalam",
+      "example": {"typed": "namaskaram", "native": "നമസ്കാരം", "chat": "namaskaram"},
+      "short_label": "മ",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "ml-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Malayalam"
+      },
+      "aksharantar": "mal",
+      "tatoeba": "mal",
+      "tatoeba_script": "MALAYALAM",
+      "emoji_locale": "ml",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mni",
+      "language": "mni",
+      "script": "Mtei",
+      "name": "Manipuri (Meetei Mayek)",
+      "short_name": "Manipuri",
+      "native_name": "ꯃꯩꯇꯩꯂꯣꯟ",
+      "search_aliases": [
+        "meitei",
+        "meetei"
+      ],
+      "letters": "Meetei Mayek",
+      "example": {
+        "native": "ꯃꯩꯇꯩꯂꯣꯟ",
+        "chat": "khurumjari"
+      },
+      "short_label": "ꯃꯩ",
+      "full_stop": "꯫",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "mni-inscript2-mtei.mim",
+          "way": "InScript"
+        }
+      ],
+      "aksharantar": "mni",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mni_beng",
+      "language": "mni-Beng",
+      "script": "Beng",
+      "name": "Manipuri (Bengali)",
+      "short_name": "Manipuri",
+      "native_name": "মৈতৈলোন্",
+      "written": "Manipuri in Bengali script",
+      "letters": "Bengali",
+      "example": {"typed": "nupi", "native": "নুপি"},
+      "short_label": "মৈ",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "mni-inscript2-beng.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Bengali"
+      },
+      "emoji_locale": "mni"
+    },
+    {
+      "id": "mr",
+      "language": "mr",
+      "script": "Deva",
+      "name": "Marathi",
+      "native_name": "मराठी",
+      "letters": "Devanagari",
+      "example": {"typed": "namaskar", "native": "नमस्कार", "chat": "namaskar"},
+      "short_label": "म",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "mr-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "mar",
+      "tatoeba": "mar",
+      "tatoeba_script": "DEVANAGARI",
+      "emoji_locale": "mr",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ne",
+      "language": "ne",
+      "script": "Deva",
+      "name": "Nepali",
+      "native_name": "नेपाली",
+      "letters": "Devanagari",
+      "example": {
+        "typed": "namaste",
+        "native": "नमस्ते",
+        "chat": "namaste"
+      },
+      "short_label": "ने",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "ne-inscript2-deva.mim",
+          "way": "InScript"
+        },
+        {
+          "style": "native",
+          "mim": "ne-trad.mim",
+          "way": "Traditional",
+          "description": "The traditional Nepali typewriter layout.",
+          "layout_description": "Traditional Nepali typewriter keys adapted for touch."
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "nep",
+      "tatoeba": "npi",
+      "tatoeba_script": "DEVANAGARI",
+      "emoji_locale": "ne",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "or",
+      "language": "or",
+      "script": "Orya",
+      "name": "Odia",
+      "native_name": "ଓଡ଼ିଆ",
+      "code_aliases": [
+        "ory"
+      ],
+      "search_aliases": [
+        "oriya"
+      ],
+      "letters": "Odia",
+      "example": {"typed": "namaskar", "native": "ନମସ୍କାର", "chat": "namaskar"},
+      "short_label": "ଓ",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "or-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Oriya"
+      },
+      "aksharantar": "ori",
+      "tatoeba": "ori",
+      "tatoeba_script": "ORIYA",
+      "emoji_locale": "or",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pa",
+      "language": "pa",
+      "script": "Guru",
+      "name": "Punjabi",
+      "native_name": "ਪੰਜਾਬੀ",
+      "code_aliases": [
+        "pan"
+      ],
+      "search_aliases": [
+        "gurmukhi",
+        "panjabi"
+      ],
+      "letters": "Gurmukhi",
+      "example": {"typed": "sat sri akaal", "native": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ", "chat": "sat sri akal"},
+      "short_label": "ਪੰ",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "pa-inscript2-guru.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Gurmukhi"
+      },
+      "aksharantar": "pan",
+      "tatoeba": "pan",
+      "tatoeba_script": "GURMUKHI",
+      "emoji_locale": "pa",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "z",
+            "j"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pa_arab",
+      "language": "pa-Arab",
+      "script": "Arab",
+      "name": "Punjabi (Shahmukhi)",
+      "short_name": "Punjabi",
+      "native_name": "پنجابی",
+      "short_label": "پنج",
+      "full_stop": "۔",
+      "schedule8": false,
+      "emoji_locale": "pa-Arab"
+    },
+    {
+      "id": "sa",
+      "language": "sa",
+      "script": "Deva",
+      "name": "Sanskrit",
+      "native_name": "संस्कृतम्",
+      "written": "Sanskrit in Devanagari",
+      "letters": "Devanagari",
+      "example": {
+        "typed": "namaste",
+        "native": "नमस्ते",
+        "chat": "namaste"
+      },
+      "short_label": "सं",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "sa-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "aksharantar": "san",
+      "tatoeba": "san",
+      "tatoeba_script": "DEVANAGARI",
+      "emoji_locale": "sa",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sat",
+      "language": "sat",
+      "script": "Olck",
+      "name": "Santali",
+      "native_name": "ᱥᱟᱱᱛᱟᱲᱤ",
+      "search_aliases": [
+        "ol chiki",
+        "santhali"
+      ],
+      "letters": "Ol Chiki",
+      "example": {
+        "native": "ᱡᱚᱦᱟᱨ"
+      },
+      "short_label": "ᱥᱟ",
+      "full_stop": "᱾",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "sat-inscript2-olck.mim",
+          "way": "InScript"
+        }
+      ],
+      "tatoeba": "sat",
+      "tatoeba_script": "OL",
+      "emoji_locale": "sat"
+    },
+    {
+      "id": "sat_deva",
+      "language": "sat-Deva",
+      "script": "Deva",
+      "name": "Santali (Devanagari)",
+      "short_name": "Santali",
+      "native_name": "संताली",
+      "written": "Santali in Devanagari",
+      "letters": "Devanagari",
+      "example": {"typed": "johaar", "native": "जोहार"},
+      "short_label": "संत",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "sat-inscript2-deva.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      }
+    },
+    {
+      "id": "sd",
+      "language": "sd",
+      "script": "Arab",
+      "name": "Sindhi",
+      "native_name": "سنڌي",
+      "example": {"typed": "salaam", "native": "سلام", "chat": "salaam"},
+      "short_label": "سن",
+      "full_stop": "۔",
+      "schedule8": true,
+      "transliteration": {
+        "type": "arabic"
+      },
+      "aksharantar": "sid",
+      "tatoeba": "snd",
+      "tatoeba_script": "ARABIC",
+      "emoji_locale": "sd",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sd_deva",
+      "language": "sd-Deva",
+      "script": "Deva",
+      "name": "Sindhi (Devanagari)",
+      "short_name": "Sindhi",
+      "native_name": "सिन्धी",
+      "written": "Sindhi in Devanagari",
+      "letters": "Devanagari",
+      "example": {
+        "typed": "namaste",
+        "native": "नमस्ते"
+      },
+      "short_label": "सिं",
+      "full_stop": "।",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "sd-inscript2-deva.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      }
+    },
+    {
+      "id": "ta",
+      "language": "ta",
+      "script": "Taml",
+      "name": "Tamil",
+      "native_name": "தமிழ்",
+      "letters": "Tamil",
+      "example": {"typed": "amma appa", "native": "அம்மா அப்பா", "chat": "vanakkam"},
+      "short_label": "த",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "ta-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Tamil"
+      },
+      "aksharantar": "tam",
+      "tatoeba": "tam",
+      "tatoeba_script": "TAMIL",
+      "emoji_locale": "ta",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "zh",
+            "l"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "te",
+      "language": "te",
+      "script": "Telu",
+      "name": "Telugu",
+      "native_name": "తెలుగు",
+      "letters": "Telugu",
+      "example": {"typed": "bagunnara", "native": "బాగున్నారా", "chat": "namaskaram"},
+      "short_label": "తె",
+      "full_stop": ".",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "inscript",
+          "mim": "te-inscript2.mim",
+          "way": "InScript"
+        }
+      ],
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Telugu"
+      },
+      "aksharantar": "tel",
+      "tatoeba": "tel",
+      "tatoeba_script": "TELUGU",
+      "emoji_locale": "te",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ur",
+      "language": "ur",
+      "script": "Arab",
+      "name": "Urdu",
+      "native_name": "اردو",
+      "letters": "Urdu",
+      "example": {"typed": "salam", "native": "سلام", "chat": "salaam"},
+      "short_label": "ار",
+      "full_stop": "۔",
+      "schedule8": true,
+      "layouts": [
+        {
+          "style": "native",
+          "mim": "ur-phonetic.mim",
+          "way": "Letters",
+          "description": "Urdu letters on the keys, placed by their sound in English.",
+          "layout_description": "Urdu letters placed by their sound in English, adapted for touch."
+        }
+      ],
+      "transliteration": {
+        "type": "urdu"
+      },
+      "aksharantar": "urd",
+      "tatoeba": "urd",
+      "tatoeba_script": "ARABIC",
+      "emoji_locale": "ur",
+      "spelling_key": {
+        "collapse_repeats": true,
+        "rules": [
+          [
+            "ee",
+            "i"
+          ],
+          [
+            "oo",
+            "u"
+          ],
+          [
+            "ph",
+            "f"
+          ],
+          [
+            "q",
+            "k"
+          ],
+          [
+            "w",
+            "v"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "awa",
+      "language": "awa",
+      "script": "Deva",
+      "name": "Awadhi",
+      "native_name": "अवधी",
+      "example": {"typed": "raam raam", "native": "राम राम"},
+      "short_label": "अव",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "tatoeba": "awa",
+      "tatoeba_script": "DEVANAGARI"
+    },
+    {
+      "id": "bgc",
+      "language": "bgc",
+      "script": "Deva",
+      "name": "Haryanvi",
+      "native_name": "हरियाणवी",
+      "example": {"typed": "raam raam", "native": "राम राम"},
+      "short_label": "हर",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      }
+    },
+    {
+      "id": "bho",
+      "language": "bho",
+      "script": "Deva",
+      "name": "Bhojpuri",
+      "native_name": "भोजपुरी",
+      "example": {"typed": "raam raam", "native": "राम राम"},
+      "short_label": "भो",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "tatoeba": "bho",
+      "tatoeba_script": "DEVANAGARI"
+    },
+    {
+      "id": "bo",
+      "language": "bo",
+      "script": "Tibt",
+      "name": "Tibetan",
+      "native_name": "བོད་སྐད",
+      "search_aliases": [
+        "bhoti"
+      ],
+      "letters": "Tibetan",
+      "example": {
+        "native": "བཀྲ་ཤིས་བདེ་ལེགས"
+      },
+      "short_label": "བོ",
+      "full_stop": "།",
+      "schedule8": false,
+      "layouts": [
+        {
+          "style": "native",
+          "mim": "bo-tcrc.mim",
+          "way": "Letters"
+        }
+      ],
+      "tatoeba": "bod",
+      "tatoeba_script": "TIBETAN"
+    },
+    {
+      "id": "ccp",
+      "language": "ccp",
+      "script": "Cakm",
+      "name": "Chakma",
+      "native_name": "𑄌𑄋𑄴𑄟𑄳𑄦",
+      "short_label": "𑄌",
+      "full_stop": "𑅂",
+      "schedule8": false,
+      "emoji_locale": "ccp"
+    },
+    {
+      "id": "gbm",
+      "language": "gbm",
+      "script": "Deva",
+      "name": "Garhwali",
+      "native_name": "गढ़वळि",
+      "example": {"typed": "raam raam", "native": "राम राम"},
+      "short_label": "ग",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "tatoeba": "gbm",
+      "tatoeba_script": "DEVANAGARI"
+    },
+    {
+      "id": "hi_latn",
+      "language": "hi-Latn",
+      "script": "Latn",
+      "name": "Hinglish",
+      "native_name": "Hinglish",
+      "short_label": "HI",
+      "schedule8": false,
+      "emoji_locale": "hi-Latn"
+    },
+    {
+      "id": "hoc",
+      "language": "hoc",
+      "script": "Latn",
+      "name": "Ho",
+      "native_name": "Ho",
+      "example": {
+        "chat": "johar"
+      },
+      "short_label": "HO",
+      "full_stop": ".",
+      "schedule8": false,
+      "tatoeba": "hoc",
+      "tatoeba_script": "LATIN",
+      "latin_native": true
+    },
+    {
+      "id": "kha",
+      "language": "kha",
+      "script": "Latn",
+      "name": "Khasi",
+      "native_name": "Khasi",
+      "example": {
+        "chat": "kumno phi long"
+      },
+      "short_label": "KH",
+      "full_stop": ".",
+      "schedule8": false,
+      "tatoeba": "kha",
+      "tatoeba_script": "LATIN",
+      "latin_native": true
+    },
+    {
+      "id": "new",
+      "language": "new",
+      "script": "Deva",
+      "name": "Newari",
+      "native_name": "नेपाल भाषा",
+      "search_aliases": [
+        "nepal bhasa",
+        "newar"
+      ],
+      "example": {"typed": "jwajalapaa", "native": "ज्वजलपा"},
+      "short_label": "नेव",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      },
+      "tatoeba": "new",
+      "tatoeba_script": "DEVANAGARI"
+    },
+    {
+      "id": "njo",
+      "language": "njo",
+      "script": "Latn",
+      "name": "Ao Naga",
+      "native_name": "Ao",
+      "example": {
+        "chat": "Na kongi aoer?"
+      },
+      "short_label": "AO",
+      "full_stop": ".",
+      "schedule8": false,
+      "tatoeba": "njo",
+      "tatoeba_script": "LATIN",
+      "latin_native": true
+    },
+    {
+      "id": "pnb",
+      "language": "pnb",
+      "script": "Arab",
+      "name": "Western Punjabi",
+      "native_name": "پنجابی",
+      "search_aliases": [
+        "shahmukhi",
+        "lahnda"
+      ],
+      "written": "Shahmukhi script",
+      "example": {"typed": "salam", "native": "سلام"},
+      "short_label": "پ",
+      "full_stop": "۔",
+      "schedule8": false,
+      "transliteration": {
+        "type": "urdu"
+      },
+      "tatoeba": "pnb",
+      "tatoeba_script": "ARABIC"
+    },
+    {
+      "id": "raj",
+      "language": "raj",
+      "script": "Deva",
+      "name": "Rajasthani",
+      "native_name": "राजस्थानी",
+      "search_aliases": [
+        "marwari"
+      ],
+      "example": {"typed": "raam raam", "native": "राम राम"},
+      "short_label": "रा",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      }
+    },
+    {
+      "id": "skr",
+      "language": "skr",
+      "script": "Arab",
+      "name": "Saraiki",
+      "native_name": "سرائیکی",
+      "search_aliases": [
+        "siraiki"
+      ],
+      "example": {"typed": "salaam", "native": "سلام"},
+      "short_label": "سر",
+      "full_stop": "۔",
+      "schedule8": false,
+      "transliteration": {
+        "type": "urdu"
+      },
+      "tatoeba": "skr",
+      "tatoeba_script": "ARABIC"
+    },
+    {
+      "id": "syl",
+      "language": "syl",
+      "script": "Sylo",
+      "name": "Sylheti",
+      "native_name": "ꠍꠤꠟꠐꠤ",
+      "search_aliases": [
+        "syloti nagri"
+      ],
+      "letters": "Syloti Nagri",
+      "example": {
+        "native": "ꠍꠤꠟꠐꠤ"
+      },
+      "short_label": "ꠍꠤ",
+      "full_stop": "।",
+      "schedule8": false,
+      "tatoeba": "syl",
+      "tatoeba_script": "SYLOTI",
+      "wikipedia": "syl",
+      "layouts": [
+        {
+          "style": "native",
+          "keyman": "sylheti_nagri",
+          "way": "Letters",
+          "description": "Syloti Nagri letters right on the keys, in alphabetical order.",
+          "layout_description": "Syloti Nagri letters in alphabetical order, from the Keyman SYL keyboard."
+        }
+      ]
+    },
+    {
+      "id": "xnr",
+      "language": "xnr",
+      "script": "Deva",
+      "name": "Kangri",
+      "native_name": "कांगड़ी",
+      "example": {
+        "typed": "namaste",
+        "native": "नमस्ते"
+      },
+      "short_label": "कां",
+      "full_stop": "।",
+      "schedule8": false,
+      "transliteration": {
+        "type": "indic",
+        "cldr_script": "Devanagari"
+      }
+    }
+  ]
+}

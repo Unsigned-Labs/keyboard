@@ -111,6 +111,10 @@ Android (Gradle `copyPacks`), the web app (`scripts/copy-assets.mjs` in `pnpm de
 
 Builds that cannot see a local directory (CI) use a reproducible archive of it: `tools/archive-pack-sources.sh <pack sources> <out.tar.gz>` prints its SHA-256; put the file at a URL of your choice and `tools/fetch-pack-sources.sh <url> <sha256> <dir>` downloads, verifies and unpacks it. The workflows read that URL and hash from the repository variables `UNSIGNED_PACK_SOURCES_URL` and `UNSIGNED_PACK_SOURCES_SHA256` (the Android workflow also takes them as inputs); without them they stop at "Fetch pack sources". No hosting location is configured yet.
 
+### Versions
+
+Every pack's version is recorded in one place, `tools/data/pack-versions.json` (`default` for packs not listed). The generators and `packfiles.update_pack` write it into each `pack.json` they produce, and hand-authored manifests carry it too; `sources_test_pack_versions.py` checks that every pack in the pack sources matches. When a pack's content changes after it was released in an app or published to a registry, raise its entry (a patch version for data fixes) together with the change, so installed copies are offered the update. `requires` ranges change only when a dependant needs the newer content (`^1.0.0` already accepts `1.0.1`). Translation and voice models keep their own versions in their `models.json`.
+
 ### Tests
 
 Unit tests use the synthetic packs in `fixtures/packs` (`org.example.*`: a few Latin keys, a five-consonant toy scheme, made-up word lists; not language data). Tests that pin real typing output need the real packs and are kept apart, so CI can run them whenever the pack sources are available:

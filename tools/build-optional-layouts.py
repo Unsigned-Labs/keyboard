@@ -14,7 +14,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from packfiles import default_packs, extra_packs  # noqa: E402
+from packfiles import default_packs, extra_packs, pack_version  # noqa: E402
+import style_names  # noqa: E402
 REVISION = 'ea13b5a7b3e5e66f98814435fedf74cc3723f247'
 NS = 'https://schemas.unicode.org/cldr/49/keyboard3'
 ROWS = ['1234567890-=', 'qwertyuiop[]\\', "asdfghjkl;'", 'zxcvbnm,./']
@@ -53,6 +54,10 @@ def read_map(source):
     return result
 
 
+def latin(output):
+    return output.isascii() and output.isalpha()
+
+
 def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
@@ -62,8 +67,36 @@ def files(directory):
             for p in sorted(directory.iterdir()) if p.is_file() and p.name != 'pack.json']
 
 
-def generate(tag, style, display):
+def word_suggestions(tag):
+    """The `requires` entry and `input_method.dictionary` of a touch layout style: the word list
+    the bundled native way to type of the language reads (its manifest decides), as optional."""
+    native = json.loads((default_packs() / f'in.unsigned.input.{tag}.native/pack.json').read_text())
+    dictionary = native['input_method']['dictionary']
+    entry = next(r for r in native['requires'] if r['id'] == dictionary)
+    return {'id': dictionary, 'version': entry['version'], 'optional': True}, {'dictionary': dictionary}
+
+
+def method_manifest(pack_id, layout_id, tag, script, style_name, description, attribution, short_label, example):
+    """An input method pack for a touch layout, with the language's word suggestions."""
+    words, im = word_suggestions(tag)
+    return {
+        'format_version': 2, 'id': pack_id, 'kind': 'input_method', 'version': pack_version(pack_id),
+        'name': style_name, 'description': description, 'language': tag, 'script': script, 'license': 'MIT',
+        'attribution': attribution, 'engine': {'abi': 1},
+        'requires': [{'id': layout_id, 'version': '^1.0.0'}, words],
+        'input_method': {'name': style_name, 'short_label': short_label, 'layout': layout_id, 'full_stop': '।',
+                         **im, 'example': {'output': example}}}
+
+
+def names(tag, way):
+    """(style name, layout name) by the convention in tools/style_names.py."""
+    language = style_names.language_names()[tag]
+    return style_names.style_name(language, way), style_names.layout_name(language, way)
+
+
+def generate(tag, style, way, description, layout_description, example):
     suffix = f'{tag}.{style}'
+    style_name, display = names(tag, way)
     directory = extra_packs() / f'in.unsigned.layout.{suffix}'
     (directory / 'PROVENANCE.md').write_bytes((ROOT / 'docs/native-layouts.md').read_bytes())
     mapping = read_map((directory / 'source.mim').read_text())
@@ -105,7 +138,17 @@ def generate(tag, style, display):
             for column, char in enumerate(row):
                 lookup = SHIFT[char] if layer_id == 'shift' else ('G-' + char if layer_id == 'altgr' else char)
                 used.add(lookup)
-                output = mapping.get(lookup, mapping.get(char, char) if layer_id == 'altgr' else lookup)
+                # A letter key the source maps in one case types that output on both base and
+                # Shift; a letter key it maps in neither is left out, never typing Latin.
+                if char.isalpha():
+                    fallbacks = {'base': [SHIFT[char]], 'shift': [char], 'altgr': [char]}[layer_id]
+                else:
+                    fallbacks = [char] if layer_id == 'altgr' else []
+                default = char if layer_id == 'altgr' else lookup
+                output = next((mapping[k] for k in [lookup, *fallbacks] if k in mapping and not latin(mapping[k])), default)
+                if latin(output):
+                    assert 'G-' + SHIFT[char] not in mapping, f'AltGr+Shift {char} has no AltGr key'
+                    continue
                 key_id = f'{layer_id}-{row_index}-{column}'
                 attrs = {'output': output}
                 if special and lookup == 'd':
@@ -133,19 +176,16 @@ def generate(tag, style, display):
         ('globe', 'next_input_method', '🌐'), ('symbols', 'symbols', '?123')]}
     write_json(directory / 'pack.json', {
         'format_version': 2, 'id': f'in.unsigned.layout.{suffix}', 'kind': 'keyboard_layout',
-        'version': '1.0.0', 'name': display, 'language': tag,
+        'version': pack_version(f'in.unsigned.layout.{suffix}'), 'name': display, 'description': layout_description, 'language': tag,
         'script': 'Deva' if tag == 'hi' else 'Beng', 'license': 'LGPL-2.1-or-later',
         'attribution': f'm17n-db {REVISION}; original copyright and LGPL notice in source.mim; touch adaptation by Unsigned Labs. See COPYING and PROVENANCE.md.',
         'engine': {'abi': 1}, 'files': files(directory),
         'layout': {'input': 'direct', 'role': 'letters', 'frame': frame}})
     method = extra_packs() / f'in.unsigned.input.{suffix}'
     method.mkdir(exist_ok=True)
-    write_json(method / 'pack.json', {
-        'format_version': 2, 'id': f'in.unsigned.input.{suffix}', 'kind': 'input_method',
-        'version': '1.0.0', 'name': display, 'language': tag,
-        'script': 'Deva' if tag == 'hi' else 'Beng', 'license': 'MIT', 'attribution': 'Unsigned Labs; layout data has its own LGPL-2.1-or-later licence.',
-        'engine': {'abi': 1}, 'requires': [{'id': f'in.unsigned.layout.{suffix}', 'version': '^1.0.0'}],
-        'input_method': {'name': display, 'short_label': tag.upper(), 'layout': f'in.unsigned.layout.{suffix}', 'full_stop': '।'}})
+    write_json(method / 'pack.json', method_manifest(
+        f'in.unsigned.input.{suffix}', f'in.unsigned.layout.{suffix}', tag, 'Deva' if tag == 'hi' else 'Beng',
+        style_name, description, 'Unsigned Labs; layout data has its own LGPL-2.1-or-later licence.', tag.upper(), example))
 
 
 def generate_compact():
@@ -154,7 +194,8 @@ def generate_compact():
     root = ET.parse(source).getroot()
     ns = {'k': NS}
     ET.register_namespace('', NS)
-    root.find('k:info', ns).set('name', 'Hindi compact (Unsigned 8-column)')
+    style_name, display = names('hi', 'Compact')
+    root.find('k:info', ns).set('name', display)
     displays = root.find('k:displays', ns)
     keys = root.find('k:keys', ns)
     # Reuse the existing original MIT outputs/composition. Only arrangement and
@@ -184,24 +225,27 @@ def generate_compact():
     with (directory / 'layout.xml').open('a') as stream:
         stream.write('\n')
     provenance = directory / 'PROVENANCE.md'
-    provenance.write_text('''# Hindi compact (Unsigned 8-column)\n\nOriginal Unsigned Labs MIT touch arrangement, not InScript, a desktop layout,\nor a claimed national standard. Outputs, long presses and consonant-vowel\ncomposition reuse this repository's original MIT Hindi varnamala pack.\n\nBase rows (left to right):\n\n- क ख ग घ ङ च छ ज\n- झ ञ ट ठ ड ढ ण त\n- थ द ध न प फ ब भ\n- म य र ल व श ष स\n\nVowels/signs page:\n\n- अ आ इ ई उ ऊ ऋ ए\n- ऐ ओ औ ऍ ऑ ह ऽ ₹\n- ँ ं ः ़ ा ि ी ु\n- ू ृ े ै ो ौ ॅ ॉ\n\nEach page ends with its opposite-page key, globe, explicit virama, Space,\ndanda (long-press punctuation), Delete, Enter. Independent vowel keys emit\nthe corresponding vowel sign immediately after a consonant, as in the\noriginal pack; long-press exposes explicit signs. The system symbols page\nprovides digits and punctuation. No Shift layer and no hidden desktop\ndead-key rules. Eight character columns instead of ten trades page switching\nfor larger targets. No unlicensed third-party arrangement was used.\n\nRegenerate with tools/build-optional-layouts.py.\n''')
+    provenance.write_text(f'# {display}\n\n' + '''Original Unsigned Labs MIT touch arrangement, not InScript, a desktop layout,\nor a claimed national standard. Outputs, long presses and consonant-vowel\ncomposition reuse this repository's original MIT Hindi varnamala pack.\n\nBase rows (left to right):\n\n- क ख ग घ ङ च छ ज\n- झ ञ ट ठ ड ढ ण त\n- थ द ध न प फ ब भ\n- म य र ल व श ष स\n\nVowels/signs page:\n\n- अ आ इ ई उ ऊ ऋ ए\n- ऐ ओ औ ऍ ऑ ह ऽ ₹\n- ँ ं ः ़ ा ि ी ु\n- ू ृ े ै ो ौ ॅ ॉ\n\nEach page ends with its opposite-page key, globe, explicit virama, Space,\ndanda (long-press punctuation), Delete, Enter. Independent vowel keys emit\nthe corresponding vowel sign immediately after a consonant, as in the\noriginal pack; long-press exposes explicit signs. The system symbols page\nprovides digits and punctuation. No Shift layer and no hidden desktop\ndead-key rules. Eight character columns instead of ten trades page switching\nfor larger targets. No unlicensed third-party arrangement was used.\n\nRegenerate with tools/build-optional-layouts.py.\n''')
     manifest = json.loads((default_packs() / 'in.unsigned.layout.hi.native/pack.json').read_text())
-    manifest.update(id='in.unsigned.layout.hi.compact', name='Hindi compact (Unsigned 8-column)', files=files(directory))
+    manifest.update(id='in.unsigned.layout.hi.compact', version=pack_version('in.unsigned.layout.hi.compact'),
+                    name=display, description='Devanagari letters on bigger keys, eight to a row.', files=files(directory))
     write_json(directory / 'pack.json', manifest)
     method = extra_packs() / 'in.unsigned.input.hi.compact'
     method.mkdir(exist_ok=True)
-    write_json(method / 'pack.json', {
-        'format_version': 2, 'id': 'in.unsigned.input.hi.compact', 'kind': 'input_method',
-        'version': '1.0.0', 'name': manifest['name'], 'language': 'hi', 'script': 'Deva',
-        'license': 'MIT', 'attribution': 'Unsigned Labs', 'engine': {'abi': 1},
-        'requires': [{'id': manifest['id'], 'version': '^1.0.0'}],
-        'input_method': {'name': manifest['name'], 'short_label': 'HI', 'layout': manifest['id'], 'full_stop': '।'}})
+    write_json(method / 'pack.json', method_manifest(
+        'in.unsigned.input.hi.compact', manifest['id'], 'hi', 'Deva', style_name,
+        'Devanagari letters on bigger keys, eight to a row.', 'Unsigned Labs', 'HI', 'नमस्ते'))
 
 
 if __name__ == '__main__':
     generate_compact()
-    for args in [('as', 'inscript', 'Assamese InScript (m17n touch)'),
-                 ('bn', 'inscript', 'Bangla InScript (m17n touch)'),
-                 ('hi', 'inscript', 'Hindi InScript (m17n touch)'),
-                 ('bn', 'probhat', 'Bangla Probhat (m17n touch)')]:
+    inscript = 'The standard Indian typing layout, as on desktop keyboards.'
+    for args in [('as', 'inscript', 'InScript', inscript,
+                  'Assamese InScript keys adapted for touch.', 'নমস্কাৰ'),
+                 ('bn', 'inscript', 'InScript', inscript,
+                  'Bangla InScript keys adapted for touch.', 'নমস্কার'),
+                 ('hi', 'inscript', 'InScript', inscript,
+                  'Hindi InScript keys adapted for touch.', 'नमस्ते'),
+                 ('bn', 'probhat', 'Probhat', 'The Probhat layout from Bangla desktop keyboards.',
+                  'Bangla Probhat keys adapted for touch.', 'নমস্কার')]:
         generate(*args)

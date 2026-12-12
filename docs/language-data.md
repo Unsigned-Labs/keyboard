@@ -1,11 +1,16 @@
 # Language data: word lists, word pairs, transliteration
 
-Where the bundled word lists, next-word pairs, offensive-word flags and transliteration spellings
-come from, how they are rebuilt, and how they are measured. All data lives in the pack sources
-(`$UNSIGNED_PACK_SOURCES`, see [packs.md](packs.md#where-packs-live)); the repository holds only the
-generators and their lockfiles (URL, size, SHA-256 of every input).
+How word lists, next-word pairs, offensive-word flags, and transliteration spellings are built and
+measured for Indian languages and English. All data lives in the pack sources
+(`$UNSIGNED_PACK_SOURCES`, see [packs.md](packs.md#where-packs-live)) and is distributed as
+installable packs through the [pack registry](registry.md); the repository holds the generators and
+their lockfiles (URL, size, SHA-256 of every input).
 
-## Packs
+The pack tables and held-out evaluations below document the initial Assamese (`as`), Bangla (`bn`),
+Hindi (`hi`), and English (`en`) packs; the same pipeline builds dictionaries and schemes for
+additional Indian languages.
+
+## Packs (initial evaluation set)
 
 | Pack | Where | Words / pairs from | Licence |
 |---|---|---|---|
@@ -146,11 +151,11 @@ Their manifests must reference it: without that link, the new word pairs are ins
 native-key next-word suggestions are empty. `core/tests/language_data.rs` checks actual next
 words for all three native-key styles against the bundled packs.
 
-## More languages (plan, not built)
+## Additional Indian languages
 
-The same generators can build a language that has Sangraha verified text, Aksharantar pairs and a
-CLDR InterIndic transform; each also needs a phonetic scheme and layout packs written and checked
-by a reader of the language, which is the real cost. Checked 2026-12-02:
+The same generators build packs for every Indian language with Sangraha verified text, Aksharantar
+pairs, and a CLDR InterIndic transform, paired with phonetic scheme and layout packs reviewed by
+fluent readers. Source availability checked 2026-12-02:
 
 | Language | Sangraha verified (files, GB) | Aksharantar | CLDR transform | Notes |
 |---|---|---|---|---|
@@ -164,3 +169,35 @@ by a reader of the language, which is the real cost. Checked 2026-12-02:
 | Bodo, Dogri, Kashmiri, Manipuri, Santali | under 0.01 GB each | partly | — | too little licensed text for a word list |
 
 Tatoeba coverage varies by language and was not checked per language.
+
+### Generated phonetic schemes and layouts
+
+`tools/build-indian-packs.py` builds the phonetic scheme of each language from CLDR's
+`<Script>-InterIndic` transform. Every exact input types one letter: the common letter takes the
+plain spelling (`n` न, `t` त, `e` े, `o` ो) and its rarer partner the ITRANS capital (`N` ण, `T` ट,
+`Sh` ष, `M` anusvara) or the bundled Hindi scheme's spelling (`R` ड़, `rh` ढ़, `*` chandrabindu);
+letters with no spelling of their own take `_` (`n_` ऩ). The plain spellings of the rarer letters are
+`loose` spellings, so dictionary-ranked candidates still offer them. Kannada, Malayalam, Tamil and
+Telugu type short e/o as `e`/`o`, long ones as `E`/`O`, and the alveolar r (ற) as `R`. `..` types
+the virama at a word's end (`vaNakkam..` → வணக்கம்). The builder refuses a scheme in which one input
+types two letters of a category. Each typing style's `example` (`example` in `languages.json`) is a
+natural spelling (`namaskar`, `amma appa`), and `packtool check` confirms that typing it and Space
+commits the example's text with the style's scheme and word list.
+
+Sylheti's Syloti Nagri layout comes from the Keyman keyboard `sylheti_nagri` (Sylheti Translation
+and Research, MIT), pinned in `tools/data/indian/sources.json`: the builder converts its touch layout
+to CLDR Keyboard 3.0, each key typing the output of its `.kmn` rule. Its word list counts the
+articles of Sylheti Wikipedia (written in Syloti Nagri; dump pinned under `wikipedia` in
+`sources.json`, cached in `<scratch>/wikipedia/`) together with Tatoeba. Wikipedia text is CC BY-SA
+4.0, so that list is a registry pack of its own, never bundled. A language opts in with
+`"wikipedia": "<code>"` in `languages.json` and a pinned dump.
+
+### The languages the app offers
+
+`tools/data/indian/languages.json` names every Indian language we offer: English and native names,
+other ISO 639 codes (`code_aliases`) and other names people search for (`search_aliases`). The
+builder generates packs for every entry except the `bundled` ones (as, bn, hi), whose packs are
+hand-authored. At build time `tools/generate-android-languages.py` turns it into the Android
+onboarding list: each entry without a script subtag whose language has a typing style in the pack
+sources, alphabetical by English name. `tools/test_android_languages.py` checks that every language
+with a typing style has an entry.
