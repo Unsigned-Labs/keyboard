@@ -1,5 +1,5 @@
 {
-  "description": "The Indian languages we offer. tools/build-indian-packs.py builds the packs of every entry except bundled ones (as, bn, hi: hand-authored packs in default/, see tools/build-dictionary.py). tools/generate-android-languages.py lists, for the Android app, every entry without a script subtag whose language has a typing style in the pack sources. short_name: the name without its script; code_aliases: other ISO 639 codes for the language; search_aliases: other names people search for.",
+  "description": "The Indian languages we offer. tools/build-indian-packs.py builds the packs of every entry except bundled ones (as, bn, hi: hand-authored packs in default/, see tools/build-dictionary.py). tools/generate-android-languages.py lists, for the Android app, every entry without a script subtag whose language has a typing style: an entry that is bundled or declares layouts, a transliteration or latin_native. short_name: the name without its script; code_aliases: other ISO 639 codes for the language; search_aliases: other names people search for.",
   "languages": [
     {
       "id": "as",

@@ -198,6 +198,8 @@ articles of Sylheti Wikipedia (written in Syloti Nagri; dump pinned under `wikip
 other ISO 639 codes (`code_aliases`) and other names people search for (`search_aliases`). The
 builder generates packs for every entry except the `bundled` ones (as, bn, hi), whose packs are
 hand-authored. At build time `tools/generate-android-languages.py` turns it into the Android
-onboarding list: each entry without a script subtag whose language has a typing style in the pack
-sources, alphabetical by English name. `tools/test_android_languages.py` checks that every language
-with a typing style has an entry.
+onboarding list: each entry without a script subtag whose language has a typing style, alphabetical
+by English name. An entry has typing styles when it is `bundled` or declares `layouts`, a
+`transliteration` or `latin_native`; the build needs no pack sources for it.
+`tools/sources_test_android_languages.py` checks that the list matches the typing styles in the pack
+sources.

@@ -103,6 +103,7 @@ android {
             jniLibs.srcDirs = ['src/main/jniLibs']
             assets.srcDirs += "$buildDir/generated/packAssets"
             res.srcDirs += "$buildDir/generated/subtypeResources"
+            java.srcDirs += "$buildDir/generated/indianLanguages"
         }
     }
 }
@@ -134,6 +135,15 @@ def generateSubtypes = tasks.register('generateSubtypes', Exec) {
     commandLine 'python3', 'tools/generate-android-subtypes.py',
         "$buildDir/generated/packAssets/packs", "$buildDir/generated/subtypeResources"
 }
+// The Indian languages onboarding offers: tools/data/indian/languages.json entries with a typing style.
+def generateIndianLanguages = tasks.register('generateIndianLanguages', Exec) {
+    workingDir "${rootDir}/../.."
+    inputs.file "${rootDir}/../../tools/data/indian/languages.json"
+    inputs.file "${rootDir}/../../tools/generate-android-languages.py"
+    outputs.dir "$buildDir/generated/indianLanguages"
+    environment 'PYTHONDONTWRITEBYTECODE', '1'
+    commandLine 'python3', 'tools/generate-android-languages.py', "$buildDir/generated/indianLanguages"
+}
 // The Rust engine (libtransliterator.so) for every ABI, rebuilt from source whenever the engine,
 // the pack format or the JNI bindings change, so an APK never ships an engine older than its packs.
 def repoRoot = "${rootDir}/../.."
@@ -151,7 +161,7 @@ def buildJniLibs = tasks.register('buildJniLibs', Exec) {
     doFirst { environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath }
     commandLine './build.sh'
 }
-tasks.named('preBuild') { dependsOn generateSubtypes, buildJniLibs }
+tasks.named('preBuild') { dependsOn generateSubtypes, generateIndianLanguages, buildJniLibs }
 tasks.matching { it.name ==~ /merge\w*JniLibFolders/ }.configureEach { dependsOn buildJniLibs }
 
 dependencies {
