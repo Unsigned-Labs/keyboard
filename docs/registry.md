@@ -126,6 +126,10 @@ curl 'http://127.0.0.1:8765/v1/updates/in.unsigned.theme.plum?version=1.0.0'
 curl -H 'Content-Type: application/json' -d '{"resources":[{"id":"in.unsigned.theme.plum","version":"1.0.0"},{"id":"org.example.unknown","version":"1.0.0"}]}' http://127.0.0.1:8765/v1/updates
 ```
 
+To try a local registry in the Android app, use `tools/local-registry.sh`
+([Test a local registry on a device or emulator](#test-a-local-registry-on-a-device-or-emulator)):
+it builds and serves the static catalog the app reads.
+
 ## HTTP contract
 
 Interactive OpenAPI is at `/docs`, machine-readable schema at `/openapi.json` (generated from
@@ -182,6 +186,8 @@ cd apps/android
 ./gradlew -PregistryTestUrl=http://127.0.0.1:8765 :app:assembleDebug
 ```
 
+That debug build reads the local registry's `catalog.json` without a signature (see
+[Test a local registry on a device or emulator](#test-a-local-registry-on-a-device-or-emulator)).
 The UI shows the actual origin. Use a disposable QA user, verify installed APK SHA-256 and
 selected IME, and restore prior APK/settings/user0 and remove the reverse mapping after QA.
 Do not contact the eventual public host to pretend local QA is a deployed service.
@@ -207,7 +213,7 @@ shared engine or IME service.
 cargo test --manifest-path crates/packtool/Cargo.toml
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tools.test_registry_catalog -v
 PYTHONDONTWRITEBYTECODE=1 .venv-registry/bin/python -m unittest discover -s registry -v
-cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+cd apps/android && ./gradlew :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebug :app:lintDebug
 ```
 
 The catalog integration suite runs the actual Rust binary, standard source packs, malformed
@@ -243,3 +249,39 @@ cargo run --manifest-path crates/packtool/Cargo.toml -- \
 ```
 
 Then upload both `catalog.json` and `catalog.json.sig` to your R2 bucket.
+
+## Test a local registry on a device or emulator
+
+A debug build made with `-PregistryTestUrl=<origin>` reads that local registry: it fetches
+`/catalog.json` and the pack ZIPs, never `/catalog.json.sig`, and does no signature or
+anti-rollback check. Each pack ZIP is still checked against the size and SHA-256 in the catalog
+before it is installed. Onboarding shows `Local test registry <origin> · not verified (debug
+build)` and the Pack registry page shows `Local test registry: catalog not verified (debug
+build)`. Release builds always read `https://registry.keyboard.unsigned.in` and require the
+Unsigned Labs signature: `REGISTRY_TEST_URL` is set only in the debug build type and read only
+when `BuildConfig.DEBUG` is true (`registry/RegistrySource.kt`; `:app:testReleaseUnitTest` checks
+the release `BuildConfig`).
+
+`tools/local-registry.sh` builds the registry with a release `packtool` from
+`$UNSIGNED_PACK_SOURCES/default` and `/extras` into `~/.cache/unsigned-keyboard/local-registry`
+(`--out <dir>` to change), or copies `catalog.json` and `objects/` from `--from <registry-dir>`.
+It prints the build and install commands and serves the directory on `127.0.0.1:8765`
+(`--port <port>`; `--no-serve` stops after building). It needs python3, and cargo when building
+from pack sources.
+
+```sh
+UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources tools/local-registry.sh
+tools/local-registry.sh --from /path/to/keyboard-registry   # an already built registry
+```
+
+In a second terminal, with the emulator or USB device connected:
+
+```sh
+adb reverse tcp:8765 tcp:8765
+cd apps/android
+./gradlew -PregistryTestUrl=http://127.0.0.1:8765 :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Then use onboarding or Settings → Language resources → Pack registry. Afterwards: stop the
+server, run `adb reverse --remove tcp:8765`, and rebuild the debug APK without the property.

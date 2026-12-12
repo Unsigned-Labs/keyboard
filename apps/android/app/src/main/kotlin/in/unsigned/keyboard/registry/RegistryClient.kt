@@ -9,19 +9,22 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Settings-only static registry transport (GET-only: `/catalog.json`, `/catalog.json.sig`,
- * and `/objects/<sha256>.zip`). Verifies the BIP-340 Nostr kind 30078 catalog signature before
- * returning any catalog pack metadata.
+ * and `/objects/<sha256>.zip`). For a signed registry it verifies the BIP-340 Nostr kind 30078
+ * catalog signature before returning any catalog pack metadata; an unsigned (local test)
+ * registry serves `catalog.json` alone. Downloads are always checked for exact size and SHA-256.
  * No constructor request, POST body, redirects, cookies, credentials or retry timer.
  */
 internal class RegistryClient(
     base: String,
     allowLocalHttp: Boolean,
     private val expectedPubkey: String = CatalogSignature.UNSIGNED_REGISTRY_PUBKEY,
+    private val signedCatalog: Boolean = true,
     private val consent: () -> Boolean,
 ) {
-    data class VerifiedCatalog(
+    /** The catalog's packs and, from a signed registry, its verified signature. */
+    data class Catalog(
         val packs: List<RegistryPack>,
-        val signature: CatalogSignature.Verified,
+        val signature: CatalogSignature.Verified?,
     )
 
     private val base = validateBase(base, allowLocalHttp)
@@ -38,15 +41,15 @@ internal class RegistryClient(
 
     fun getJson(path: String): String = getBytes(path, MAX_INDEX_BYTES).decodeToString(throwOnInvalidSequence = true)
 
-    fun fetchVerifiedCatalog(minCreatedAt: Long = 0L): VerifiedCatalog {
+    fun fetchCatalog(minCreatedAt: Long = 0L): Catalog {
         val catalogBytes = getBytes(CATALOG_PATH, MAX_INDEX_BYTES)
-        val sigJson = getBytes(CATALOG_SIG_PATH, MAX_SIG_BYTES).decodeToString(throwOnInvalidSequence = true)
-        val verified = CatalogSignature.verify(catalogBytes, sigJson, expectedPubkey, minCreatedAt)
+        val signature = if (signedCatalog) {
+            val sigJson = getBytes(CATALOG_SIG_PATH, MAX_SIG_BYTES).decodeToString(throwOnInvalidSequence = true)
+            CatalogSignature.verify(catalogBytes, sigJson, expectedPubkey, minCreatedAt)
+        } else null
         val packs = RegistryPack.parseCatalog(catalogBytes.decodeToString(throwOnInvalidSequence = true))
-        return VerifiedCatalog(packs, verified)
+        return Catalog(packs, signature)
     }
-
-    fun fetchCatalog(minCreatedAt: Long = 0L): List<RegistryPack> = fetchVerifiedCatalog(minCreatedAt).packs
 
     fun download(hash: String, size: Int, progress: (Int) -> Unit): ByteArray {
         require(size in 1..MAX_BYTES && validHash(hash)) { "Invalid download metadata" }

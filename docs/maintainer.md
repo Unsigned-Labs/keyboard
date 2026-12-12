@@ -100,6 +100,19 @@ Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (No
    wrangler r2 object put "<R2_BUCKET>/catalog.json.sig" --file=./catalog.json.sig --content-type=application/json --remote
    ```
 
+### Test a local registry on a device or emulator
+
+To try a registry before publishing, serve it locally and build a debug APK that reads it. One
+command builds the registry from the pack sources (or copies an existing one with
+`--from <registry-dir>`), prints the Gradle and adb commands, and serves it on `127.0.0.1:8765`.
+The debug build reads that `catalog.json` without a signature and checks each pack's size and
+SHA-256; release builds always require the Unsigned Labs signature. Details are in
+[registry.md](registry.md#test-a-local-registry-on-a-device-or-emulator):
+
+```sh
+UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources tools/local-registry.sh
+```
+
 ---
 
 ## 4. Cutting a Release (`android-vX.Y.Z` / `linux-vX.Y.Z`)
