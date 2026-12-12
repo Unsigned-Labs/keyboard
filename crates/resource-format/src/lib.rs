@@ -22,6 +22,7 @@
 //! This crate reads and validates packs (and writes them, for tools), so every platform accepts
 //! and rejects exactly the same files.
 
+pub mod catalog;
 pub mod combined;
 pub mod container;
 pub mod content;

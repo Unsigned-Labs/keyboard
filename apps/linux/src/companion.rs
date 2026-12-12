@@ -6,42 +6,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use transliterator::format::registry_sig::{
     sha256_hex, verify_catalog_signature, UNSIGNED_REGISTRY_PUBKEY,
 };
+use transliterator::format::catalog::Catalog;
 use transliterator::format::container::write_zip;
 use transliterator::format::{speech, translation};
-use transliterator::Engine;
+use transliterator::{Engine, ResourceKind};
 
 pub const DEFAULT_REGISTRY_BASE: &str = "https://registry.keyboard.unsigned.in";
-
-#[derive(Debug, Deserialize)]
-struct RegistryCatalog {
-    schema_version: u32,
-    packs: Vec<RegistryPackEntry>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct RegistryPackEntry {
-    id: String,
-    version: String,
-    kind: String,
-    name: String,
-    #[serde(default)]
-    languages: Vec<String>,
-    size: u64,
-    sha256: String,
-    license: String,
-    #[serde(default)]
-    install: Vec<InstallRef>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct InstallRef {
-    id: String,
-    version: String,
-}
 
 pub fn models_dir(user_root: &Path) -> PathBuf {
     user_root.join("models")
@@ -777,37 +751,20 @@ fn fetch_verified_catalog(
     origin: &str,
     expected_pubkey: &str,
     user_root: &Path,
-) -> Result<(RegistryCatalog, u64), String> {
+) -> Result<(Catalog, u64), String> {
     let base = origin.trim_end_matches('/');
     let catalog_bytes = curl_bytes(&format!("{base}/catalog.json"))?;
     let sig_bytes = curl_bytes(&format!("{base}/catalog.json.sig"))?;
     let sig_json = String::from_utf8(sig_bytes).map_err(|_| "catalog.json.sig is not UTF-8")?;
     let min_ts = read_min_verified_ts(user_root);
     let verified = verify_catalog_signature(&catalog_bytes, &sig_json, expected_pubkey, min_ts)?;
-    let catalog: RegistryCatalog =
-        serde_json::from_slice(&catalog_bytes).map_err(|e| format!("invalid catalog.json: {e}"))?;
-    if catalog.schema_version != 1 {
-        return Err(format!("unsupported catalog schema_version {}", catalog.schema_version));
-    }
+    let catalog = Catalog::parse(&catalog_bytes)?;
     write_min_verified_ts(user_root, verified.created_at);
     Ok((catalog, verified.created_at))
 }
 
-/// The catalog entries `pack` installs: its `install` closure, or the pack alone.
-fn install_closure<'a>(catalog: &'a RegistryCatalog, pack: &'a RegistryPackEntry) -> Result<Vec<&'a RegistryPackEntry>, String> {
-    if pack.install.is_empty() {
-        return Ok(vec![pack]);
-    }
-    pack.install
-        .iter()
-        .map(|r| {
-            catalog
-                .packs
-                .iter()
-                .find(|p| p.id == r.id && p.version == r.version)
-                .ok_or_else(|| format!("catalog has no {} {} that {} needs", r.id, r.version, pack.id))
-        })
-        .collect()
+fn kind_name(kind: ResourceKind) -> String {
+    serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default()
 }
 
 /// Imports the downloaded packs as one set, so a way to type is checked together with the packs
@@ -853,12 +810,14 @@ pub fn registry_command(
     match positional.as_slice() {
         ["list"] => {
             let (catalog, created_at) = fetch_verified_catalog(&origin, &pubkey, user_root)?;
+            let latest = catalog.latest();
             let mut out = format!(
                 "Verified Nostr kind 30078 catalog (created_at={created_at}, packs={}):\n",
-                catalog.packs.len()
+                latest.len()
             );
-            for p in &catalog.packs {
-                if kind_filter.as_deref().is_some_and(|k| k != p.kind) {
+            for p in latest {
+                let kind = kind_name(p.kind);
+                if kind_filter.as_deref().is_some_and(|k| k != kind) {
                     continue;
                 }
                 let langs = if p.languages.is_empty() {
@@ -868,7 +827,7 @@ pub fn registry_command(
                 };
                 out.push_str(&format!(
                     "{}\t{}\t{}\t{}\t{}B\t{}\t{}\n",
-                    p.id, p.version, p.kind, langs, p.size, p.license, p.name
+                    p.id, p.version, kind, langs, p.size, p.license, p.name
                 ));
             }
             Ok(out)
@@ -876,15 +835,12 @@ pub fn registry_command(
         ["install", target_id] => {
             let (catalog, _) = fetch_verified_catalog(&origin, &pubkey, user_root)?;
             let pack = catalog
-                .packs
-                .iter()
-                .find(|p| p.id == *target_id)
+                .latest_of(target_id)
                 .ok_or_else(|| format!("pack '{target_id}' not found in verified catalog"))?;
 
             let base = origin.trim_end_matches('/');
-            let is_model = pack.kind == "speech_to_text" || pack.kind == "translation";
-            if is_model {
-                let target_dir = models_dir(user_root).join(&pack.kind);
+            if matches!(pack.kind, ResourceKind::SpeechToText | ResourceKind::Translation) {
+                let target_dir = models_dir(user_root).join(kind_name(pack.kind));
                 fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
                 let tmp = target_dir.join(format!("{}.part", pack.id));
                 let dest = target_dir.join(format!("{}.zip", pack.id));
@@ -901,7 +857,7 @@ pub fn registry_command(
                 }
                 // Validate model format with unsigned-resource-format before committing.
                 let f = fs::File::open(&tmp).map_err(|e| e.to_string())?;
-                if pack.kind == "speech_to_text" {
+                if pack.kind == ResourceKind::SpeechToText {
                     speech::open_speech_pack(f).map_err(|e| {
                         let _ = fs::remove_file(&tmp);
                         format!("invalid speech model pack: {e}")
@@ -915,7 +871,7 @@ pub fn registry_command(
                 fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
                 return Ok(format!(
                     "Installed verified {} model {} {} ({} bytes) -> {}\n",
-                    pack.kind,
+                    kind_name(pack.kind),
                     pack.id,
                     pack.version,
                     pack.size,
@@ -924,7 +880,7 @@ pub fn registry_command(
             }
 
             // Typing/layout/dictionary/theme pack: install it with every pack in its `install` closure.
-            let to_fetch = install_closure(&catalog, pack)?;
+            let to_fetch = catalog.install_plan(&[target_id], &[])?;
             let mut downloaded = Vec::new();
             for entry in to_fetch {
                 let bytes = curl_bytes(&format!("{base}/objects/{}.zip", entry.sha256))?;
@@ -1230,21 +1186,28 @@ mod tests {
     }
 
     #[test]
-    fn refuses_an_install_closure_the_catalog_lacks() {
-        let catalog: RegistryCatalog = serde_json::from_value(serde_json::json!({
-            "schema_version": 1,
-            "packs": [{
-                "id": "org.example.input.toy", "version": "1.0.0", "kind": "input_method", "name": "Toy",
-                "size": 1, "sha256": "00", "license": "MIT",
-                "install": [
-                    {"id": "org.example.input.toy", "version": "1.0.0"},
-                    {"id": "org.example.transliteration.toy", "version": "1.0.0"}
-                ]
-            }]
-        }))
-        .unwrap();
-        let err = install_closure(&catalog, &catalog.packs[0]).unwrap_err();
-        assert!(err.contains("org.example.transliteration.toy 1.0.0"), "{err}");
+    fn installs_the_newest_stable_version_with_its_closure() {
+        let entry = |id: &str, version: &str, install: &[(&str, &str)]| {
+            serde_json::json!({
+                "id": id, "version": version, "kind": "input_method", "name": id,
+                "size": 1, "sha256": "0".repeat(64), "license": "MIT",
+                "install": install.iter().map(|(i, v)| serde_json::json!({"id": i, "version": v})).collect::<Vec<_>>()
+            })
+        };
+        let raw = serde_json::json!({"schema_version": 1, "packs": [
+            entry("org.example.transliteration.toy", "1.0.0", &[("org.example.transliteration.toy", "1.0.0")]),
+            entry("org.example.transliteration.toy", "1.1.0", &[("org.example.transliteration.toy", "1.1.0")]),
+            entry("org.example.input.toy", "1.0.0", &[("org.example.input.toy", "1.0.0"), ("org.example.transliteration.toy", "1.0.0")]),
+            entry("org.example.input.toy", "1.1.0", &[("org.example.input.toy", "1.1.0"), ("org.example.transliteration.toy", "1.1.0")]),
+        ]});
+        let catalog = Catalog::parse(&serde_json::to_vec(&raw).unwrap()).unwrap();
+        let plan: Vec<_> = catalog
+            .install_plan(&["org.example.input.toy"], &[])
+            .unwrap()
+            .iter()
+            .map(|p| format!("{} {}", p.id, p.version))
+            .collect();
+        assert_eq!(plan, ["org.example.input.toy 1.1.0", "org.example.transliteration.toy 1.1.0"]);
     }
 
     #[test]

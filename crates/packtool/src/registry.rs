@@ -1,5 +1,4 @@
 //! Local-only registry preparation. Immutable objects first, one atomic catalog rename last.
-use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
@@ -10,7 +9,8 @@ use unsigned_resource_format::{
     container::{sha256_hex, write_zip, write_zip_storing, MAX_PACK_BYTES},
     speech::{open_speech_pack, MAX_SPEECH_PACK_BYTES, MODEL_FILE},
     translation::{open_translation_pack, ENGINE_FILES, MAX_TRANSLATION_PACK_BYTES},
-    Example, Pack, Payload, Requirement, ResourceKind, MANIFEST,
+    catalog::{Catalog, CatalogEntry, CatalogStyle, CatalogWordList, PackRef, CATALOG_SCHEMA_VERSION, MAX_CATALOG_BYTES},
+    Pack, Payload, ResourceKind, MANIFEST,
 };
 
 /// Size limits enforced when assembling a registry catalog.
@@ -47,51 +47,6 @@ impl RegistryLimits {
     }
 }
 
-#[derive(Serialize)]
-struct Entry {
-    id: String,
-    version: String,
-    kind: ResourceKind,
-    name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    description: Option<String>,
-    languages: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    script: Option<String>,
-    dependencies: Vec<Requirement>,
-    size: usize,
-    sha256: String,
-    license: String,
-    attribution: String,
-    install: Vec<Reference>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    input_method: Option<StyleParts>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    dictionary: Option<WordListBase>,
-}
-/// What a typing style is made of, so clients group and describe styles from the catalog alone.
-#[derive(Serialize)]
-struct StyleParts {
-    layout: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    transliteration: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    dictionary: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    secondary_dictionaries: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    example: Option<Example>,
-}
-/// The word list a dictionary pack adds its words to.
-#[derive(Serialize)]
-struct WordListBase {
-    extends: String,
-}
-#[derive(Serialize)]
-struct Reference {
-    id: String,
-    version: String,
-}
 struct Source {
     pack: Pack,
     bytes: Vec<u8>,
@@ -329,7 +284,7 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
             closure(item, &sources, &mut chosen, &mut BTreeSet::new())?;
             let install = chosen
                 .values()
-                .map(|s| Reference {
+                .map(|s| PackRef {
                     id: s.pack.manifest.id.clone(),
                     version: s.pack.manifest.version.clone(),
                 })
@@ -344,7 +299,7 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
             } else {
                 atomic_write(&target, &item.bytes)?;
             }
-            entries.push(Entry {
+            entries.push(CatalogEntry {
                 id: m.id.clone(),
                 version: m.version.clone(),
                 kind: m.kind,
@@ -365,12 +320,12 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
                     _ => m.language.clone().into_iter().collect(),
                 },
                 dependencies: m.requires.clone(),
-                size: item.bytes.len(),
+                size: item.bytes.len() as u64,
                 sha256: hash,
                 license: m.license.clone(),
                 attribution: m.attribution.clone().unwrap_or_default(),
                 install,
-                input_method: m.input_method.as_ref().map(|method| StyleParts {
+                input_method: m.input_method.as_ref().map(|method| CatalogStyle {
                     layout: method.layout.clone(),
                     transliteration: method.transliteration.clone(),
                     dictionary: method.dictionary.clone(),
@@ -381,23 +336,26 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
                     .dictionary
                     .as_ref()
                     .and_then(|d| d.extends.clone())
-                    .map(|extends| WordListBase { extends }),
+                    .map(|extends| CatalogWordList { extends }),
             });
         }
         File::open(out.join("objects"))
             .and_then(|f| f.sync_all())
             .map_err(|e| e.to_string())?;
-        let mut json =
-            serde_json::to_vec_pretty(&serde_json::json!({"schema_version":1,"packs":entries}))
-                .map_err(|e| e.to_string())?;
+        let catalog = Catalog { schema_version: CATALOG_SCHEMA_VERSION, packs: entries };
+        catalog.check()?;
+        for latest in catalog.latest() {
+            catalog.install_plan(&[&latest.id], &[])?;
+        }
+        let mut json = serde_json::to_vec_pretty(&catalog).map_err(|e| e.to_string())?;
         json.push(b'\n');
-        if json.len() > 4 * 1024 * 1024 {
+        if json.len() > MAX_CATALOG_BYTES {
             return Err("catalog index exceeds 4 MiB".into());
         }
         atomic_write(&out.join("catalog.json"), &json)?;
         println!(
             "{} validated registry versions in {} (local only, unsigned)",
-            entries.len(),
+            catalog.packs.len(),
             out.display()
         );
         Ok(())
