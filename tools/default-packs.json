@@ -67,20 +67,26 @@
       ]
     },
     "web": {
-      "default_input_method": "in.unsigned.input.as.phonetic",
+      "default_input_method": "in.unsigned.input.en",
       "exclude_kinds": [
         "emoji",
         "emoji_annotations",
         "kaomoji"
+      ],
+      "include_languages": [
+        "en"
       ]
     },
     "extension": {
-      "default_input_method": "in.unsigned.input.as.phonetic",
+      "default_input_method": "in.unsigned.input.en",
       "exclude_kinds": [
         "emoji",
         "emoji_annotations",
         "kaomoji",
         "theme"
+      ],
+      "include_languages": [
+        "en"
       ]
     },
     "linux": {
