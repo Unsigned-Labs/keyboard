@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use transliterator::format::registry_sig::{
     sha256_hex, verify_catalog_signature, UNSIGNED_REGISTRY_PUBKEY,
 };
+use transliterator::format::container::write_zip;
 use transliterator::format::{speech, translation};
 use transliterator::Engine;
 
@@ -792,6 +793,31 @@ fn fetch_verified_catalog(
     Ok((catalog, verified.created_at))
 }
 
+/// The catalog entries `pack` installs: its `install` closure, or the pack alone.
+fn install_closure<'a>(catalog: &'a RegistryCatalog, pack: &'a RegistryPackEntry) -> Result<Vec<&'a RegistryPackEntry>, String> {
+    if pack.install.is_empty() {
+        return Ok(vec![pack]);
+    }
+    pack.install
+        .iter()
+        .map(|r| {
+            catalog
+                .packs
+                .iter()
+                .find(|p| p.id == r.id && p.version == r.version)
+                .ok_or_else(|| format!("catalog has no {} {} that {} needs", r.id, r.version, pack.id))
+        })
+        .collect()
+}
+
+/// Imports the downloaded packs as one set, so a way to type is checked together with the packs
+/// it needs, in any order. Returns the ids to save.
+fn import_together(engine: &mut Engine, packs: &[(String, Vec<u8>)]) -> Result<Vec<String>, String> {
+    let files: Vec<(String, Vec<u8>)> = packs.iter().map(|(id, bytes)| (format!("{id}.zip"), bytes.clone())).collect();
+    let set = write_zip(&files).map_err(|e| e.to_string())?;
+    Ok(serde_json::from_str(&engine.import(&set, true)?).unwrap())
+}
+
 pub fn registry_command(
     args: &[String],
     engine: &mut Engine,
@@ -897,29 +923,23 @@ pub fn registry_command(
                 ));
             }
 
-            // Typing/layout/dictionary/theme pack: install all entries listed in `install` closure.
-            let to_fetch: Vec<&RegistryPackEntry> = if pack.install.is_empty() {
-                vec![pack]
-            } else {
-                pack.install
-                    .iter()
-                    .filter_map(|r| catalog.packs.iter().find(|p| p.id == r.id && p.version == r.version))
-                    .collect()
-            };
-            let packs_dir = user_root.join("packs");
-            fs::create_dir_all(&packs_dir).map_err(|e| e.to_string())?;
-            let mut installed_ids = Vec::new();
+            // Typing/layout/dictionary/theme pack: install it with every pack in its `install` closure.
+            let to_fetch = install_closure(&catalog, pack)?;
+            let mut downloaded = Vec::new();
             for entry in to_fetch {
                 let bytes = curl_bytes(&format!("{base}/objects/{}.zip", entry.sha256))?;
                 if bytes.len() as u64 != entry.size || sha256_hex(&bytes) != entry.sha256 {
                     return Err(format!("integrity mismatch for {}", entry.id));
                 }
-                let ids: Vec<String> = serde_json::from_str(&engine.import(&bytes, true)?).unwrap();
-                for id in ids {
-                    if let Some(saved) = engine.imported_bytes(&id) {
-                        fs::write(packs_dir.join(format!("{id}.zip")), saved).map_err(|e| e.to_string())?;
-                        installed_ids.push(id);
-                    }
+                downloaded.push((entry.id.clone(), bytes));
+            }
+            let packs_dir = user_root.join("packs");
+            fs::create_dir_all(&packs_dir).map_err(|e| e.to_string())?;
+            let mut installed_ids = Vec::new();
+            for id in import_together(engine, &downloaded)? {
+                if let Some(saved) = engine.imported_bytes(&id) {
+                    fs::write(packs_dir.join(format!("{id}.zip")), saved).map_err(|e| e.to_string())?;
+                    installed_ids.push(id);
                 }
             }
             Ok(format!("Installed verified packs: {}\n", installed_ids.join(", ")))
@@ -1169,6 +1189,62 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn fixture_pack(id: &str) -> (String, Vec<u8>) {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/packs").join(id);
+        let manifest = fs::read(dir.join("pack.json")).unwrap();
+        let listed: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+        let mut files = vec![("pack.json".to_string(), manifest)];
+        for file in listed["files"].as_array().into_iter().flatten() {
+            let path = file["path"].as_str().unwrap();
+            files.push((path.to_string(), fs::read(dir.join(path)).unwrap()));
+        }
+        (id.to_string(), write_zip(&files).unwrap())
+    }
+
+    #[test]
+    fn installs_a_way_to_type_before_the_packs_it_needs() {
+        let mut engine = Engine::new();
+        let packs: Vec<(String, Vec<u8>)> = [
+            "org.example.input.toy",
+            "org.example.dictionary.toy",
+            "org.example.layout.letters",
+            "org.example.transliteration.toy",
+        ]
+        .into_iter()
+        .map(fixture_pack)
+        .collect();
+        let mut ids = import_together(&mut engine, &packs).unwrap();
+        ids.sort();
+        assert_eq!(
+            ids,
+            [
+                "org.example.dictionary.toy",
+                "org.example.input.toy",
+                "org.example.layout.letters",
+                "org.example.transliteration.toy",
+            ]
+        );
+        assert!(engine.imported_bytes("org.example.input.toy").is_some());
+    }
+
+    #[test]
+    fn refuses_an_install_closure_the_catalog_lacks() {
+        let catalog: RegistryCatalog = serde_json::from_value(serde_json::json!({
+            "schema_version": 1,
+            "packs": [{
+                "id": "org.example.input.toy", "version": "1.0.0", "kind": "input_method", "name": "Toy",
+                "size": 1, "sha256": "00", "license": "MIT",
+                "install": [
+                    {"id": "org.example.input.toy", "version": "1.0.0"},
+                    {"id": "org.example.transliteration.toy", "version": "1.0.0"}
+                ]
+            }]
+        }))
+        .unwrap();
+        let err = install_closure(&catalog, &catalog.packs[0]).unwrap_err();
+        assert!(err.contains("org.example.transliteration.toy 1.0.0"), "{err}");
     }
 
     #[test]
