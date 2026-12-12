@@ -1,12 +1,12 @@
-# Romanized Assamese, Bangla and Hindi
+# Romanized Indian languages
 
-The Latin-letter styles (`in.unsigned.input.{as,bn,hi}.latin`) type Assamese, Bangla and Hindi the
-way people write them in chats: `kemon acho`, `kya kar rahe ho`, `ki khobor`. Output stays in Latin
-letters. Like the native and phonetic styles they suggest words, autocorrect on Space, predict the
-next word and learn the user's words (not in incognito or password fields), through the same
-shared Latin path as English.
+Romanized Latin-letter styles (such as `in.unsigned.input.{as,bn,hi}.latin`) let you type Indian
+languages the way people write them in chats — for example, `kemon acho`, `kya kar rahe ho`, or
+`ki khobor`. Output stays in Latin letters. Like the native and phonetic styles, they suggest words,
+autocorrect on Space, predict the next word, and learn the user's words (never in incognito or
+password fields), through the same shared Latin path as English.
 
-## Packs
+## Packs (initial examples)
 
 | Pack | Payload | Licence |
 |---|---|---|
@@ -18,16 +18,17 @@ Both use the standard formats from [packs.md](packs.md). Two optional manifest f
 for them and are documented there: `dictionary.spelling_key` (which spellings are the same word)
 and `input_method.secondary_dictionaries` (English words mixed into the text).
 
-**Default bundle:** the three `.latin` lists are in the default pack sources, so every build ships
-them. They are optional dependencies: removing one leaves its style typing plain Latin. The
-`.latin.wikipedia` lists are share-alike, so they are registry packs only: installed, they add
-Wikipedia's vocabulary and word pairs to the bundled Latin list (`dictionary.extends`,
-[packs.md](packs.md#word-lists-that-extend-another-list)); sizes and what they add are in
+**Distribution:** `.latin` dictionaries are optional dependencies of their corresponding Romanized
+input methods (removing one leaves its style typing plain Latin). On Android, Indian language packs
+are installed from the signed [pack registry](registry.md) during onboarding or in Settings; the
+share-alike `.latin.wikipedia` lists are optional registry packs that extend a base Latin list
+(`dictionary.extends`, [packs.md](packs.md#word-lists-that-extend-another-list)). Sizes and
+measurements for the initial Assamese, Bangla, and Hindi packs are in
 [language-data.md](language-data.md).
 
 ## How the word lists are made
 
-`tools/build-romanized-dictionary.py <as|bn|hi> --downloads <dir>` (pinned inputs in
+`tools/build-romanized-dictionary.py <lang> --downloads <dir>` (for example `as`, `bn`, or `hi`; pinned inputs in
 `tools/data/romanized/sources.json`, size + SHA-256 checked; outputs are byte-identical between
 runs):
 

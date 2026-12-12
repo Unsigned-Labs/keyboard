@@ -91,9 +91,9 @@ export default function BrowsePacksPage() {
       <div className="mt-5 rounded-sm border p-4 text-sm">
         <p className="font-semibold">Offline by default</p>
         <p className="mt-1 text-muted-foreground">
-          The packs listed here are bundled locally with the site. Optional community and extra packs (such as Wikipedia
-          dictionaries, voice models, and translation models) are installed only when you opt in from the app’s pack browser
-          or import a pack ZIP directly.
+          The packs listed here are bundled locally with the site for browser testing. On Android, English is included
+          out of the box, and Indian language packs, extra layouts, Wikipedia dictionaries, voice models, and translation
+          models are installed from the signed pack registry during onboarding or in Settings, or imported from a pack ZIP.
         </p>
       </div>
 

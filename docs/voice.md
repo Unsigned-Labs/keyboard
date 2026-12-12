@@ -169,4 +169,4 @@ not live-microphone acceptance.
 Streaming partial results (one window of ≤30 s, inserted when final); recordings longer than
 30 s; a speech/VAD model (end-pointing is energy-based: steady loud noise keeps recording until
 Stop or 30 s); live-microphone acceptance on a phone; ARM/phone latency; registry deployment and
-signing; web/Linux voice UI; usable as/bn/hi models.
+signing; web/Linux voice UI; usable Indian-language speech models.

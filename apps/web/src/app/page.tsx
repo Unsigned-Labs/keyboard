@@ -5,7 +5,7 @@ const platforms = [
     href: "/download/android",
     title: "Android",
     tag: "Zapstore & APK",
-    description: "Full offline keyboard with swipe, autocorrect, emoji/kaomoji search, WordStyles, and optional offline voice & translation.",
+    description: "Full offline keyboard with English included out of the box, installable Indian language packs from the registry, swipe, autocorrect, emoji/kaomoji search, WordStyles, and optional offline voice & translation.",
   },
   {
     href: "/download/linux",
@@ -22,8 +22,8 @@ const platforms = [
 ];
 
 const explore = [
-  { href: "/guide", title: "Typing Guide", description: "Key tables and rules for Assamese, Bangla, Hindi, and English." },
-  { href: "/browse", title: "Browse Packs", description: "Inspect bundled layouts, dictionaries, transliteration schemes, and themes." },
+  { href: "/guide", title: "Typing Guide", description: "Phonetic, native-script, and Romanized Latin typing examples for Indian languages and English." },
+  { href: "/browse", title: "Browse Packs", description: "Inspect layouts, dictionaries, transliteration schemes, and themes." },
   { href: "/studio", title: "Pack Studio", description: "Design custom layouts, themes, and rules and export standard pack ZIPs." },
   { href: "/docs", title: "Documentation", description: "Pack formats, signed registry verification, and build details." },
 ];
@@ -33,10 +33,20 @@ export default function Home() {
     <div className="site-width site-page">
       <h1 className="site-title">Type in Indian languages</h1>
       <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
-        Keyboard by Unsigned turns what you type into Assamese, Bangla, Hindi, or English — offline by default, with no cloud typing or tracking.
+        Keyboard by Unsigned is an offline keyboard for Indian languages and English, powered by installable language packs — private on your device with no cloud typing or tracking.
       </p>
-      <p className="native-text mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xl" aria-label="Assamese, Bangla, Hindi">
-        <span lang="as">অসমীয়া</span><span lang="bn">বাংলা</span><span lang="hi">हिन्दी</span>
+      <p className="native-text mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xl" aria-label="Indian languages">
+        <span lang="hi">हिन्दी</span>
+        <span lang="bn">বাংলা</span>
+        <span lang="as">অসমীয়া</span>
+        <span lang="mr">मराठी</span>
+        <span lang="ta">தமிழ்</span>
+        <span lang="te">తెలుగు</span>
+        <span lang="gu">ગુજરાતી</span>
+        <span lang="kn">ಕನ್ನಡ</span>
+        <span lang="ml">മലയാളം</span>
+        <span lang="pa">ਪੰਜਾਬੀ</span>
+        <span lang="or">ଓଡ଼ିଆ</span>
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/download" className="site-control site-primary">Download</Link>

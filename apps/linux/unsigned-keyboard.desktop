@@ -6,4 +6,4 @@ Exec=unsigned-keyboard-gui
 Icon=input-keyboard
 Terminal=false
 Categories=Settings;Utility;
-Keywords=keyboard;ime;fcitx5;ibus;hindi;assamese;bangla;transliteration;
+Keywords=keyboard;ime;fcitx5;ibus;indian;indic;languages;transliteration;

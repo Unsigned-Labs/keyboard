@@ -8,7 +8,7 @@ export default function LinuxDownload() {
   return (
     <DownloadPage
       title="Download for Linux"
-      description="Type across Linux apps with Fcitx5 or IBus, and manage Nostr-verified offline voice & translation models."
+      description="Type in Indian languages and English across Linux apps with Fcitx5 or IBus, and install Nostr-verified language packs and offline voice & translation models from the registry."
     >
       <div className="mt-5 flex flex-wrap gap-3">
         <ReleaseLink
@@ -41,10 +41,10 @@ export default function LinuxDownload() {
             Restart your input method daemon as your normal user: <code className="site-mono">fcitx5 -dr</code> (for Fcitx5) or <code className="site-mono">ibus restart</code> (for IBus), or log out and back in.
           </li>
           <li>
-            In your desktop keyboard settings (or <code className="site-mono">fcitx5-configtool</code> / <code className="site-mono">ibus-setup</code>), add Assamese, Bangla, or Hindi (Unsigned), or launch <strong>Unsigned Keyboard</strong> (<code className="site-mono">unsigned-keyboard-gui</code>) to manage packs and settings.
+            In your desktop keyboard settings (or <code className="site-mono">fcitx5-configtool</code> / <code className="site-mono">ibus-setup</code>), add your installed Unsigned input sources, or launch <strong>Unsigned Keyboard</strong> (<code className="site-mono">unsigned-keyboard-gui</code>) to manage language packs and settings.
           </li>
           <li>
-            Optional: run <code className="site-mono break-words">unsigned-keyboard registry list</code> to download signed offline speech-to-text and translation models.
+            Run <code className="site-mono break-words">unsigned-keyboard registry list</code> to browse and install signed Indian language packs, offline speech-to-text models, and translation models.
           </li>
         </ol>
       </section>

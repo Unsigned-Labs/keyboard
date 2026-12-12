@@ -94,10 +94,10 @@ Pack sources are **not in this repository** (and models never are). They live in
 
 ```text
 <pack sources>/
-  default/            packs every app build bundles (was packs/ in this repo)
+  default/            base pack sources indexed by catalog.json (Android and Linux bundle English and core packs; Indian language packs are installable from the registry)
     catalog.json      which of them are unremovable; per platform the default method and excluded kinds
     in.unsigned.*/    one directory per pack id: pack.json + payload files
-  extras/             optional packs no default build includes (was extras/packs/)
+  extras/             optional packs (themes, additional native layouts, Wikipedia dictionaries) served via the registry
     in.unsigned.*/
 ```
 
@@ -177,7 +177,7 @@ The supplement cannot introduce a word, pair or flag: each count must be positiv
 
 ### Spelling variants (romanized word lists)
 
-A Latin word list for a language usually written in another script (romanized Assamese, Bangla, Hindi) has several accepted spellings per word: `kemon`/`kemun`, `accha`/`achha`, `khobor`/`khabar`. Optional manifest metadata `dictionary.spelling_key` says which spellings are the same word. There is no standard for this, so it is our own small format, written in the manifest:
+A Latin word list for an Indian language written in Latin letters (for example, romanized Assamese, Bangla, or Hindi) has several accepted spellings per word: `kemon`/`kemun`, `accha`/`achha`, `khobor`/`khabar`. Optional manifest metadata `dictionary.spelling_key` says which spellings are the same word. There is no standard for this, so it is our own small format, written in the manifest:
 
 ```json
 "dictionary": {
@@ -207,7 +207,7 @@ While both are in use (same language and script), the engine treats the extendin
 
 ### Secondary word lists
 
-People mix languages that share a script: English words in romanized Hindi chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.
+People mix languages that share a script, such as English words in romanized Indian-language chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.
 
 ## Themes, emoji and other content
 
@@ -223,7 +223,7 @@ Transliteration schemes retain consonants, vowels, vowel marks, special characte
 - `loose`: more spellings for an output the scheme already has (any category, or a `special_combinations` output). Dictionary-ranked candidates read them in the output's own category at the same cost as a case or doubled-letter slip, so the scheme's own spelling wins between equally common words; the exact transliteration (no dictionary, or the typed reading) never uses them.
 - `optional_signs`: `special_char` outputs people leave out (the chandrabindu). A candidate reading may add one after a written vowel or vowel sign (not the inherent vowel) where a listed word has it, at half the cost of a slip, so `pao` finds পাওঁ when that spelling is clearly more common than পাও. Signs not listed here are only typed with their own spelling.
 
-A loose spelling is not loosened further (no case or doubled-letter slip on top), and a loose spelling of a vowel letter only stands for the letter (word start, after a vowel); after a consonant only the vowel signs' own loose spellings apply. The bundled Assamese, Bangla and Hindi schemes get both fields from `tools/build-scheme-spellings.py`: the plain-letter form of CLDR's transliteration of each output to Latin (pinned CLDR release, `tools/data/schemes/sources.json`; `ś` → `s`, `v` for व), plus the pronunciation spellings, left-out signs and exclusions in `tools/data/schemes/spellings.json`, each with its reason (`sh` for Bangla স, `kkh` for ক্ষ, no CLDR `a` for the inherent vowel).
+A loose spelling is not loosened further (no case or doubled-letter slip on top), and a loose spelling of a vowel letter only stands for the letter (word start, after a vowel); after a consonant only the vowel signs' own loose spellings apply. Phonetic transliteration schemes (such as Assamese, Bangla, and Hindi) get both fields from `tools/build-scheme-spellings.py`: the plain-letter form of CLDR's transliteration of each output to Latin (pinned CLDR release, `tools/data/schemes/sources.json`; `ś` → `s`, `v` for व), plus the pronunciation spellings, left-out signs and exclusions in `tools/data/schemes/spellings.json`, each with its reason (`sh` for Bangla স, `kkh` for ক্ষ, no CLDR `a` for the inherent vowel).
 
 The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
 
@@ -243,7 +243,7 @@ Optional authored themes live in the pack sources' `extras/`, outside every defa
 
 ### Optional native touch layouts
 
-The pack sources' `extras/` also contains separately importable Assamese/Bangla/Hindi InScript and Bangla Probhat touch adaptations of pinned, LGPL-2.1-or-later m17n source maps, each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. [native-layouts.md](native-layouts.md) specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
+The pack sources' `extras/` directory also contains separately importable optional native touch layouts — including Assamese, Bangla, and Hindi InScript and Bangla Probhat adaptations of pinned, LGPL-2.1-or-later m17n source maps — each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. [native-layouts.md](native-layouts.md) specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. Each of these methods suggests from the word list its language's bundled native method names (`input_method.dictionary`, required as optional), so InScript, Probhat, Jatiyo, Unijoy and Compact get the same word suggestions as Letters. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
 
 Modern Bangla Jatiyo and Unijoy are separate optional layout+method pairs in `extras/`. [bangla-deadkeys.md](bangla-deadkeys.md) supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
 

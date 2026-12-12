@@ -702,7 +702,7 @@ export function LayoutWorkspace() {
             <p className={secondary}>Configure phonetic rules and optional AOSP dictionary.</p>
           </div>
 
-          <Field label="Transliteration starter">
+          <Field label="Transliteration starter" hint="Start from a sample scheme or open any pack ZIP to edit rules for any Indian language.">
             <select
               className={field}
               value={schemeChoice}

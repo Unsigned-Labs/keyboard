@@ -4,7 +4,7 @@ import Header from "@/components/app/shared/Header";
 import Footer from "@/components/app/shared/Footer";
 
 const title = "Keyboard by Unsigned";
-const description = "Type in Indian languages with a Latin keyboard.";
+const description = "Offline keyboard for Indian languages and English, powered by installable language packs.";
 const socialImage = {
   url: "/keyboard-social.png",
   width: 1200,

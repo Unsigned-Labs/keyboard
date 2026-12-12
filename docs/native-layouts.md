@@ -1,6 +1,6 @@
 # Optional m17n native layout packs
 
-These packs are **not in `packs/` or a default catalog**. Import the layout ZIP and matching input-method ZIP together. They have no dictionary dependency. Build each directory with `packtool zip`; combine both ZIPs in an ordinary outer ZIP for a one-picker transaction.
+These optional m17n touch layout packs live in `extras/` (available via the pack registry or manual ZIP import) and cover an initial set of Indian-script desktop adaptations: Assamese, Bangla, and Hindi InScript plus Bangla Probhat. Import each layout ZIP and its matching input-method ZIP together; they have no dictionary dependency. Build each directory with `packtool zip` and combine both ZIPs in an ordinary outer ZIP for a one-picker transaction.
 
 ## Source and licence
 

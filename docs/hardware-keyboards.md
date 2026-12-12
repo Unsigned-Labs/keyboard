@@ -56,8 +56,8 @@ ZIP manifests**, after catalog platform filtering. Gradle generates `xml/method.
 string resources: one unified “Installed pack languages” subtype plus one subtype for each
 bundled input method. BCP 47 language/script, name and method ID come from the packs. A
 stable nonzero SHA-256-derived subtype ID survives label changes; collisions fail the build.
-All styles retain ASCII credential fallback. No list of Assamese/Bangla/Hindi is compiled
-into the generator or service.
+All styles retain ASCII credential fallback. The generator and service discover languages
+dynamically from installed pack metadata.
 
 Selecting a generated pack subtype activates it only if that method is still usable and
 enabled. Removed/disabled methods cannot be restored through an Android subtype callback;

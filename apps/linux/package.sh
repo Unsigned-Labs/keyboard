@@ -64,7 +64,7 @@ echo "Creating README..."
 cat > "$PACKAGE_DIR/README.md" << 'EOF'
 # Unsigned Keyboard - Linux Desktop IME
 
-Offline Indian-language input method engine (Assamese, Bangla, Hindi, English) for Linux with native Fcitx5 & IBus support and a native egui setup/settings GUI.
+Offline Indian-language and English input method engine for Linux with native Fcitx5 & IBus support, installable language packs, and a native egui setup/settings GUI.
 
 ## Input Method Frameworks
 
@@ -94,7 +94,7 @@ unsigned-keyboard doctor
 ### Activate Input Method
 
 - **Fcitx5**: Run `fcitx5-configtool` and add **Unsigned Keyboard**.
-- **IBus**: Open **Settings** -> **Keyboard** -> **Input Sources** (or `ibus-setup`) and add **Assamese (Unsigned)**, **Bangla (Unsigned)**, or **Hindi (Unsigned)**.
+- **IBus**: Open **Settings** -> **Keyboard** -> **Input Sources** (or `ibus-setup`) and add your installed **(Unsigned)** language input sources.
 
 ## Uninstallation
 

@@ -212,10 +212,10 @@ export function ExportWorkspace() {
             </ol>
           </div>
           <div>
-            <p className="font-semibold">Linux (IBus)</p>
+            <p className="font-semibold">Linux (Fcitx5 &amp; IBus)</p>
             <ol className="mt-1 list-decimal space-y-1 pl-4 text-muted-foreground">
-              <li>Run <code className="site-mono">ibus-engine-unsigned packs import keyboard-pack.zip</code>.</li>
-              <li>Restart IBus (<code className="site-mono">ibus restart</code>) to list the new input method.</li>
+              <li>Run <code className="site-mono">unsigned-keyboard packs import keyboard-pack.zip</code>.</li>
+              <li>Restart your input method daemon (<code className="site-mono">fcitx5 -dr</code> or <code className="site-mono">ibus restart</code>) to list the new input method.</li>
             </ol>
           </div>
         </div>

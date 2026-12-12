@@ -9,7 +9,7 @@ const options = [
     href: "/download/android",
     title: "Android",
     badge: "Zapstore · APK",
-    summary: "Android 7.0+ keyboard with Assamese, Bangla, Hindi, and English, signed via GitHub Releases and Zapstore.",
+    summary: "Android 7.0+ offline keyboard with English included out of the box and installable Indian language packs from the registry. Signed via GitHub Releases and Zapstore.",
     cta: "Get for Android",
   },
   {

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Browser extension · Keyboard by Uns
 
 export default function BrowserDownload() {
   return (
-    <DownloadPage title="Browser extension" description="Type in Assamese, Bangla, Hindi, and English on web pages. Download the ZIP for your browser from GitHub Releases, then load it unpacked.">
+    <DownloadPage title="Browser extension" description="Type in Indian languages and English on web pages. Download the ZIP for your browser from GitHub Releases, then load it unpacked.">
       <section className="mt-7 border-t pt-5">
         <h2 className="site-heading">Chrome and Chromium</h2>
         <div className="mt-3 flex flex-wrap gap-3">

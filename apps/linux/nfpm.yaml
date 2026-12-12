@@ -10,8 +10,8 @@ priority: "optional"
 maintainer: "Unsigned Labs <hello@unsigned.in>"
 description: |
   Offline Indian-language keyboard engine, native desktop GUI, and companion CLI for Linux (Fcitx5 & IBus).
-  Supports Assamese, Bangla, Hindi (phonetic & Romanized Latin), English, and
-  Nostr-verified offline speech & translation models from registry.keyboard.unsigned.in.
+  Supports Indian languages (phonetic & Romanized Latin), English, and
+  Nostr-verified language packs, offline speech, and translation models from registry.keyboard.unsigned.in.
 homepage: "https://keyboard.unsigned.in"
 license: "MIT"
 

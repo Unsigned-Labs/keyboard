@@ -1,12 +1,14 @@
 # Static pack registry (Cloudflare R2)
 
 The pack registry is **purely static files** hosted at `https://registry.keyboard.unsigned.in`
-(Cloudflare R2 or any static HTTPS host — no backend server required). No deployment or credential
-handling is performed by these build tools. Signing, publisher identity and distribution security
-policy are deferred. SHA-256/size checks detect corruption, **not authentic authorship**. Speech
-models (`speech_to_text`) and translation models (`translation`) are served as standard packs
-([voice.md](voice.md), [translate.md](translate.md)). GIF/sticker proxies, provider credentials,
-accounts, uploads, telemetry and a CMS are not implemented.
+(Cloudflare R2 or any static HTTPS host — no backend server required). It distributes installable
+Indian language packs (layouts, phonetic schemes, dictionaries, and input methods), optional themes
+and layouts, speech models (`speech_to_text`, [voice.md](voice.md)), and translation models
+(`translation`, [translate.md](translate.md)). On Android, the APK includes English out of the box
+and users select and install Indian language packs from this registry during onboarding or in
+Settings. `catalog.json` is signed via Nostr kind `30078` (BIP-340 Schnorr) and verified on-device
+(see [Signed Catalog](#signed-catalog-catalogjsonsig)); pack payloads are checked against size and
+SHA-256.
 
 ## Architecture
 

@@ -1,6 +1,8 @@
 # Keyboard by Unsigned
 
-Offline Indian-language keyboard for **Assamese, Bangla, Hindi, and English** across Android, Linux, Web, and Browser extensions.
+Offline keyboard for **Indian languages and English**, powered by installable language packs across Android, Linux, Web, and Browser extensions.
+
+The Android APK includes English out of the box; select and install Indian language packs from the signed pack registry during onboarding or in Settings.
 
 - **Website & browser demo**: https://keyboard.unsigned.in
 - **Downloads**: [GitHub Releases](https://github.com/Unsigned-Labs/keyboard/releases) · [Zapstore](https://zapstore.dev) (`in.unsigned.keyboard`)

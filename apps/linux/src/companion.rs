@@ -640,7 +640,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
             report.push_str("Started Fcitx5 keyboard service.\n");
         }
     }
-    report.push_str("Unsigned Keyboard is ready. Open Keyboard Settings to add Assamese, Bangla, or Hindi, and switch languages with Ctrl+Space.\n");
+    report.push_str("Unsigned Keyboard is ready. Open Keyboard Settings to add your installed Unsigned languages, and switch languages with Ctrl+Space.\n");
     Ok(report)
 }
 
