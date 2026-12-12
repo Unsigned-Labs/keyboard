@@ -36,7 +36,7 @@ export UNSIGNED_PACK_SOURCES="$(tools/fetch-pack-sources.sh "" "" /tmp/pack-sour
 - **WASM bindings**: `(cd bindings/wasm && wasm-pack build --target web --out-dir pkg)`
 - **Web app**: `(cd apps/web && corepack enable && pnpm install --frozen-lockfile && pnpm dev)`
 - **Browser extension**: `(cd apps/extension && npm ci && npm run package)`
-- **Linux app & universal installer**: `(cd apps/linux && ./build.sh && ./package.sh && ./build-installer.sh)`
+- **Linux app & universal installer**: `(cd apps/linux && ./build.sh && ./package.sh && ./build-installer.sh)`. Like Android it bundles English only; add an Indian language from the registry with `unsigned-keyboard registry install <pack-id>` (for example `in.unsigned.input.hi.phonetic`), which also installs the packs that way to type needs.
 - **Android debug APK**: `(cd apps/android && ./gradlew assembleDebug)`. Gradle builds the Rust engine (`libtransliterator.so`) for each ABI from source with `bindings/android/build.sh` whenever the engine changes; it needs `cargo` on `PATH`, `cargo-ndk` (`cargo install cargo-ndk --locked`) and the NDK version named in `apps/android/app/build.gradle`. Missing Android Rust targets are added with `rustup`.
 
 ## Documentation

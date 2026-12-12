@@ -119,6 +119,10 @@ UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources tools/local-registry.sh
 
 Android and Linux are versioned and released independently from the same repository using prefixed tags (`android-vX.Y.Z` and `linux-vX.Y.Z`). Legacy lockstep tags (`v1.1.0`, `v1.2.0`) remain in git history.
 
+### Before a release whose packs changed
+
+CI builds the apps with the default packs on the registry, so when the pack format or the packs changed, first publish the signed registry built from the pack sources being released (section 3: build, sign, verify, upload objects then `catalog.json` + `catalog.json.sig`).
+
 ### Android release (`android-vX.Y.Z`)
 
 1. **Bump version**: Run `tools/bump-version.sh android <ver>` (updates `versionName` and increments `versionCode` in `apps/android/app/build.gradle`), add a `## [android-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.

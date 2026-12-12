@@ -749,7 +749,7 @@ impl UnsignedGuiApp {
                 theme::section_card(ui, p, |ui| {
                     let steps = [
                         ("1", "Press Ctrl+Space (or Super+Space) in any app to switch to Unsigned Keyboard."),
-                        ("2", "Type phonetically in English letters — for example, typing 'namaste' suggests 'नमस्ते'."),
+                        ("2", "English is built in. Add an Indian language with `unsigned-keyboard registry install <pack-id>`, then type it phonetically: 'namaste' suggests 'नमस्ते' in Hindi."),
                         ("3", "Press Space or 1–5 to pick a suggestion, or Esc to keep the original text."),
                     ];
                     for (idx, (num, text)) in steps.iter().enumerate() {
