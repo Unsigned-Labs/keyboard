@@ -7,7 +7,7 @@ echo ""
 
 # Package name and version
 PACKAGE_NAME="unsigned-keyboard-linux"
-VERSION="${VERSION:-1.2.0}"
+VERSION="${VERSION:-$(sed -nE 's/^version = "([^"]+)"/\1/p' "$(dirname "$0")/Cargo.toml" | head -n1)}"
 PACKAGE_DIR="package/${PACKAGE_NAME}"
 
 # Clean previous package

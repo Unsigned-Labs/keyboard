@@ -37,10 +37,10 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           tag="${EVENT_TAG:-$INPUT_TAG}"
-          ver="${tag#linux-v}"
-          ver="${ver#v}"
-          if [ -z "$ver" ]; then
-            ver=$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' apps/linux/Cargo.toml | head -n1)
+          ver=$(sed -nE 's/^version = "([^"]+)"/\1/p' apps/linux/Cargo.toml | head -n1)
+          if [ -n "$tag" ] && [ "$tag" != "linux-v$ver" ]; then
+            echo "::error::$tag doesn't match apps/linux/Cargo.toml version $ver"
+            exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$ver" >> "$GITHUB_OUTPUT"

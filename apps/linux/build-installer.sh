@@ -3,7 +3,7 @@
 # Users download ONE file, mark it executable (chmod +x), and run it with sudo.
 set -euo pipefail
 
-VERSION="${VERSION:-1.2.0}"
+VERSION="${VERSION:-$(sed -nE 's/^version = "([^"]+)"/\1/p' "$(dirname "$0")/Cargo.toml" | head -n1)}"
 ARCH="${ARCH:-$(uname -m)}"
 OUT_DIR="package"
 PAYLOAD_TAR="${OUT_DIR}/unsigned-keyboard-linux-${VERSION}.tar.gz"

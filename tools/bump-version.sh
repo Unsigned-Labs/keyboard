@@ -20,6 +20,16 @@ fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# set_version <file> <ERE with the text before the version as group 1 and after it as group 2>
+set_version() {
+  local file="$REPO_ROOT/$1"
+  if [ "$(grep -Ec "$2" "$file")" != 1 ]; then
+    echo "Error: $1 has no single version matching $2" >&2
+    exit 1
+  fi
+  sed -i -E "s|$2|\1${VERSION}\2|" "$file"
+}
+
 case "$TRACK" in
   android)
     GRADLE="$REPO_ROOT/apps/android/app/build.gradle"
@@ -36,15 +46,13 @@ case "$TRACK" in
     echo "Next: update CHANGELOG.md with ## [android-v${VERSION}], then tag android-v${VERSION}"
     ;;
   linux)
-    sed -i -E "s/^version = \"[0-9]+\.[0-9]+\.[0-9]+\"/version = \"${VERSION}\"/" "$REPO_ROOT/apps/linux/Cargo.toml"
-    sed -i -E "s/^version = \"[0-9]+\.[0-9]+\.[0-9]+\"/version = \"${VERSION}\"/" "$REPO_ROOT/apps/linux/gui/Cargo.toml"
-    sed -i -E "s/^(project\(fcitx5-unsigned VERSION )[0-9]+\.[0-9]+\.[0-9]+/\1${VERSION}/" "$REPO_ROOT/apps/linux/fcitx5/CMakeLists.txt"
-    sed -i -E "s/^(VERSION[[:space:]]*=[[:space:]]*\")[0-9]+\.[0-9]+\.[0-9]+\"/\1${VERSION}\"/" "$REPO_ROOT/apps/linux/ibus-engine-unsigned.py"
-    sed -i -E "s|<version>[0-9]+\.[0-9]+\.[0-9]+</version>|<version>${VERSION}</version>|" "$REPO_ROOT/apps/linux/unsigned.xml"
-    sed -i -E "s/^VERSION=\"\$\{VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}\"/VERSION=\"\$\{VERSION:-${VERSION}\}\"/" "$REPO_ROOT/apps/linux/package.sh"
-    sed -i -E "s/^VERSION=\"\$\{VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}\"/VERSION=\"\$\{VERSION:-${VERSION}\}\"/" "$REPO_ROOT/apps/linux/build-installer.sh"
-    sed -i -E "s/^version: \"\$\{VERSION:-[0-9]+\.[0-9]+\.[0-9]+\}\"/version: \"\$\{VERSION:-${VERSION}\}\"/" "$REPO_ROOT/apps/linux/nfpm.yaml"
-    echo "Linux: bumped 8 version references to ${VERSION}"
+    # apps/linux/Cargo.toml is the source; package.sh, build-installer.sh, nfpm.yaml (via the
+    # release workflow) and the Fcitx5 CMake project read it. These files can't, so they are set here.
+    set_version apps/linux/Cargo.toml '^(version = ")[0-9]+\.[0-9]+\.[0-9]+(")'
+    set_version apps/linux/gui/Cargo.toml '^(version = ")[0-9]+\.[0-9]+\.[0-9]+(")'
+    set_version apps/linux/ibus-engine-unsigned.py '^(ENGINE_VERSION = ")[0-9]+\.[0-9]+\.[0-9]+(")'
+    set_version apps/linux/unsigned.xml '(<version>)[0-9]+\.[0-9]+\.[0-9]+(</version>)'
+    echo "Linux: version ${VERSION}"
     echo "Next: update CHANGELOG.md with ## [linux-v${VERSION}], then tag linux-v${VERSION}"
     ;;
   *)

@@ -1,10 +1,12 @@
-# Builds .deb and .rpm packages from the same compiled Linux binary & packs via nFPM:
+# Builds .deb and .rpm packages from the same compiled Linux binary & packs via nFPM, with the
+# version from apps/linux/Cargo.toml:
+#   export VERSION=$(sed -nE 's/^version = "([^"]+)"/\1/p' apps/linux/Cargo.toml | head -n1)
 #   nfpm package -f apps/linux/nfpm.yaml -p deb -t apps/linux/package/
 #   nfpm package -f apps/linux/nfpm.yaml -p rpm -t apps/linux/package/
 name: "unsigned-keyboard"
 arch: "${ARCH:-amd64}"
 platform: "linux"
-version: "${VERSION:-1.2.0}"
+version: "${VERSION}"
 section: "utils"
 priority: "optional"
 maintainer: "Unsigned Labs <hello@unsigned.in>"

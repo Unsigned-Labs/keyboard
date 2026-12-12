@@ -12,7 +12,7 @@ from gi.repository import IBus, GLib
 # IBus engines are named "unsigned:<input method pack id>"; the Rust engine lists them from the
 # installed packs (see `ibus-engine-unsigned --ibus-xml`).
 ENGINE_PREFIX = "unsigned:"
-ENGINE_VERSION = "1.2.0"
+ENGINE_VERSION = "1.4.0"
 
 SELECT_KEYS = {getattr(IBus, f"KEY_{n}"): n - 1 for n in range(1, 10)}
 WORD_EXTRA_CHARS = {"'", "`"}
