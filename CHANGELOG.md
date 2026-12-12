@@ -4,6 +4,38 @@ All notable changes to Keyboard by Unsigned are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [android-v1.4.0] - 2026-12-12
+
+Update the app before installing packs from the new registry: version 1.3.0 can't install packs in the new pack format.
+
+### Added
+- **36 Indian languages** in one A–Z list. English is built in; each Indian language is a pack from the registry.
+- **"How do you want to type?"**: each language lists its ways to type with an example (`namaste → नमस्ते`), whether it gives word suggestions, and its download size. Extras offer more word suggestions and emoji search.
+- **Packs page**: the same language cards with switches to turn ways to type off and on, delete buttons, "Remove <language>", and "Show all files".
+- **Word suggestions on letter keyboards**: native-script layouts suggest and complete words as you type.
+- **Sylheti typing** in Syloti Nagri letters, from the Keyman Sylheti keyboard.
+- **Local test registry for debug builds**: `tools/local-registry.sh` serves a registry that a debug APK built with `-PregistryTestUrl` reads.
+
+### Changed
+- **Registry page reworked**: Add languages, Themes, and Check for updates / Update all.
+- **Translation languages come from the installed models**, including which directions are previews.
+- **Accessibility labels** for the setup, Packs, and registry screens.
+
+### Fixed
+- Generated layouts type their own script instead of Latin letters.
+
+## [linux-v1.4.0] - 2026-12-12
+
+Update the app before installing packs from the new registry: version 1.3.0 can't install packs in the new pack format.
+
+### Added
+- **Word suggestions in native scripts**: the engine suggests and completes words for native-script layouts.
+
+### Changed
+- **English only built in**: the Linux packages bundle English; install Indian languages from the registry with `unsigned-keyboard registry install <pack-id>`, which also installs the packs that way to type needs.
+- **New pack format**: packs describe themselves (description, script, an example per way to type, which dictionary an add-on extends), and the engine reads the bundled index entry of each pack.
+- **Registry compatibility** with the new catalog: Indian language packs, themes, and models install from the registry.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added
