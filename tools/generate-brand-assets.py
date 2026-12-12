@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 INK = "#171717"
 PAPER = "#ffffff"
+DEBUG_BG = "#f59e0b"
+DEBUG_BORDER = "#b45309"
 SIZE = 32
 
 # U+1692: three upright strokes crossing the horizontal Ogham stemline.
@@ -54,6 +56,25 @@ def icon(size):
     return render(size, size, size, badge=True)
 
 
+def debug_icon(size):
+    scale = 4
+    px = size * scale
+    image = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    unit = px / SIZE
+    radius = 7 * unit
+    draw.rounded_rectangle((0, 0, px - 1, px - 1), radius=radius, fill=DEBUG_BG)
+    inset = round(1.5 * unit)
+    draw.rounded_rectangle(
+        (inset, inset, px - 1 - inset, px - 1 - inset),
+        radius=max(1.0, radius - inset),
+        outline=DEBUG_BORDER,
+        width=max(2, round(1.25 * unit)),
+    )
+    draw.polygon([(round(x * unit), round(y * unit)) for x, y in OUTLINE], fill=INK)
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def image_bytes(image, fmt="PNG", **kwargs):
     with BytesIO() as output:
         image.save(output, format=fmt, optimize=True, **kwargs)
@@ -64,6 +85,7 @@ def assets():
     web = Path("apps/web")
     extension = Path("apps/extension/src")
     android = Path("apps/android/app/src/main/res")
+    android_debug = Path("apps/android/app/src/debug/res")
     yield web / "public/keyboard-icon.svg", svg()
     yield web / "public/keyboard-social.png", image_bytes(render(1200, 630, 416, badge=False))
     yield web / "src/app/favicon.ico", image_bytes(icon(48), "ICO", sizes=[(16, 16), (32, 32), (48, 48)])
@@ -72,6 +94,7 @@ def assets():
         yield extension / f"icons/keyboard-{size}.png", image_bytes(icon(size))
     for density, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
         yield android / f"mipmap-{density}/ic_launcher.png", image_bytes(icon(size))
+        yield android_debug / f"mipmap-{density}/ic_launcher.png", image_bytes(debug_icon(size))
 
 
 def main():
