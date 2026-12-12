@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -13,6 +14,12 @@ LINUX_FILES = [
     "apps/linux/ibus-engine-unsigned.py",
     "apps/linux/unsigned.xml",
 ]
+EXTENSION_FILES = [
+    "apps/extension/package.json",
+    "apps/extension/package-lock.json",
+    "apps/extension/src/manifest.chrome.json",
+    "apps/extension/src/manifest.firefox.json",
+]
 VERSION = re.compile(r'^version = "([^"]+)"', re.M)
 
 
@@ -24,7 +31,7 @@ class BumpVersionTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        for path in ["tools/bump-version.sh", "apps/linux/package.sh", *LINUX_FILES]:
+        for path in ["tools/bump-version.sh", "apps/linux/package.sh", *LINUX_FILES, *EXTENSION_FILES]:
             (self.tmp / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / path, self.tmp / path)
 
@@ -38,6 +45,14 @@ class BumpVersionTest(unittest.TestCase):
             text = (self.tmp / path).read_text()
             self.assertIn("9.8.7", text, path)
             self.assertNotIn(old, text, path)
+
+    def test_extension_sets_the_package_and_both_manifests(self):
+        self.assertEqual(self.bump("extension", "9.8.7").returncode, 0)
+        for path in EXTENSION_FILES:
+            self.assertEqual(json.loads((self.tmp / path).read_text())["version"], "9.8.7", path)
+        lock = json.loads((self.tmp / "apps/extension/package-lock.json").read_text())
+        self.assertEqual(lock["packages"][""]["version"], "9.8.7")
+        self.assertNotIn("9.8.7", (self.tmp / "apps/linux/Cargo.toml").read_text())
 
     def test_fails_when_a_version_is_missing(self):
         xml = self.tmp / "apps/linux/unsigned.xml"
@@ -57,11 +72,15 @@ class BumpVersionTest(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), cargo_version(self.tmp))
 
 
-class LinuxVersionsAgreeTest(unittest.TestCase):
+class VersionsAgreeTest(unittest.TestCase):
     def test_every_linux_file_has_the_cargo_version(self):
         version = cargo_version(ROOT)
         for path in LINUX_FILES:
             self.assertIn(version, (ROOT / path).read_text(), path)
+
+    def test_the_extension_package_and_manifests_have_one_version(self):
+        versions = {json.loads((ROOT / path).read_text())["version"] for path in EXTENSION_FILES}
+        self.assertEqual(len(versions), 1, versions)
 
 
 if __name__ == "__main__":

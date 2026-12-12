@@ -4,6 +4,15 @@ All notable changes to Keyboard by Unsigned are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [extension-v1.1.0] - 2026-12-12
+
+### Added
+- **Add Indian languages**: the extension's Languages page installs ways to type from the signed registry, with an example and download size for each, and More word suggestions. It removes or updates them too. Downloads stay off until you allow them.
+
+### Changed
+- **English only built in**: Indian languages come from the registry.
+- **Own release**: the extension has its own version and release (`extension-v*`) with Chrome and Firefox ZIPs and SHA-256 sums.
+
 ## [android-v1.4.0] - 2026-12-12
 
 Update the app before installing packs from the new registry: version 1.3.0 can't install packs in the new pack format.
@@ -35,6 +44,9 @@ Update the app before installing packs from the new registry: version 1.3.0 can'
 - **English only built in**: the Linux packages bundle English; install Indian languages from the registry with `unsigned-keyboard registry install <pack-id>`, which also installs the packs that way to type needs.
 - **New pack format**: packs describe themselves (description, script, an example per way to type, which dictionary an add-on extends), and the engine reads the bundled index entry of each pack.
 - **Registry compatibility** with the new catalog: Indian language packs, themes, and models install from the registry.
+
+### Fixed
+- `unsigned-keyboard registry install` installs the newest version of a pack and lists only the newest versions.
 
 ## [1.2.0] - 2026-12-03
 

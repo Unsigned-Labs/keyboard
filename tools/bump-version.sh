@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Bump version numbers for a single release track (android or linux).
+# Bump version numbers for a single release track (android, linux or extension).
 # Usage:
 #   tools/bump-version.sh android 1.3.0
 #   tools/bump-version.sh linux 1.2.1
+#   tools/bump-version.sh extension 1.1.0
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
-  echo "Usage: $0 <android|linux> <X.Y.Z>" >&2
+  echo "Usage: $0 <android|linux|extension> <X.Y.Z>" >&2
   exit 2
 fi
 
@@ -55,8 +56,23 @@ case "$TRACK" in
     echo "Linux: version ${VERSION}"
     echo "Next: update CHANGELOG.md with ## [linux-v${VERSION}], then tag linux-v${VERSION}"
     ;;
+  extension)
+    set_version apps/extension/package.json '^(  "version": ")[0-9.]+(",)$'
+    set_version apps/extension/package-lock.json '^(  "version": ")[0-9.]+(",)$'
+    # The lockfile's root package (`"": {`) repeats the version.
+    LOCK="$REPO_ROOT/apps/extension/package-lock.json"
+    if ! sed -n '/^    "": {/,/^      "version": /p' "$LOCK" | grep -Eq '^      "version": "[0-9.]+",$'; then
+      echo "Error: apps/extension/package-lock.json has no root package version" >&2
+      exit 1
+    fi
+    sed -i -E '/^    "": \{/,/^      "version": / s|^(      "version": ")[0-9.]+(",)$|\1'"${VERSION}"'\2|' "$LOCK"
+    set_version apps/extension/src/manifest.chrome.json '^( +"version": ")[0-9.]+(",)$'
+    set_version apps/extension/src/manifest.firefox.json '^( +"version": ")[0-9.]+(",)$'
+    echo "Browser extension: version ${VERSION}"
+    echo "Next: update CHANGELOG.md with ## [extension-v${VERSION}], then tag extension-v${VERSION}"
+    ;;
   *)
-    echo "Error: unknown track '$TRACK' (expected 'android' or 'linux')" >&2
+    echo "Error: unknown track '$TRACK' (expected 'android', 'linux' or 'extension')" >&2
     exit 2
     ;;
 esac
