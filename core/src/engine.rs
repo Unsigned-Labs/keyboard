@@ -180,6 +180,12 @@ impl Engine {
         to_json(&self.manager.dependents(id))
     }
 
+    /// [`PackManager::removal_plan`] for a JSON array of pack ids.
+    pub fn removal_plan(&self, ids_json: &str) -> Result<String, String> {
+        let ids: Vec<String> = serde_json::from_str(ids_json).map_err(|e| e.to_string())?;
+        Ok(to_json(&self.manager.removal_plan(&ids)))
+    }
+
     pub fn set_disabled(&mut self, id: &str, disabled: bool) -> Result<(), String> {
         self.try_set_disabled(id, disabled).map_err(Into::into)
     }

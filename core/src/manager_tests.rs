@@ -528,3 +528,45 @@ mod sources {
         assert_eq!(candidates, ["নদি", "nodi"]);
     }
 }
+
+/// Base packs bundled, the toy way to type and its scheme and word list added.
+fn toy_added() -> PackManager {
+    let added = ["org.example.input.toy", "org.example.transliteration.toy", "org.example.dictionary.toy"];
+    let mut manager = PackManager::new();
+    for id in all_ids().into_iter().filter(|id| !added.contains(&id.as_str())) {
+        let bytes = pack(&id);
+        manager.add_bundled_entry(&index_entry(&bytes, !UNREMOVABLE.contains(&id.as_str())), bytes);
+    }
+    for id in added {
+        manager.add_imported(pack(id)).unwrap();
+    }
+    manager
+}
+
+#[test]
+fn removing_a_way_to_type_takes_the_added_packs_only_it_used() {
+    let mut manager = toy_added();
+    let plan = manager.removal_plan(&["org.example.input.toy".into()]);
+    assert_eq!(plan.order, ["org.example.input.toy", "org.example.dictionary.toy", "org.example.transliteration.toy"]);
+    assert!(plan.blocked_by.is_empty());
+    for id in &plan.order {
+        manager.remove(id).unwrap();
+    }
+    assert!(manager.imported_ids().is_empty());
+}
+
+#[test]
+fn removing_a_scheme_takes_the_ways_to_type_that_require_it_first() {
+    let plan = toy_added().removal_plan(&["org.example.transliteration.toy".into()]);
+    let at = |id: &str| plan.order.iter().position(|o| o == id).unwrap();
+    assert!(at("org.example.input.toy") < at("org.example.transliteration.toy"));
+    assert!(plan.order.contains(&"org.example.dictionary.toy".to_string()));
+}
+
+#[test]
+fn removal_keeps_bundled_packs_and_is_blocked_by_unremovable_ones() {
+    let plan = toy_added().removal_plan(&["org.example.input.toy".into()]);
+    assert!(!plan.order.contains(&"org.example.layout.letters".to_string()));
+    let blocked = toy_added().removal_plan(&["org.example.layout.letters".into()]);
+    assert_eq!(blocked.blocked_by, ["org.example.layout.letters"]);
+}

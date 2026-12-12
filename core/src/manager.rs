@@ -221,6 +221,16 @@ pub struct ImportPlan {
     pub needs_confirmation: bool,
 }
 
+/// What removing packs takes with it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RemovalPlan {
+    /// The targets, the packs that require them, and the added packs only they used, each
+    /// before the packs it uses, so every step passes [`PackManager::remove`].
+    pub order: Vec<String>,
+    /// Packs that are part of the keyboard and would have to go, so nothing can be removed.
+    pub blocked_by: Vec<String>,
+}
+
 #[derive(Default, Clone)]
 pub struct PackManager {
     bundled: BTreeMap<String, Source>,
@@ -618,6 +628,57 @@ impl PackManager {
             .collect();
         out.sort_by(|a, b| a.name.cmp(&b.name));
         out
+    }
+
+    /// What removing `targets` takes with it: installed packs that require one of them, and added
+    /// packs nothing else uses once those are gone.
+    pub fn removal_plan(&self, targets: &[String]) -> RemovalPlan {
+        let chosen = self.chosen();
+        let required = |id: &str| -> BTreeSet<&str> {
+            chosen.get(id).map_or_else(BTreeSet::new, |(s, _)| {
+                s.manifest.requires.iter().filter(|r| !r.optional).map(|r| r.id.as_str()).collect()
+            })
+        };
+        let uses = |id: &str| -> BTreeSet<&str> {
+            chosen.get(id).map_or_else(BTreeSet::new, |(s, _)| s.manifest.requires.iter().map(|r| r.id.as_str()).collect())
+        };
+        let mut going: BTreeSet<&str> = targets.iter().filter_map(|t| chosen.get_key_value(t.as_str()).map(|(k, _)| *k)).collect();
+        loop {
+            let more: Vec<&str> = chosen
+                .keys()
+                .copied()
+                .filter(|id| !going.contains(id))
+                .filter(|id| required(id).iter().any(|r| going.contains(r)))
+                .chain(chosen.iter().filter_map(|(id, (_, origin))| {
+                    let used_by_going = going.iter().any(|g| uses(g).contains(id));
+                    let used_by_staying = chosen.keys().any(|other| !going.contains(other) && other != id && uses(other).contains(id));
+                    (*origin == Origin::Imported && !going.contains(id) && used_by_going && !used_by_staying).then_some(*id)
+                }))
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            going.extend(more);
+        }
+        let blocked_by = going
+            .iter()
+            .filter(|id| !self.imported.contains_key(**id) && !self.removable(id))
+            .map(|id| id.to_string())
+            .collect();
+        let mut order = Vec::new();
+        let mut remaining = going.clone();
+        while !remaining.is_empty() {
+            let mut next: Vec<&str> =
+                remaining.iter().copied().filter(|id| !remaining.iter().any(|o| o != id && uses(o).contains(id))).collect();
+            if next.is_empty() {
+                next = remaining.iter().copied().collect();
+            }
+            for id in next {
+                remaining.remove(id);
+                order.push(id.to_string());
+            }
+        }
+        RemovalPlan { order, blocked_by }
     }
 
     /// Switch a pack off or on. The packs every install keeps can't be switched off.
