@@ -64,7 +64,7 @@ language model and has no sentence-context rescoring or personalized vocabulary.
 Phonetic indexing inverts the installed scheme's categories, vowel marks, explicit virama,
 combination and joined-consonant metadata. The bounded 16-reading beam includes inherent-vowel
 omission and alternate spellings, so Latin paths can retrieve Indian-language dictionary outputs
-(for example Assamese, Bangla, or Hindi). It is deliberately **not exhaustive**: unusual long spellings, punctuation/apostrophes,
+(for example Assamese, Bengali, or Hindi). It is deliberately **not exhaustive**: unusual long spellings, punctuation/apostrophes,
 unsupported scheme inversions and out-of-vocabulary names can be missed. Same-path homophones,
 repeated-letter ambiguity and very short words depend heavily on frequency and alternatives.
 
@@ -83,5 +83,5 @@ node bindings/tests/gesture.smoke.mjs bindings/wasm/pkg/transliterator_wasm.js /
 ```
 
 The Android host runner also invokes actual compiled Kotlin → JNI calls with independent,
-hand-plotted English/repeated-letter and Assamese/Bangla/Hindi fixtures, and checks every ABI
+hand-plotted English/repeated-letter and Assamese/Bengali/Hindi fixtures, and checks every ABI
 export against Kotlin external methods. Device editor readback remains a separate requirement.

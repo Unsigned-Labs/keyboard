@@ -14,7 +14,7 @@ import `in`.unsigned.keyboard.R
 
 /**
  * Interactive styled-text bar above the keys: type in any script (including phonetic Assamese,
- * Bangla, or Hindi) and tap a live-rendered preview card to insert it as a PNG via commitContent.
+ * Bengali, or Hindi) and tap a live-rendered preview card to insert it as a PNG via commitContent.
  */
 @SuppressLint("ViewConstructor")
 internal class WordStyleBar(

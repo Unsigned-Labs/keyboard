@@ -41,7 +41,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#latin-text")?.value === "the ");
   console.log("English autocorrect on Space passed: teh -> the");
 
-  // Pack state handling: unremovable QWERTY removal mark ignored, disabling Bangla transliteration hides bn.phonetic
+  // Pack state handling: unremovable QWERTY removal mark ignored, disabling Bengali transliteration hides bn.phonetic
   const state = { format: "unsigned-keyboard-pack-state", version: 1, removed: ["in.unsigned.layout.qwerty"], disabled: [] };
   await page.evaluate((s) => localStorage.setItem("unsigned-keyboard.pack-state", JSON.stringify(s)), state);
   await page.reload({ waitUntil: "networkidle" });

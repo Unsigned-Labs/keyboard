@@ -29,9 +29,9 @@ WAYS = {
     "English letters": "text stays in English (Latin) letters, with the language's word suggestions",
     "InScript": "the Indian standard keyboard layout",
     "Compact": "the language's letters on bigger keys, fewer to a row",
-    "Probhat": "the Probhat layout for Bangla",
+    "Probhat": "the Probhat layout for Bengali",
     "Jatiyo": "the Jatiyo layout, Bangladesh's national standard",
-    "Unijoy": "the Unijoy layout for Bangla",
+    "Unijoy": "the Unijoy layout for Bengali",
     "Traditional": "the traditional Nepali typewriter layout",
 }
 

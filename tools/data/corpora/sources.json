@@ -1,5 +1,5 @@
 {
-  "description": "Pinned inputs of tools/build-corpus-dictionary.py (Assamese, Bangla, Hindi word lists and word pairs), tools/build-english-dictionary.py (English word pairs and offensive flags) and tools/eval-language-data.py (held-out text). Nothing here is committed data: the tools download these files (or take local copies from --downloads), check size and SHA-256, and write the packs into $UNSIGNED_PACK_SOURCES. Licences checked at the primary source on 2026-12-02.",
+  "description": "Pinned inputs of tools/build-corpus-dictionary.py (Assamese, Bengali, Hindi word lists and word pairs), tools/build-english-dictionary.py (English word pairs and offensive flags) and tools/eval-language-data.py (held-out text). Nothing here is committed data: the tools download these files (or take local copies from --downloads), check size and SHA-256, and write the packs into $UNSIGNED_PACK_SOURCES. Licences checked at the primary source on 2026-12-02.",
   "sangraha": {
     "name": "AI4Bharat Sangraha, verified split",
     "repository": "https://huggingface.co/datasets/ai4bharat/sangraha",

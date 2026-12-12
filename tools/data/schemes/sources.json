@@ -1,5 +1,5 @@
 {
-  "description": "Pinned inputs of tools/build-scheme-spellings.py (loose spellings of the Assamese, Bangla and Hindi transliteration schemes). Nothing here is committed data: the generator downloads these files (or takes local copies from --downloads), checks size and SHA-256, and writes the schemes in $UNSIGNED_PACK_SOURCES.",
+  "description": "Pinned inputs of tools/build-scheme-spellings.py (loose spellings of the Assamese, Bengali and Hindi transliteration schemes). Nothing here is committed data: the generator downloads these files (or takes local copies from --downloads), checks size and SHA-256, and writes the schemes in $UNSIGNED_PACK_SOURCES.",
   "cldr": {
     "name": "Unicode CLDR transforms",
     "repository": "https://github.com/unicode-org/cldr",

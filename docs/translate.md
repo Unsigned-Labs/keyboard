@@ -15,7 +15,7 @@ translated on the device only; it is never sent anywhere, stored, logged or lear
 2. Tap **Translate** in the keyboard toolbar (pinned by default). A bar replaces the suggestion
    strip: *source language* ⇄ *target language*, the text being typed, and its status.
 3. Type in the bar with the current keyboard. Phonetic Indian-language styles (such as Assamese,
-   Bangla, or Hindi) write each word as the field shows it while composing (the top dictionary-ranked candidate, else
+   Bengali, or Hindi) write each word as the field shows it while composing (the top dictionary-ranked candidate, else
    the scheme's output): `moi bhal asu` with the Assamese style is `মই ভাল আছু` in the bar
    and in the field, translated as "I'm good". The bar has no candidate strip: personal words and alternative
    candidates are not offered there. After a 300 ms pause the text is translated and the translation
@@ -157,7 +157,7 @@ direction.
 
 **English → Assamese is a preview.** It is clearly the weakest direction (chrF++ 38.3, BLEU 7.2;
 spot checks show wrong word choices such as "mice" as উৰু). It is published, not hidden,
-because the output is Assamese in the correct script (ৰ/ৱ, not Bangla র/ব) that conveys the
+because the output is Assamese in the correct script (ৰ/ৱ, not Bengali র/ব) that conveys the
 gist, and the `en-indic` pack lists it in `translation.preview_directions`
 (`tools/data/translate/models.json`), so it is labelled "Assamese (preview)" in the bar's language
 picker, the bar and its status, and in Translate settings until Basanta's native review. Native review of the other

@@ -4,15 +4,15 @@ release_filter: '^android-v[0-9]+\.[0-9]+\.[0-9]+$'
 match: '^keyboard-[0-9]+\.[0-9]+\.[0-9]+(-release)?\.apk$'
 
 name: Keyboard by Unsigned
-summary: Offline Indian-language keyboard for Assamese, Bangla, Hindi, and English.
+summary: Offline Indian-language keyboard for Assamese, Bengali, Hindi, and English.
 description: |
   Keyboard by Unsigned is an open-source, offline-first Android keyboard for Indian languages
-  (Assamese, Bangla, Hindi) and English.
+  (Assamese, Bengali, Hindi) and English.
 
   Features:
   - Phonetic transliteration, Romanized Latin, and native layouts
   - Autocorrect, next-word prediction, swipe typing, and on-device learning (paused in incognito)
-  - Emoji search across English, Assamese, Bangla, and Hindi, plus kaomoji, clipboard history, and text editing
+  - Emoji search across English, Assamese, Bengali, and Hindi, plus kaomoji, clipboard history, and text editing
   - Optional offline Whisper voice typing and IndicTrans2 on-device translation packs
   - Monochrome light and dark themes, custom theme editor, and standard open-format resource packs
   - Offline by default — no telemetry, no cloud typing, no background network calls
@@ -22,7 +22,7 @@ tags:
   - keyboard
   - ime
   - assamese
-  - bangla
+  - bengali
   - hindi
   - indic
   - privacy

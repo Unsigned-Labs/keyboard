@@ -243,9 +243,9 @@ if __name__ == '__main__':
     for args in [('as', 'inscript', 'InScript', inscript,
                   'Assamese InScript keys adapted for touch.', 'নমস্কাৰ'),
                  ('bn', 'inscript', 'InScript', inscript,
-                  'Bangla InScript keys adapted for touch.', 'নমস্কার'),
+                  'Bengali InScript keys adapted for touch.', 'নমস্কার'),
                  ('hi', 'inscript', 'InScript', inscript,
                   'Hindi InScript keys adapted for touch.', 'नमस्ते'),
-                 ('bn', 'probhat', 'Probhat', 'The Probhat layout from Bangla desktop keyboards.',
-                  'Bangla Probhat keys adapted for touch.', 'নমস্কার')]:
+                 ('bn', 'probhat', 'Probhat', 'The Probhat layout from Bengali desktop keyboards.',
+                  'Bengali Probhat keys adapted for touch.', 'নমস্কার')]:
         generate(*args)

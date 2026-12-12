@@ -163,6 +163,6 @@ def generate(style, way, description, layout_description):
 
 if __name__ == '__main__':
     generate('jatiyo', 'Jatiyo', "Bangladesh's national standard layout, as on desktop keyboards.",
-             'Bangla Jatiyo keys adapted for touch.')
+             'Bengali Jatiyo keys adapted for touch.')
     generate('unijoy', 'Unijoy', 'The Unijoy layout used across Bangladesh, as on desktop keyboards.',
-             'Bangla Unijoy keys adapted for touch.')
+             'Bengali Unijoy keys adapted for touch.')

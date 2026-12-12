@@ -22,7 +22,7 @@ const languages = [
     latinExample: "bhaxa",
   },
   {
-    id: "bangla", name: "Bangla", tag: "bn", nativeName: "বাংলা",
+    id: "bangla", name: "Bengali", tag: "bn", nativeName: "বাংলা",
     phonetic: <>
       Type <code>bangla</code> for <span lang="bn" className="native-text">বাংলা</span> or <code>ami</code> for{" "}
       <span lang="bn" className="native-text">আমি</span>.
@@ -99,7 +99,7 @@ export default function TypingGuide() {
           <Link href="/download/android" prefetch={false} className="site-link inline-flex min-h-8 items-center">Android setup instructions</Link>
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
-          The examples below show phonetic, native and Romanized Latin typing in Assamese, Bangla and Hindi once they are added, and English; every Indian language follows the same styles.
+          The examples below show phonetic, native and Romanized Latin typing in Assamese, Bengali and Hindi once they are added, and English; every Indian language follows the same styles.
         </p>
       </section>
 

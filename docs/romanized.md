@@ -23,7 +23,7 @@ input methods (removing one leaves its style typing plain Latin). On Android, In
 are installed from the signed [pack registry](registry.md) during onboarding or in Settings; the
 share-alike `.latin.wikipedia` lists are optional registry packs that extend a base Latin list
 (`dictionary.extends`, [packs.md](packs.md#word-lists-that-extend-another-list)). Sizes and
-measurements for the initial Assamese, Bangla, and Hindi packs are in
+measurements for the initial Assamese, Bengali, and Hindi packs are in
 [language-data.md](language-data.md).
 
 ## How the word lists are made
@@ -52,14 +52,14 @@ runs):
    probability. The most common spelling also gets a short-vowel variant (`aapuni` → `apuni`) with
    40 % of its share, as chats write doubled vowels once. A Latin spelling's count is the sum over
    the native words it spells. A guessed (not attested) spelling that is a word of the English
-   list is dropped: guesses such as `theyre` or `take` for Bangla words otherwise read as English
+   list is dropped: guesses such as `theyre` or `take` for Bengali words otherwise read as English
    and showed up as English next words after `ami`.
 3. **Next word.** The native list's own word pairs (its `frequency-counts.json`; Sangraha news
    text plus Tatoeba's everyday sentences for the bundled lists), mapped onto each word's most
    common spelling. The user's own pairs are learned on the device as for English.
 4. **Spelling key** (`tools/data/romanized/spelling-keys.json`, copied into the manifest): only
    merges spellings of one sound (doubled vowels, `ee`/`i`, `oo`/`u`, `ph`/`f`, `z`/`j`, `w`/`v`
-   for Hindi, `bh`/`v` and `sh`/`s` for Bangla, `x`/`s`/`ch`/`sh` for Assamese). Aspiration and
+   for Hindi, `bh`/`v` and `sh`/`s` for Bengali, `x`/`s`/`ch`/`sh` for Assamese). Aspiration and
    `a`/`o` stay apart: merging them made `accha` the same word as `ac` and `kha` as `ka`.
 
 ## Sources and licences (checked at the primary source)
@@ -89,7 +89,7 @@ Chats mix English into romanized text. The Latin styles list `in.unsigned.dictio
 - next-word pairs and learning stay in the style's own language scope (`as`/`Latn` etc.).
 
 Words in both lists (`the` is also Hindi थे) count as romanized. Chunk 2's secondary-language
-setting still works on top (e.g. Hindi phonetic suggestions while typing romanized Bangla).
+setting still works on top (e.g. Hindi phonetic suggestions while typing romanized Bengali).
 
 ## Suggest vs accept
 

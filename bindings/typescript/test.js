@@ -20,4 +20,4 @@ assert.equal(JSON.parse(store.candidates('in.unsigned.input.as.phonetic', 'oxom'
 const scheme = JSON.stringify(JSON.parse(store.packJson('in.unsigned.transliteration.bn')).schema);
 assert.equal(new Transliterator(scheme).transliterate('bangla'), 'বাঙ্লা');
 assert.throws(() => store.remove('in.unsigned.layout.qwerty'), /can't be removed/);
-console.log(`${index.packs.length} packs loaded; Hindi, Assamese and Bangla typing checked`);
+console.log(`${index.packs.length} packs loaded; Hindi, Assamese and Bengali typing checked`);

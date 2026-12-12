@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the optional Wikipedia word list of Assamese, Bangla or Hindi: a share-alike pack that
+"""Build the optional Wikipedia word list of Assamese, Bengali or Hindi: a share-alike pack that
 extends the bundled list.
 
     export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
@@ -40,11 +40,11 @@ LANGUAGES = {
     "as": {
         "name": "Assamese", "native_name": "অসমীয়া", "script": "Beng", "range": "\u0980-\u09FF",
         "vowels": "অআইঈউঊঋএঐওঔ", "marks": "\u09bc\u09be-\u09cd\u09d7\u0981-\u0983",
-        # Bangla র and ব-as-wa never appear in Assamese spelling.
+        # Bengali র and ব-as-wa never appear in Assamese spelling.
         "reject": "\u09b0", "size": 40000,
     },
     "bn": {
-        "name": "Bangla", "native_name": "বাংলা", "script": "Beng", "range": "\u0980-\u09FF",
+        "name": "Bengali", "native_name": "বাংলা", "script": "Beng", "range": "\u0980-\u09FF",
         "vowels": "অআইঈউঊঋএঐওঔ", "marks": "\u09bc\u09be-\u09cd\u09d7\u0981-\u0983",
         "reject": "\u09f0\u09f1", "size": 50000,
     },

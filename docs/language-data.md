@@ -6,7 +6,7 @@ measured for Indian languages and English. All data lives in the pack sources
 installable packs through the [pack registry](registry.md); the repository holds the generators and
 their lockfiles (URL, size, SHA-256 of every input).
 
-The pack tables and held-out evaluations below document the initial Assamese (`as`), Bangla (`bn`),
+The pack tables and held-out evaluations below document the initial Assamese (`as`), Bengali (`bn`),
 Hindi (`hi`), and English (`en`) packs; the same pipeline builds dictionaries and schemes for
 additional Indian languages.
 
@@ -81,7 +81,7 @@ How the bundled native lists are counted (`tools/build-corpus-dictionary.py`, `t
 spellings people type for a letter, read by the candidate model at a slip's cost, never by exact
 transliteration) and `optional_signs` (signs people leave out: chandrabindu). Loose spellings come
 from the ASCII form of CLDR's InterIndic → Latin transform plus pronunciation spellings in
-`tools/data/schemes/spellings.json` (e.g. Assamese `x` for শ/ষ/স, Bangla `sh` for স), minus
+`tools/data/schemes/spellings.json` (e.g. Assamese `x` for শ/ষ/স, Bengali `sh` for স), minus
 listed exclusions with reasons (CLDR reads Assamese ৱ as `r`).
 
 Fixed gap-report misses (each a test in `core/tests/language_data.rs`):
@@ -92,8 +92,8 @@ Fixed gap-report misses (each a test in `core/tests/language_data.rs`):
 | Assamese phonetic | `pao` | পাওঁ (পাঁও listed) | পাও |
 | Assamese phonetic | `axomiya` | অসমীয়া | আসমিয়া |
 | Assamese phonetic | `xikkha` | শিক্ষা | সিক্খা |
-| Bangla phonetic | `bhalobashi` | ভালবাসি | ভালবাশি |
-| Bangla phonetic | `shikkha` | শিক্ষা | শিক্খা |
+| Bengali phonetic | `bhalobashi` | ভালবাসি | ভালবাশি |
+| Bengali phonetic | `shikkha` | শিক্ষা | শিক্খা |
 
 ## Measured
 
@@ -141,7 +141,7 @@ On held-out human spellings and held-out next-word pairs every language improved
 
 ## Review caveats
 
-The fixed gap-report words and follow-up regressions (Bangla `acho -> আছো`, Assamese `asa -> আছা`,
+The fixed gap-report words and follow-up regressions (Bengali `acho -> আছো`, Assamese `asa -> আছা`,
 Assamese Latin `moi -> mur`) are covered by tests in `core/tests/language_data.rs`, but they are not
 a general accuracy guarantee across every informal spelling. Keep the per-language review sheets for
 a fluent reader's verdict.

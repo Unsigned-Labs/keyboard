@@ -6,7 +6,7 @@
     <string name="onboarding_welcome_title">Welcome to Keyboard by Unsigned</string>
     <string name="onboarding_welcome_subtitle">English is already ready offline. Choose any Indian languages you want to add, or continue with English only.</string>
     <string name="onboarding_reentry_subtitle">English works offline already. Pick languages to see their ways to type.</string>
-    <string name="onboarding_search_hint">Search Indian languages (Hindi, தமிழ், Bangla…)</string>
+    <string name="onboarding_search_hint">Search Indian languages (Hindi, தமிழ், Bengali…)</string>
     <string name="onboarding_search_clear">Clear search</string>
     <string name="onboarding_section_languages">Indian languages</string>
     <string name="onboarding_section_search_results">Matching languages</string>

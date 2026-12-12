@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a romanized (Latin-script) dictionary pack for Assamese, Bangla or Hindi.
+"""Build a romanized (Latin-script) dictionary pack for Assamese, Bengali or Hindi.
 
     export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
     tools/build-romanized-dictionary.py as --downloads ~/romanized-downloads
@@ -45,7 +45,7 @@ DATA = Path(__file__).resolve().parent / "data" / "romanized"
 CORPORA = Path(__file__).resolve().parent / "data" / "corpora" / "sources.json"
 LANGUAGES = {
     "as": ("asm", "Assamese"),
-    "bn": ("ben", "Bangla"),
+    "bn": ("ben", "Bengali"),
     "hi": ("hin", "Hindi"),
 }
 TRAINING_PAIRS = 100_000
