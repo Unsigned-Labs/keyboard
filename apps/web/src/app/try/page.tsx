@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePacks } from "@/hooks/usePacks";
 import {
@@ -8,8 +8,8 @@ import {
   candidates,
   clearLearnedPairs,
   convertText,
+  inputMethodExample,
   inputMethodStyle,
-  languageLabel,
   learnedCount,
   learnedPairs,
   nextWords,
@@ -18,20 +18,11 @@ import {
 
 import { previousTwoWords, previousWordBefore } from "@unsigned/pack-client";
 
-const examples: Record<string, string> = {
-  "in.unsigned.input.as.phonetic": "bhaxa",
-  "in.unsigned.input.bn.phonetic": "bangla",
-  "in.unsigned.input.hi.phonetic": "hindi",
-  "in.unsigned.input.as.latin": "bhaxa",
-  "in.unsigned.input.bn.latin": "bangla",
-  "in.unsigned.input.hi.latin": "namaste",
-  "in.unsigned.input.en": "hello",
-};
-
 export default function TryPage() {
   const [id, setId] = useState("");
   const { store, inputMethods, defaultInputMethod, ready, error } = usePacks(id);
-  const [input, setInput] = useState("bhaxa");
+  const [input, setInput] = useState("");
+  const shownExample = useRef("");
   const [copyStatus, setCopyStatus] = useState("");
   const [enableAutocorrect, setEnableAutocorrect] = useState(true);
   const [enableNextWord, setEnableNextWord] = useState(true);
@@ -40,9 +31,9 @@ export default function TryPage() {
   const [undoFix, setUndoFix] = useState<{ before: string; from: string; to: string } | null>(null);
 
   const selected = inputMethods.find((method) => method.id === id);
-  const tag = selected?.language ?? "as";
+  const tag = selected?.language;
   const style = ready && store && selected ? inputMethodStyle(store, selected.id) : "phonetic";
-  const example = examples[id] ?? examples[`in.unsigned.input.${tag}.phonetic`] ?? "";
+  const example = ready && store && selected ? inputMethodExample(store, selected.id) : "";
   const endsWithSpace = /\s$/.test(input);
   const word = !endsWithSpace ? /\S+$/.exec(input)?.[0] : undefined;
 
@@ -51,6 +42,12 @@ export default function TryPage() {
       setId(inputMethods.find((method) => method.id === defaultInputMethod)?.id ?? inputMethods[0].id);
     }
   }, [inputMethods, selected, defaultInputMethod]);
+
+  useEffect(() => {
+    if (!example) return;
+    setInput((current) => (!current || current === shownExample.current ? example : current));
+    shownExample.current = example;
+  }, [example]);
 
   const savedLearnedTotal = useMemo(() => {
     void learnedRevision;
@@ -152,15 +149,13 @@ export default function TryPage() {
             const next = inputMethods.find((method) => method.id === event.target.value);
             if (!next) return;
             setId(next.id);
-            const nextExample = examples[next.id] ?? "";
-            if (!input || input === example) edit(nextExample);
-            else setCopyStatus("");
+            setCopyStatus("");
           }}
         >
           {!inputMethods.length && <option value="">Loading languages…</option>}
           {inputMethods.map((method) => (
             <option key={method.id} value={method.id} lang={method.language}>
-              {languageLabel(method)}
+              {method.name}
             </option>
           ))}
         </select>

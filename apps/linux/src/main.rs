@@ -177,9 +177,7 @@ fn load_from(dirs: &[PathBuf], imported: Option<&Path>, state_path: Option<&Path
         for entry in &index.packs {
             match std::fs::read(dir.join(&entry.file)) {
                 Ok(bytes) => {
-                    if let Err(e) = engine.add_bundled(bytes, entry.removable) {
-                        eprintln!("{}: {e}", entry.file);
-                    }
+                    engine.add_bundled_index_entry(entry, bytes);
                 }
                 Err(e) => eprintln!("{}: {e}", entry.file),
             }

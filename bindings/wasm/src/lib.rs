@@ -61,10 +61,11 @@ impl PackStore {
         PackStore { inner: transliterator::Engine::new() }
     }
 
-    /// Add a bundled pack ZIP (call `rebuild` after adding). Returns its info as JSON.
+    /// Add a bundled pack ZIP with its `index.json` entry as JSON (call `rebuild` after adding).
+    /// Returns its info as JSON; a pack file that can't be read is listed with its problem.
     #[wasm_bindgen(js_name = addBundled)]
-    pub fn add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<String, JsValue> {
-        self.inner.add_bundled(bytes, removable).map_err(error)
+    pub fn add_bundled(&mut self, entry: &str, bytes: Vec<u8>) -> Result<String, JsValue> {
+        self.inner.add_bundled_entry(entry, bytes).map_err(error)
     }
 
     #[wasm_bindgen(js_name = addImported)]

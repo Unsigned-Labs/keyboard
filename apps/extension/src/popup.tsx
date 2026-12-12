@@ -9,7 +9,7 @@ import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
 import LanguageSelector from "@/components/LanguageSelector";
 import {
   DEFAULT_SETTINGS,
-  languageNames,
+  nativeLanguageName,
   packIndex,
   typingInputMethods,
   type ExtensionSettings,
@@ -39,7 +39,7 @@ const PopupContent: React.FC = () => {
     });
     Promise.all([typingInputMethods(), packIndex()])
       .then(([ims, index]) => {
-        setLanguages(ims.map((im) => ({ id: im.id, ...languageNames(im) })));
+        setLanguages(ims.map((im) => ({ id: im.id, name: im.name, nativeName: nativeLanguageName(im) })));
         setSelectedId((id) =>
           ims.some((im) => im.id === id)
             ? id

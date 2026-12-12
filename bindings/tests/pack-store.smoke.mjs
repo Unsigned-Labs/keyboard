@@ -16,12 +16,29 @@ const bytes = (data) => (wasm ? new Uint8Array(data) : data);
 
 const index = JSON.parse(readFileSync(join(packsDir, "index.json"), "utf8"));
 const store = new api.PackStore();
-for (const entry of index.packs) store.addBundled(bytes(readFileSync(join(packsDir, entry.file))), entry.removable);
+for (const entry of index.packs) store.addBundled(JSON.stringify(entry), bytes(readFileSync(join(packsDir, entry.file))));
 store.rebuild();
 const list = JSON.parse(store.list());
 assert.equal(list.length, index.packs.length);
 assert.deepEqual(list.filter((p) => !p.active).map((p) => [p.id, p.problem]), []);
 console.log(`${list.length} packs loaded and active`);
+
+// A bundled file this version can't read is listed with its problem; the others still load.
+const damaged = index.packs.find((p) => p.id === "in.unsigned.dictionary.as");
+const partial = new api.PackStore();
+for (const entry of index.packs) {
+  const file = entry === damaged ? Buffer.from("not a zip") : readFileSync(join(packsDir, entry.file));
+  partial.addBundled(JSON.stringify(entry), bytes(file));
+}
+partial.rebuild();
+const partialList = JSON.parse(partial.list());
+assert.equal(partialList.length, index.packs.length);
+const listedDamaged = partialList.find((p) => p.id === damaged.id);
+assert.equal(listedDamaged.active, false);
+assert.match(listedDamaged.problem, /^not a pack file/);
+assert.equal(partialList.find((p) => p.id === "in.unsigned.input.as.phonetic").active, true);
+partial.free?.();
+console.log(`a damaged bundled pack is listed with its problem: ${listedDamaged.problem}`);
 
 const assamese = JSON.parse(store.packJson("in.unsigned.dictionary.as"));
 assert.equal(assamese.dictionary.words, 40000);

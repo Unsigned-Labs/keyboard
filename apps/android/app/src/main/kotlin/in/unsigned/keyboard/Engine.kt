@@ -8,7 +8,8 @@ object Engine {
 
     external fun validateRestore(packs: Array<ByteArray>, state: String): String
     external fun reset()
-    external fun addBundled(bytes: ByteArray, removable: Boolean): String
+    /** [entry] is the pack's index.json entry; a pack file that can't be read is listed with its problem. */
+    external fun addBundled(entry: String, bytes: ByteArray): String
     external fun addImported(bytes: ByteArray): String
     external fun setState(json: String)
     external fun state(): String

@@ -16,7 +16,7 @@ const fixture = JSON.parse(readFileSync(new URL("./bangla-native-cases.json", im
 const store = new api.PackStore();
 for (const entry of JSON.parse(readFileSync(join(packsDir, "index.json"), "utf8")).packs) {
   assert(!/bn\.(jatiyo|unijoy)$/.test(entry.id), "optional pack cannot enter a default index");
-  store.addBundled(bytes(readFileSync(join(packsDir, entry.file))), entry.removable);
+  store.addBundled(JSON.stringify(entry), bytes(readFileSync(join(packsDir, entry.file))));
 }
 store.rebuild();
 for (const style of ["jatiyo", "unijoy"]) assert.equal(store.layout(`in.unsigned.layout.bn.${style}`) ?? null, null);

@@ -4,7 +4,6 @@ import {
   countLearnedPairs,
   getLearnedPairs,
   indexTypingInputMethods,
-  languageLabel,
   resolvePackClosure,
   type Candidate,
   type InputStyle,
@@ -15,7 +14,6 @@ import {
 } from "@unsigned/pack-client";
 
 export {
-  languageLabel,
   type Candidate,
   type InputStyle,
   type PackIndex,
@@ -138,7 +136,7 @@ async function loadPackClosure(store: PackStore, targetIds: string[]): Promise<v
           const response = await fetch(`/packs/${entry.file}`);
           if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
           const bytes = new Uint8Array(await response.arrayBuffer());
-          store.addBundled(bytes, entry.removable);
+          store.addBundled(JSON.stringify(entry), bytes);
           st.loaded.add(entry.id);
           addedAny = true;
         })();
@@ -162,6 +160,15 @@ export function inputMethodStyle(store: PackStore, id: string): InputStyle {
   if (!raw) return "latin";
   const parsed = JSON.parse(raw) as { input_method?: { transliteration?: string | null } };
   return parsed.input_method?.transliteration ? "phonetic" : "latin";
+}
+
+/** The manifest's typing example: what to type, or the text itself when the style types it as it is. */
+export function inputMethodExample(store: PackStore, id: string): string {
+  const raw = store.packJson(id);
+  if (!raw) return "";
+  const parsed = JSON.parse(raw) as { input_method?: { example?: { input?: string; output?: string } } };
+  const example = parsed.input_method?.example;
+  return example?.input ?? example?.output ?? "";
 }
 
 /**

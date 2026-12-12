@@ -1,12 +1,12 @@
 import {
-  languageNames,
+  nativeLanguageName,
   type Candidate,
   type InputStyle,
   type PackIndex,
   type PackIndexEntry,
 } from "@unsigned/pack-client";
 
-export { languageNames, type Candidate, type InputStyle, type PackIndex, type PackIndexEntry };
+export { nativeLanguageName, type Candidate, type InputStyle, type PackIndex, type PackIndexEntry };
 
 export interface ExtensionSettings {
   isEnabled: boolean;

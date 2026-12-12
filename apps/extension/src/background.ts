@@ -53,7 +53,7 @@ async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
           const response = await fetch(chrome.runtime.getURL(`packs/${entry.file}`));
           if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
           const bytes = new Uint8Array(await response.arrayBuffer());
-          store.addBundled(bytes, entry.removable);
+          store.addBundled(JSON.stringify(entry), bytes);
           loadedPacks.add(entry.id);
           addedAny = true;
         })();
@@ -70,6 +70,8 @@ async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
     store.rebuild();
     lastState = state;
   }
+  const info = JSON.parse(store.list()).find((p: { id: string }) => p.id === inputMethodId);
+  if (!info?.active) throw new Error(info?.problem ?? `Unavailable input method: ${inputMethodId}`);
   return store;
 }
 

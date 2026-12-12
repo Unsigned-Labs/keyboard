@@ -74,7 +74,7 @@ async function bundledPack<T>(id: string, signal: AbortSignal): Promise<T> {
       const entry = index.packs.find((p) => p.id === packId)!;
       const response = await fetch(`/packs/${entry.file}`, { signal });
       if (!response.ok) throw new Error(`Could not load ${packId} (${response.status}).`);
-      store.addBundled(new Uint8Array(await response.arrayBuffer()), true);
+      store.addBundled(JSON.stringify(entry), new Uint8Array(await response.arrayBuffer()));
     }
     store.rebuild();
     return JSON.parse(store.packJson(id) ?? "null");

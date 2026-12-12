@@ -41,10 +41,11 @@ impl PackStore {
         Self { inner: transliterator::Engine::new() }
     }
 
-    /// Add a bundled pack ZIP (call `rebuild` after adding). Returns its info as JSON.
+    /// Add a bundled pack ZIP with its `index.json` entry as JSON (call `rebuild` after adding).
+    /// Returns its info as JSON; a pack file that can't be read is listed with its problem.
     #[napi]
-    pub fn add_bundled(&mut self, bytes: Buffer, removable: bool) -> napi::Result<String> {
-        self.inner.add_bundled(bytes.to_vec(), removable).map_err(error)
+    pub fn add_bundled(&mut self, entry: String, bytes: Buffer) -> napi::Result<String> {
+        self.inner.add_bundled_entry(&entry, bytes.to_vec()).map_err(error)
     }
 
     #[napi]

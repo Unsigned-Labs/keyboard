@@ -11,7 +11,7 @@ public class GestureSmoke {
         JSONArray packs=new JSONObject(Files.readString(dir.resolve("index.json"))).getJSONArray("packs");
         for(int i=0;i<packs.length();i++){
             JSONObject p=packs.getJSONObject(i);
-            engine.addBundled(Files.readAllBytes(dir.resolve(p.getString("file"))),p.getBoolean("removable"));
+            engine.addBundled(p.toString(),Files.readAllBytes(dir.resolve(p.getString("file"))));
         }
         engine.rebuild();
         JSONArray keys=new JSONArray();

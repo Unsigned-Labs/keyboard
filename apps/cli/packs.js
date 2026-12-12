@@ -24,7 +24,7 @@ function loadPacks(store, extraDirs = [], onError = () => {}) {
     const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
     for (const entry of index.packs) {
       try {
-        store.addBundled(fs.readFileSync(path.join(dir, entry.file)), entry.removable);
+        store.addBundled(JSON.stringify(entry), fs.readFileSync(path.join(dir, entry.file)));
       } catch (error) {
         onError(path.join(dir, entry.file), error);
       }

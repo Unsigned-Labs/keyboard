@@ -10,7 +10,7 @@ const source=resolve(artifact),wasm=source.endsWith('.js');
 const api=wasm?await import(pathToFileURL(source)):createRequire(import.meta.url)(source);
 if(wasm)await api.default({module_or_path:readFileSync(source.replace(/\.js$/,'_bg.wasm'))});
 const store=new api.PackStore();
-for(const p of JSON.parse(readFileSync(join(packsDir,'index.json'))).packs)store.addBundled(wasm?new Uint8Array(readFileSync(join(packsDir,p.file))):readFileSync(join(packsDir,p.file)),p.removable);
+for(const p of JSON.parse(readFileSync(join(packsDir,'index.json'))).packs)store.addBundled(JSON.stringify(p),wasm?new Uint8Array(readFileSync(join(packsDir,p.file))):readFileSync(join(packsDir,p.file)));
 store.rebuild();
 const keys=[];
 for(const [y,row,offset] of [[0,'qwertyuiop',0],[50,'asdfghjkl',10],[100,'zxcvbnm',30]]) {

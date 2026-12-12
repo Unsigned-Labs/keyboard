@@ -12,7 +12,7 @@ execFileSync('cargo', ['run', '-q', '--release', '--manifest-path', path.join(re
   'build', out, '--platform', 'linux'], { stdio: 'inherit' });
 const index = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'));
 const store = new PackStore();
-for (const entry of index.packs) store.addBundled(fs.readFileSync(path.join(out, entry.file)), entry.removable);
+for (const entry of index.packs) store.addBundled(JSON.stringify(entry), fs.readFileSync(path.join(out, entry.file)));
 store.rebuild();
 
 assert.equal(store.convert('in.unsigned.input.hi.phonetic', 'namaste bharat'), 'नमस्ते भारत');

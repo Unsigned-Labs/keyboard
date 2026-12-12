@@ -9,7 +9,7 @@ await init({ module_or_path: await readFile(wasm) });
 const packs = new URL("../public/packs/", import.meta.url);
 const index = JSON.parse(await readFile(new URL("index.json", packs), "utf8"));
 const store = new PackStore();
-for (const entry of index.packs) store.addBundled(new Uint8Array(await readFile(new URL(entry.file, packs))), entry.removable);
+for (const entry of index.packs) store.addBundled(JSON.stringify(entry), new Uint8Array(await readFile(new URL(entry.file, packs))));
 store.rebuild();
 
 test("the site's packs all load", () => {

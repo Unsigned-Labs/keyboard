@@ -22,6 +22,9 @@ const store = new PackStore();
 loadPacks(store, args.packs, (file, error) => {
   console.error(chalk.red(`Skipped ${file}: ${error.message}`));
 });
+for (const pack of JSON.parse(store.list()).filter((p) => p.problem)) {
+  console.error(chalk.red(`Can't use ${pack.name} (${pack.id}): ${pack.problem}`));
+}
 const languages = inputMethods(store).map((im) => ({ name: im.name, value: im.id }));
 
 // Clear screen
