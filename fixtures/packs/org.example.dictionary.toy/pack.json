@@ -4,6 +4,7 @@
   "kind": "dictionary",
   "version": "1.0.0",
   "name": "Toy dictionary (fixture)",
+  "description": "Toy words for suggestions (fixture).",
   "language": "hi",
   "script": "Deva",
   "license": "MIT",

@@ -2,7 +2,7 @@ use unsigned_resource_format::container::{build_pack, read_zip, write_zip};
 use unsigned_resource_format::{Manifest, Requirement};
 
 use super::*;
-use crate::testing::{fixture as pack, fixture_ids as all_ids};
+use crate::testing::{fixture as pack, fixture_ids as all_ids, index_entry};
 
 const UNREMOVABLE: &[&str] = &["org.example.layout.letters", "org.example.theme.light"];
 
@@ -10,7 +10,8 @@ const UNREMOVABLE: &[&str] = &["org.example.layout.letters", "org.example.theme.
 fn bundled() -> PackManager {
     let mut manager = PackManager::new();
     for id in all_ids() {
-        manager.add_bundled(pack(&id), !UNREMOVABLE.contains(&id.as_str())).unwrap();
+        let bytes = pack(&id);
+        manager.add_bundled_entry(&index_entry(&bytes, !UNREMOVABLE.contains(&id.as_str())), bytes);
     }
     manager
 }
@@ -409,6 +410,85 @@ fn translation_models_are_not_imported_into_the_typing_store() {
     assert_eq!(manager.state_json(), before);
 }
 
+/// The fixture packs as an app's `index.json` lists them, with `broken` replaced by other bytes.
+fn bundled_with(broken: &str, bytes: Vec<u8>) -> PackManager {
+    let mut manager = PackManager::new();
+    for id in all_ids() {
+        let entry = index_entry(&pack(&id), !UNREMOVABLE.contains(&id.as_str()));
+        let file = if id == broken { bytes.clone() } else { pack(&id) };
+        assert_eq!(manager.add_bundled_entry(&entry, file).id, id);
+    }
+    manager
+}
+
+/// A copy of a pack whose pack.json has a field this version doesn't know, as a newer packtool writes.
+fn newer_format(id: &str) -> Vec<u8> {
+    let mut files = read_zip(&pack(id)).unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_slice(&files["pack.json"]).unwrap();
+    manifest["future_field"] = "added later".into();
+    files.insert("pack.json".into(), serde_json::to_vec(&manifest).unwrap());
+    write_zip(&files.into_iter().collect::<Vec<_>>()).unwrap()
+}
+
+#[test]
+fn a_bundled_pack_of_a_newer_format_is_listed_with_its_problem_while_the_others_load() {
+    let mut manager = bundled_with("org.example.dictionary.latin", newer_format("org.example.dictionary.latin"));
+    let store = manager.build_store();
+    let list = manager.list();
+    assert_eq!(list.len(), all_ids().len());
+    let broken = listed(&list, "org.example.dictionary.latin");
+    assert!(!broken.active && broken.removable && broken.origin == Origin::Bundled);
+    assert!(broken.problem.as_deref().unwrap().contains("unknown field `future_field`"), "{:?}", broken.problem);
+    assert_eq!(broken.info.name, "Latin dictionary (fixture)");
+    let method = listed(&list, "org.example.input.latin");
+    assert!(method.active && method.problem.is_none());
+    assert!(store.get("org.example.dictionary.latin").is_none());
+    assert_eq!(store.convert("org.example.input.toy", "kaman nok"), "कमन नोक");
+}
+
+#[test]
+fn a_damaged_bundled_file_can_be_removed_restored_and_replaced_by_an_import() {
+    let mut manager = bundled_with("org.example.kaomoji", b"not a zip".to_vec());
+    manager.build_store();
+    assert!(listed(&manager.list(), "org.example.kaomoji").problem.as_deref().unwrap().starts_with("not a pack file:"));
+    assert_eq!(manager.remove("org.example.kaomoji").unwrap(), Origin::Bundled);
+    let removed = manager.list();
+    assert!(listed(&removed, "org.example.kaomoji").removed && listed(&removed, "org.example.kaomoji").problem.is_none());
+    manager.restore("org.example.kaomoji").unwrap();
+    manager.import(&pack("org.example.kaomoji"), true).unwrap();
+    manager.build_store();
+    let list = manager.list();
+    let replacement = listed(&list, "org.example.kaomoji");
+    assert!(replacement.active && replacement.replaces_bundled && replacement.origin == Origin::Imported);
+    assert_eq!(list.iter().filter(|p| p.info.id == "org.example.kaomoji").count(), 1);
+}
+
+#[test]
+fn an_unreadable_base_layout_stays_protected_and_its_methods_say_what_they_need() {
+    let mut manager = bundled_with("org.example.layout.letters", b"not a zip".to_vec());
+    manager.build_store();
+    let list = manager.list();
+    let base = listed(&list, "org.example.layout.letters");
+    assert!(!base.removable && !base.active && base.problem.is_some());
+    assert_eq!(
+        listed(&list, "org.example.input.latin").problem.as_deref(),
+        Some("needs org.example.layout.letters, which isn't installed")
+    );
+    assert_eq!(manager.remove("org.example.layout.letters").unwrap_err(), "org.example.layout.letters is part of the keyboard and can't be removed");
+}
+
+#[test]
+fn an_entry_naming_another_pack_is_listed_with_the_mismatch() {
+    let mut manager = bundled_with("org.example.theme.dark", pack("org.example.theme.light"));
+    manager.build_store();
+    let list = manager.list();
+    assert_eq!(
+        listed(&list, "org.example.theme.dark").problem.as_deref(),
+        Some("the file holds org.example.theme.light, not org.example.theme.dark")
+    );
+    assert!(listed(&list, "org.example.theme.light").active);
+}
+
 /// The same loader with the real default packs (`--features pack-sources`).
 #[cfg(feature = "pack-sources")]
 mod sources {
@@ -420,7 +500,8 @@ mod sources {
         let unremovable: Vec<&str> = catalog["unremovable"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
         let mut manager = PackManager::new();
         for id in all_ids() {
-            manager.add_bundled(pack(&id), !unremovable.contains(&id.as_str())).unwrap();
+            let bytes = pack(&id);
+            manager.add_bundled_entry(&index_entry(&bytes, !unremovable.contains(&id.as_str())), bytes);
         }
         manager
     }

@@ -10,7 +10,7 @@ use unsigned_resource_format::{
     container::{sha256_hex, write_zip, write_zip_storing, MAX_PACK_BYTES},
     speech::{open_speech_pack, MAX_SPEECH_PACK_BYTES, MODEL_FILE},
     translation::{open_translation_pack, ENGINE_FILES, MAX_TRANSLATION_PACK_BYTES},
-    Pack, Payload, Requirement, ResourceKind, MANIFEST,
+    Example, Pack, Payload, Requirement, ResourceKind, MANIFEST,
 };
 
 /// Size limits enforced when assembling a registry catalog.
@@ -53,13 +53,39 @@ struct Entry {
     version: String,
     kind: ResourceKind,
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
     languages: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    script: Option<String>,
     dependencies: Vec<Requirement>,
     size: usize,
     sha256: String,
     license: String,
     attribution: String,
     install: Vec<Reference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    input_method: Option<StyleParts>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dictionary: Option<WordListBase>,
+}
+/// What a typing style is made of, so clients group and describe styles from the catalog alone.
+#[derive(Serialize)]
+struct StyleParts {
+    layout: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    transliteration: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dictionary: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    secondary_dictionaries: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    example: Option<Example>,
+}
+/// The word list a dictionary pack adds its words to.
+#[derive(Serialize)]
+struct WordListBase {
+    extends: String,
 }
 #[derive(Serialize)]
 struct Reference {
@@ -269,6 +295,7 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
         if chosen.len() > 64 {
             return Err("install closure exceeds 64 packs".into());
         }
+        crate::examples::check_example(&item.pack, |id| chosen.get(id).map(|s| &s.pack))?;
         if matches!(m.kind, ResourceKind::SpeechToText | ResourceKind::Translation) {
             continue; // verified by the streamed model check; no dependencies, not a typing-store pack
         }
@@ -322,6 +349,8 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
                 version: m.version.clone(),
                 kind: m.kind,
                 name: m.name.clone(),
+                description: m.description.clone(),
+                script: m.script.clone(),
                 languages: match (&m.speech_to_text, &m.translation) {
                     (Some(speech), _) => speech.languages.clone(),
                     (_, Some(translation)) => {
@@ -341,6 +370,18 @@ pub(crate) fn build_with_limits(out: &Path, inputs: &[String], limits: RegistryL
                 license: m.license.clone(),
                 attribution: m.attribution.clone().unwrap_or_default(),
                 install,
+                input_method: m.input_method.as_ref().map(|method| StyleParts {
+                    layout: method.layout.clone(),
+                    transliteration: method.transliteration.clone(),
+                    dictionary: method.dictionary.clone(),
+                    secondary_dictionaries: method.secondary_dictionaries.clone(),
+                    example: method.example.clone(),
+                }),
+                dictionary: m
+                    .dictionary
+                    .as_ref()
+                    .and_then(|d| d.extends.clone())
+                    .map(|extends| WordListBase { extends }),
             });
         }
         File::open(out.join("objects"))

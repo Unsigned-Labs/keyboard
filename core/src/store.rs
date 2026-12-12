@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use unsigned_resource_format::{
-    DictionaryFlag, InputMethod, KaomojiCategory, KeyboardLayout, LayoutInput, LayoutRole, NumberingData, Pack, PackInfo,
+    DictionaryFlag, InputMethod, KaomojiCategory, KeyboardLayout, LayoutInput, LayoutRole, Manifest, NumberingData, Pack, PackInfo,
     Payload, ResourceError, ResourceKind, Theme, WordApostrophe,
 };
 
@@ -115,6 +115,25 @@ pub struct PackStore {
     supplements: HashMap<String, Supplement>,
     emoji: OnceLock<Option<EmojiIndex>>,
     gestures: OnceLock<HashMap<String, OnceLock<Vec<crate::gesture::GestureWord>>>>,
+}
+
+/// What apps show about a pack from its manifest alone, loaded or not: the [`PackInfo`] header,
+/// `description`, `requires`, the `input_method` section and `dictionary.extends`. `active` says
+/// whether the pack is in use (a switched-off pack is installed but not loaded).
+pub fn manifest_facts(manifest: &Manifest, active: bool) -> Value {
+    let mut value = json!(manifest.info());
+    value["active"] = json!(active);
+    if let Some(description) = &manifest.description {
+        value["description"] = json!(description);
+    }
+    value["requires"] = json!(manifest.requires);
+    if let Some(method) = &manifest.input_method {
+        value["input_method"] = json!(method);
+    }
+    if let Some(base) = manifest.dictionary.as_ref().and_then(|d| d.extends.as_ref()) {
+        value["dictionary"] = json!({ "extends": base });
+    }
+    value
 }
 
 impl PackStore {
@@ -340,10 +359,11 @@ impl PackStore {
         ids.first().copied()
     }
 
-    /// A pack as JSON for apps: header fields plus the kind's runtime projection.
+    /// A pack in use as JSON for apps: its [`manifest_facts`] (`"active": true`) plus the kind's
+    /// runtime projection.
     pub fn pack_json(&self, id: &str) -> Option<String> {
         let pack = self.packs.get(id)?;
-        let mut value = json!(pack.info());
+        let mut value = manifest_facts(&pack.manifest, true);
         let body = match &pack.payload {
             Payload::KeyboardLayout(_) => json!({ "layout": self.layout(id)? }),
             Payload::InputMethod(method) => json!({ "input_method": method }),
@@ -352,7 +372,11 @@ impl PackStore {
             Payload::Kaomoji(list) => json!({ "kaomoji": list }),
             Payload::Dictionary(_) => {
                 let own = self.words.get(id).map(WordListSlot::own).or_else(|| self.supplements.get(id).map(|s| &s.list));
-                json!({ "dictionary": { "words": own?.lookup.len() } })
+                let mut dictionary = json!({ "words": own?.lookup.len() });
+                if let Some(base) = pack.manifest.dictionary.as_ref().and_then(|d| d.extends.as_ref()) {
+                    dictionary["extends"] = json!(base);
+                }
+                json!({ "dictionary": dictionary })
             }
             _ => json!({}),
         };

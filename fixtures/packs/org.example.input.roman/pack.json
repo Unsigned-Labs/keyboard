@@ -4,6 +4,7 @@
   "kind": "input_method",
   "version": "1.0.0",
   "name": "Romanized (fixture)",
+  "description": "Toy words in Latin letters (fixture).",
   "language": "qaa",
   "script": "Latn",
   "license": "MIT",
@@ -32,6 +33,11 @@
     "short_label": "R",
     "layout": "org.example.layout.letters",
     "dictionary": "org.example.dictionary.roman",
-    "secondary_dictionaries": ["org.example.dictionary.latin"]
+    "secondary_dictionaries": [
+      "org.example.dictionary.latin"
+    ],
+    "example": {
+      "output": "kaman madi"
+    }
   }
 }

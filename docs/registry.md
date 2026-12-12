@@ -75,7 +75,18 @@ conflicting version selections, missing requirements, unsafe names/symlinks, unk
 bad hashes and malformed contents. It does not re-hash invalid input to make it valid.
 
 The index contains id, version, name, kind, languages, original dependency ranges, a pinned
-`install` closure, ZIP size/SHA-256, SPDX licence and original attribution. Source licences
+`install` closure, ZIP size/SHA-256, SPDX licence and original attribution. Clients build their
+pickers from these optional fields, each omitted when the manifest has none:
+
+| field | from the manifest | example |
+|---|---|---|
+| `description` | `description` | `"Type how it sounds in English letters. You get Hindi script."` |
+| `script` | `script` (ISO 15924) | `"Deva"` |
+| `input_method` | input-method packs: `layout`, `transliteration`, `dictionary`, `secondary_dictionaries`, `example` | `{"layout": "in.unsigned.layout.qwerty", "transliteration": "in.unsigned.transliteration.hi", "dictionary": "in.unsigned.dictionary.hi", "example": {"input": "namaste", "output": "नमस्ते"}}` |
+| `dictionary` | word lists that extend another: `{"extends": <id>}` | `{"extends": "in.unsigned.dictionary.hi.latin"}` |
+
+A typing style's word lists, scheme and layout are therefore named in the catalog itself, and an
+add-on word list says which list it adds to. `schema_version` is 1. Source licences
 are not replaced by the app's MIT licence. The pack sources' `default/` supplies bundled inventory;
 `extras/` supplies non-default optional themes/native layouts (including their redistribution notices).
 Adding them to this catalog does **not** add them to any default platform assets.

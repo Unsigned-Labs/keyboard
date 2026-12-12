@@ -16,6 +16,7 @@ A pack is a **ZIP with `pack.json` and data files**. The same Rust loader valida
 | `input_method` | manifest only | A typing style combining a layout, optional transliteration and dictionary |
 | `kaomoji` | `kaomoji.json` | Categories of kaomoji |
 | `speech_to_text` | `model.bin` | whisper.cpp GGML speech model, stored uncompressed; see [voice.md](voice.md) |
+| `translation` | `model.bin`, `config.json`, `source_vocabulary.json`, `target_vocabulary.json`, `source.spm`, `target.spm` | CTranslate2 model directory and SentencePiece models, stored uncompressed; see [translate.md](translate.md) |
 
 UI labels, translations of settings, rendering and typing behaviour belong in platform code. Content belongs in packs. Speech models are packs too, but up to 192 MiB, stream-verified on disk and kept out of the typing pack store ([voice.md](voice.md)).
 
@@ -30,6 +31,7 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
   "kind": "input_method",
   "version": "1.0.0",
   "name": "English",
+  "description": "English with word suggestions and autocorrect.",
   "language": "en",
   "script": "Latn",
   "license": "MIT",
@@ -46,7 +48,8 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
     "dictionary": "in.unsigned.dictionary.en",
     "capitalized_words": ["I"],
     "full_stop": ".",
-    "autospace_after": [".", ",", "?", "!", ":", ";"]
+    "autospace_after": [".", ",", "?", "!", ":", ";"],
+    "example": {"output": "hello, how are you?"}
   }
 }
 ```
@@ -58,6 +61,32 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
 - `engine.abi`: currently 1 for implemented kinds. Unsupported ABIs/kinds are refused.
 - `files`: each payload's `path`, lowercase SHA-256 and byte `size`. `packtool hash` refreshes existing entries. Every referenced payload must be listed; paths must be relative, without `..`, absolute paths or backslashes.
 - `name` is a display string, not a map. Unknown manifest fields are rejected.
+- `description` (optional, any kind): one plain sentence saying what the pack does for the person using it, such as "Type how it sounds in English letters. You get Hindi script." or "Adds words from Hindi Wikipedia to word suggestions." 1–200 characters, one line, no surrounding spaces. Apps show it in pack lists and the registry catalog carries it.
+- `translation` (translation packs only): `format` (`ctranslate2`), `preprocessing` (`indictrans2`), `source_languages` and `target_languages` (1–50 unique bare BCP 47 language subtags each; every source/target pair of different languages is offered). Optional `preview_directions`, such as `[{"source": "en", "target": "as"}]`, lists offered directions published as a preview (measured clearly weaker, awaiting review): apps keep them available, label them "(preview)" and open on another direction when one exists. Each must be a direction the pack offers, listed once. See [translate.md](translate.md).
+- `input_method.example` (optional): a short typing sample, `{"input", "output"}`, each 1–64 characters on one line. A style with a `transliteration` gives the Latin `input` the way people naturally write it, in plain lowercase letters (`namaskar`, `pranam`), and the `output` the keyboard commits when each word is ended with Space: the top word suggestion, ranked with the style's own word list (`dictionary`). `packtool check` and `packtool registry` verify it with the engine's own ranking (`PackStore::convert`), with the style's word list among the packs checked, so the example shows exactly what typing it on the keyboard gives. A style without a transliteration gives only the `output` its keys produce; the checks accept letters of the manifest `script` (Unicode Script property), spaces, punctuation and joiners.
+- `name` of an `input_method` (and its `input_method.name`, the same text): see [Typing style names](#typing-style-names).
+
+### Typing style names
+
+Every typing style is named `<Language> · <Way>`, in English: apps show the language's own name next to it, so the style name says only how you type.
+
+- `<Language>` is the English language name, as in `tools/data/indian/languages.json` (`English` for English).
+- `<Way>` is one of these, so the same way of typing has the same name in every language:
+
+  | Way | You type with |
+  |---|---|
+  | Phonetic | English letters, and get the language's own script (the style has a `transliteration`) |
+  | Letters | the language's own letters on the keys |
+  | English letters | English letters, and the text stays in English letters (`script` `Latn`) |
+  | InScript | the Indian standard layout |
+  | Compact | the language's letters on bigger keys, fewer to a row |
+  | Probhat, Jatiyo, Unijoy | the Bangla layouts of those names |
+  | Traditional | the traditional Nepali layout |
+
+- A language written in more than one script adds the script after the way: `Kashmiri · Phonetic (Devanagari)`, `Manipuri · InScript (Bengali)`. English-letter styles name only the language: `Manipuri · English letters`.
+- The layout a style types with is named after it: `Hindi · InScript layout`. Language-neutral layouts (QWERTY, number pads) keep their plain names.
+
+Examples: `Hindi · Phonetic`, `Hindi · Letters`, `Hindi · English letters`, `Bengali · Jatiyo`, `Tamil · InScript`, `Sylheti · Letters`, `English · Letters`. The builders take names from `tools/style_names.py`, which holds the list of ways; `tools/sources_test_style_names.py` checks every style and layout in the pack sources against it. A new well-known layout name joins the list there and in this table.
 
 ## Where packs live
 
@@ -233,6 +262,8 @@ strict validation limits, replacement semantics and rollback/startup recovery.
 ## Installed state and removal
 
 The core distinguishes bundled/imported origin, enabled/disabled, removed, active and dependency problems. Disabled packs stay on disk but do not participate. Removing a bundled language pack records its ID so it can be restored; removing an imported override reveals a bundled copy when applicable. Removing a required dependency is refused. Disabling it requires a UI warning that dependent styles may become unavailable. Optional dictionaries can be removed without removing their typing styles. Unremovable QWERTY, symbols/editor pads, light/dark themes, emoji catalogue and CLDR digits cannot be disabled or removed.
+
+Every app loads its bundled packs the same way: it reads the platform's `index.json` from `packtool build` and hands each pack file to the core together with its index entry (`add_bundled_entry` in Rust, `addBundled(entry, bytes)` in the Android, wasm and Node bindings). A file the core can't read (damaged, or written for a newer pack format) is listed from its entry as inactive with its problem, and the other packs still load. Pack lists show that problem: Android settings, `ibus-engine-unsigned packs list` and the Linux settings app, and the CLI at start; the web app and the extension report it when that input method is chosen.
 
 Android stores pack ZIPs and `state.json` under app-private `files/packs`. Linux installs bundled files under `/usr/share/unsigned-keyboard/packs`; user ZIPs are under `$XDG_DATA_HOME/unsigned-keyboard/packs` (default `~/.local/share/...`) and state is in the parent directory. `UNSIGNED_KEYBOARD_PACKS` overrides Linux bundled search directories. The CLI also accepts explicit pack directories. Web/extension retain disabled/removed state in local storage; their import UI is deferred.
 

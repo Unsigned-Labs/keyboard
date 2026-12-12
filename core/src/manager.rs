@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use unsigned_resource_format::container::{peek_manifest, sha256_hex, split_packs};
+use unsigned_resource_format::index::IndexEntry;
 use unsigned_resource_format::{
     compare_versions, version_matches, LayoutInput, Manifest, Pack, PackInfo, Payload, ResourceError, ResourceKind,
 };
@@ -50,6 +51,14 @@ struct Source {
     bytes: Vec<u8>,
     manifest: Manifest,
     removable: bool,
+}
+
+/// A bundled pack whose file can't be read, listed from its `index.json` entry with the reason.
+#[derive(Clone)]
+struct Unreadable {
+    info: PackInfo,
+    removable: bool,
+    problem: String,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -215,6 +224,7 @@ pub struct ImportPlan {
 #[derive(Default, Clone)]
 pub struct PackManager {
     bundled: BTreeMap<String, Source>,
+    unreadable: BTreeMap<String, Unreadable>,
     imported: BTreeMap<String, Source>,
     state: PackState,
     problems: BTreeMap<String, String>,
@@ -233,6 +243,7 @@ impl PackManager {
         if imports.len() > MAX_IMPORTED { return Err(PackManagerError::InvalidState("too many imported packs".into())); }
         let mut proposed = Self::new();
         proposed.bundled = self.bundled.clone();
+        proposed.unreadable = self.unreadable.clone();
         proposed.try_set_state_json(state_json)?;
         let raw: serde_json::Value = serde_json::from_str(state_json).map_err(|e| PackManagerError::InvalidState(e.to_string()))?;
         if raw.as_object().is_none_or(|v| v.keys().any(|k| !["format", "version", "removed", "disabled"].contains(&k.as_str()))) {
@@ -251,7 +262,7 @@ impl PackManager {
         if proposed.imported.len() != count { return Err(PackManagerError::InvalidState("duplicate imported pack id".into())); }
         for id in proposed.state.removed.iter().chain(&proposed.state.disabled) {
             if !proposed.removable(id) { return Err(PackManagerError::ProtectedPack(format!("{id} is a protected default"))); }
-            if !proposed.bundled.contains_key(id) && !proposed.imported.contains_key(id) {
+            if !proposed.is_bundled(id) && !proposed.imported.contains_key(id) {
                 return Err(PackManagerError::InvalidState(format!("unknown pack state id: {id}")));
             }
         }
@@ -269,13 +280,39 @@ impl PackManager {
         Self { state: PackState::new(), ..Self::default() }
     }
 
-    /// Add a pack the app ships. Only the manifest is read here; packs are fully checked when
-    /// the store is built.
-    pub fn add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<PackInfo, ResourceError> {
-        let manifest = peek_manifest(&bytes)?;
-        let info = info(&manifest);
-        self.bundled.insert(manifest.id.clone(), Source { bytes, manifest, removable });
-        Ok(info)
+    /// Add a pack the app ships, as its `index.json` lists it. Only the manifest is read here;
+    /// packs are fully checked when the store is built. A file this version can't read (damaged,
+    /// or written for a newer pack format) is left out and listed with its problem, so the other
+    /// packs still load.
+    pub fn add_bundled_entry(&mut self, entry: &IndexEntry, bytes: Vec<u8>) -> PackInfo {
+        let problem = match peek_manifest(&bytes) {
+            Ok(manifest) if manifest.id == entry.id => {
+                self.unreadable.remove(&entry.id);
+                let info = info(&manifest);
+                self.bundled.insert(manifest.id.clone(), Source { bytes, manifest, removable: entry.removable });
+                return info;
+            }
+            Ok(manifest) => format!("the file holds {}, not {}", manifest.id, entry.id),
+            Err(e) => e.to_string(),
+        };
+        let mut requires: Vec<&unsigned_resource_format::Requirement> = entry.requires.iter().collect();
+        requires.sort_by_key(|r| r.optional);
+        let info = PackInfo {
+            id: entry.id.clone(),
+            kind: entry.kind,
+            version: entry.version.clone(),
+            name: entry.name.clone(),
+            language: entry.language.clone(),
+            script: entry.script.clone(),
+            dependencies: requires.into_iter().map(|r| r.id.clone()).collect(),
+        };
+        self.bundled.remove(&entry.id);
+        self.unreadable.insert(entry.id.clone(), Unreadable { info: info.clone(), removable: entry.removable, problem });
+        info
+    }
+
+    fn is_bundled(&self, id: &str) -> bool {
+        self.bundled.contains_key(id) || self.unreadable.contains_key(id)
     }
 
     /// Add a pack the user imported earlier (read from the platform's storage). Invalid files are
@@ -330,6 +367,12 @@ impl PackManager {
         self.imported.keys().cloned().collect()
     }
 
+    /// The manifest of an installed pack (the imported copy over the bundled one), switched off or
+    /// not; `None` for removed and unknown ids.
+    pub fn installed_manifest(&self, id: &str) -> Option<&Manifest> {
+        self.chosen().get(id).map(|(source, _)| &source.manifest)
+    }
+
     /// The copy of each id that would be used, ignoring disabled state.
     fn chosen(&self) -> BTreeMap<&str, (&Source, Origin)> {
         let mut chosen = BTreeMap::new();
@@ -345,7 +388,11 @@ impl PackManager {
     }
 
     fn removable(&self, id: &str) -> bool {
-        self.bundled.get(id).is_none_or(|s| s.removable)
+        match (self.bundled.get(id), self.unreadable.get(id)) {
+            (Some(source), _) => source.removable,
+            (None, Some(unreadable)) => unreadable.removable,
+            (None, None) => true,
+        }
     }
 
     /// Build the store of packs in use. Packs that can't be used are left out and get a problem
@@ -521,8 +568,25 @@ impl PackManager {
             }
             out.push(self.listed(source, Origin::Bundled, removed, false));
         }
+        for (id, unreadable) in &self.unreadable {
+            let removed = unreadable.removable && self.state.removed.contains(id);
+            if self.imported.contains_key(id) && !removed {
+                continue;
+            }
+            let disabled = unreadable.removable && self.state.disabled.contains(id);
+            out.push(ListedPack {
+                info: unreadable.info.clone(),
+                origin: Origin::Bundled,
+                removable: unreadable.removable,
+                disabled,
+                removed,
+                replaces_bundled: false,
+                active: false,
+                problem: if removed || disabled { None } else { Some(unreadable.problem.clone()) },
+            });
+        }
         for (id, source) in &self.imported {
-            out.push(self.listed(source, Origin::Imported, false, self.bundled.contains_key(id)));
+            out.push(self.listed(source, Origin::Imported, false, self.is_bundled(id)));
         }
         out.sort_by(|a, b| a.info.name.cmp(&b.info.name).then(a.info.id.cmp(&b.info.id)));
         out
@@ -608,17 +672,17 @@ impl PackManager {
             });
         }
         if self.imported.remove(id).is_some() {
-            if !self.bundled.contains_key(id) {
+            if !self.is_bundled(id) {
                 self.state.disabled.remove(id);
             }
             return Ok(Origin::Imported);
         }
-        match self.bundled.get(id) {
+        match self.is_bundled(id).then(|| self.removable(id)) {
             None => Err(PackManagerError::UnknownPack(id.to_string())),
-            Some(source) if !source.removable => {
+            Some(false) => {
                 Err(PackManagerError::ProtectedPack(format!("{id} is part of the keyboard and can't be removed")))
             }
-            Some(_) => {
+            Some(true) => {
                 self.state.removed.insert(id.to_string());
                 self.state.disabled.remove(id);
                 Ok(Origin::Bundled)
@@ -633,7 +697,7 @@ impl PackManager {
 
     /// Typed variant of [`Self::restore`].
     pub fn try_restore(&mut self, id: &str) -> Result<(), PackManagerError> {
-        if !self.bundled.contains_key(id) || !self.state.removed.remove(id) {
+        if !self.is_bundled(id) || !self.state.removed.remove(id) {
             return Err(PackManagerError::NotRemoved(id.to_string()));
         }
         Ok(())
