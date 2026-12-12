@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Run after JNI cargo build and Gradle compileDebugKotlin/copyPacks (uses real compiled classes)."""
+"""Run after the host JNI cargo build and Gradle compileDebugKotlin (uses real compiled classes), with
+SMOKE_PACKS set to a packtool build of every default pack."""
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,11 @@ java_home = os.environ.get('JAVA_HOME')
 java = str(Path(java_home) / 'bin/java') if java_home else 'java'
 javac = str(Path(java_home) / 'bin/javac') if java_home else 'javac'
 classes = app / 'build/tmp/kotlin-classes/debug'
+# The smokes type Assamese, Bengali and Hindi, which the app no longer bundles: SMOKE_PACKS is a
+# `packtool build` of every pack in $UNSIGNED_PACK_SOURCES/default.
+packs = os.environ.get('SMOKE_PACKS')
+if not packs:
+    raise SystemExit('Set SMOKE_PACKS to a packtool build of every default pack (Assamese, Bengali, Hindi and English)')
 cp = os.pathsep.join([str(classes), *jars])
 with tempfile.TemporaryDirectory(prefix='unsigned-jni-smoke-') as output:
     subprocess.run([javac, '-cp', cp, '-d', output, str(Path(__file__).with_name('EngineSmoke.java')),
@@ -27,13 +33,13 @@ with tempfile.TemporaryDirectory(prefix='unsigned-jni-smoke-') as output:
                     str(Path(__file__).with_name('GestureSmoke.java'))], check=True)
     subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
                     '-cp', os.pathsep.join([output, cp]), 'GestureSmoke',
-                    os.environ.get('GESTURE_PACK_FIXTURE_DIR', str(app / 'build/generated/packAssets/packs'))], check=True)
+                    os.environ.get('GESTURE_PACK_FIXTURE_DIR', packs)], check=True)
     if os.environ.get('BANGLA_PACK_FIXTURE_DIR'):
         subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
                         '-cp', os.pathsep.join([output, cp]), 'NativeLayoutSmoke', os.environ['BANGLA_PACK_FIXTURE_DIR'],
-                        str(root / 'bindings/tests/bangla-native-cases.json'), str(app / 'build/generated/packAssets/packs')], check=True)
+                        str(root / 'bindings/tests/bangla-native-cases.json'), packs], check=True)
     subprocess.run([java, '-ea', '-Djava.library.path=' + str(root / 'bindings/android/target/debug'),
-                    '-cp', os.pathsep.join([output, cp]), 'EngineSmoke', str(app / 'build/generated/packAssets/packs'),
+                    '-cp', os.pathsep.join([output, cp]), 'EngineSmoke', packs,
                     *([os.environ['PACK_FIXTURE_DIR']] if os.environ.get('PACK_FIXTURE_DIR') else [])], check=True)
 
 # Every Kotlin external must have an unmangled native export, identically across ABIs.
