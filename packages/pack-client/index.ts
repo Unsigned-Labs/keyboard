@@ -216,3 +216,5 @@ export function nativeLanguageName(entry: Pick<PackIndexEntry, "language">): str
     return "";
   }
 }
+
+export * from "./registry";

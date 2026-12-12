@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePacks } from "@/hooks/usePacks";
+import { LanguagePacks } from "@/components/app/languages/LanguagePacks";
 import {
   autocorrect,
   candidates,
@@ -20,7 +21,8 @@ import { previousTwoWords, previousWordBefore } from "@unsigned/pack-client";
 
 export default function TryPage() {
   const [id, setId] = useState("");
-  const { store, inputMethods, defaultInputMethod, ready, error } = usePacks(id);
+  const [added, setAdded] = useState("");
+  const { store, inputMethods, defaultInputMethod, ready, error, packsChanged } = usePacks(id);
   const [input, setInput] = useState("");
   const shownExample = useRef("");
   const [copyStatus, setCopyStatus] = useState("");
@@ -38,10 +40,13 @@ export default function TryPage() {
   const word = !endsWithSpace ? /\S+$/.exec(input)?.[0] : undefined;
 
   useEffect(() => {
-    if (inputMethods.length && !selected) {
+    if (added && inputMethods.some((method) => method.id === added)) {
+      setId(added);
+      setAdded("");
+    } else if (inputMethods.length && !selected && !added) {
       setId(inputMethods.find((method) => method.id === defaultInputMethod)?.id ?? inputMethods[0].id);
     }
-  }, [inputMethods, selected, defaultInputMethod]);
+  }, [inputMethods, selected, defaultInputMethod, added]);
 
   useEffect(() => {
     if (!example) return;
@@ -135,7 +140,7 @@ export default function TryPage() {
       <Link href="/" className="site-link mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground">← Overview</Link>
       <h1 className="site-title">Try in browser</h1>
       <p className="mt-3 text-muted-foreground">
-        Test phonetic transliteration, Romanized Latin, and English with autocorrect, next-word predictions, and optional on-device learning.
+        Type English here, or add Indian languages below and type them with autocorrect, next-word predictions and optional on-device learning.
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -294,6 +299,16 @@ export default function TryPage() {
             </button>
           ))}
         </div>
+      )}
+
+      {store && (
+        <LanguagePacks
+          store={store}
+          onChange={(way) => {
+            packsChanged();
+            if (way) setAdded(way);
+          }}
+        />
       )}
 
       <section aria-labelledby="learn-heading" className="mt-8 border-t pt-5">

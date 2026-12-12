@@ -58,10 +58,10 @@ export default function TypingGuide() {
         the script directly on the keys. English letters styles keep English letters with Romanized suggestions and next-word prediction.
       </p>
       <p className="mt-3">
-        The browser demo, browser extension, and Linux engine (Fcitx5 and IBus) support phonetic, Romanized Latin, and English styles
-        with optional autocorrect, next-word predictions, and private on-device learning. The Android app includes English out of the box
-        and installs Indian language packs from the signed pack registry during onboarding or in Settings, adding native layouts,
-        swipe typing, offline voice input, and offline translation.
+        Every app includes English and adds Indian languages from the signed pack registry: the browser demo and extension under
+        <strong> Languages</strong>, the Linux engine (Fcitx5 and IBus) with <code>unsigned-keyboard registry install</code>, and the
+        Android app during onboarding or in Settings. All of them type with optional autocorrect, next-word predictions and private
+        on-device learning; Android adds swipe typing, offline voice input and offline translation.
       </p>
 
       <nav aria-labelledby="contents" className="my-7 border-y py-4 text-sm">
@@ -87,7 +87,8 @@ export default function TypingGuide() {
       <section>
         <h2 className="site-heading">Switch typing styles</h2>
         <p className="mt-2">
-          In the browser demo, choose a language and style from the <strong>Language</strong> menu. On Android, install Indian language
+          In the browser demo, add languages under <strong>Languages</strong>, then choose a style from the <strong>Language</strong> menu.
+          On Android, install Indian language
           packs during onboarding or in <strong>Settings → Packs</strong>, then tap the globe key
           (it shows the current style’s label) to cycle through enabled styles, or hold it to pick one.
           Choose which styles appear in <strong>Settings → Languages</strong>.
@@ -98,7 +99,7 @@ export default function TypingGuide() {
           <Link href="/download/android" prefetch={false} className="site-link inline-flex min-h-8 items-center">Android setup instructions</Link>
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
-          The examples below show phonetic, native, and Romanized Latin typing in Assamese, Bangla, Hindi, and English; every installed Indian language pack follows the same style model.
+          The examples below show phonetic, native and Romanized Latin typing in Assamese, Bangla and Hindi once they are added, and English; every Indian language follows the same styles.
         </p>
       </section>
 

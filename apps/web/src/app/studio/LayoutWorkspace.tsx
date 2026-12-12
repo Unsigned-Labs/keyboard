@@ -12,7 +12,7 @@ import {
   type KeyAction,
 } from "./model";
 import { parseEditorJson } from "./strict-json";
-import { schemeOptions, useStudio, type SchemeChoice } from "./StudioContext";
+import { useStudio, type SchemeChoice } from "./StudioContext";
 import { StudioShell } from "./StudioShell";
 
 const WIDTH_PRESETS = [1, 1.5, 2, 5];
@@ -74,6 +74,7 @@ export function LayoutWorkspace() {
     hasLanguagePreview,
     schemeChoice,
     chooseScheme,
+    schemeOptions,
     scheme,
     rules,
     setRules,
@@ -702,7 +703,7 @@ export function LayoutWorkspace() {
             <p className={secondary}>Configure phonetic rules and optional AOSP dictionary.</p>
           </div>
 
-          <Field label="Transliteration starter" hint="Start from a sample scheme or open any pack ZIP to edit rules for any Indian language.">
+          <Field label="Transliteration starter" hint="Start from the rules of a language added under Try → Languages, or open any pack ZIP.">
             <select
               className={field}
               value={schemeChoice}
@@ -724,7 +725,7 @@ export function LayoutWorkspace() {
               {schemeChoice === "opened" && (
                 <option value="opened">Opened rules · {scheme?.manifest.name}</option>
               )}
-              {Object.entries(schemeOptions).map(([id, name]) => (
+              {schemeOptions.map(({ id, name }) => (
                 <option key={id} value={id}>{name}</option>
               ))}
             </select>

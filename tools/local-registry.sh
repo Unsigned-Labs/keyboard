@@ -51,8 +51,13 @@ Build and install a debug APK that reads it (emulator or USB device):
   ./gradlew -PregistryTestUrl=http://127.0.0.1:$port :app:assembleDebug
   adb install -r app/build/outputs/apk/debug/app-debug.apk
 Afterwards: adb reverse --remove tcp:$port
+
+Web app (development server only):
+  cd $repo/apps/web && NEXT_PUBLIC_REGISTRY_TEST_URL=http://127.0.0.1:$port pnpm dev
+Browser extension (development build only):
+  cd $repo/apps/extension && NODE_ENV=development REGISTRY_TEST_URL=http://127.0.0.1:$port npm run build
 EOF
 
 [ "$serve" = 1 ] || exit 0
 echo "Serving http://127.0.0.1:$port (Ctrl-C stops)"
-exec python3 -m http.server "$port" --bind 127.0.0.1 --directory "$out"
+exec python3 "$repo/tools/serve-registry.py" "$out" --port "$port"

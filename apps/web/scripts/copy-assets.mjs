@@ -26,6 +26,11 @@ execFileSync("cargo", [
   "build", packsDir, "--platform", "web",
 ], { stdio: "inherit" });
 
+// The languages people can add, from tools/data/indian/languages.json.
+execFileSync("python3", [
+  path.join(repo, "tools", "generate-android-languages.py"), "--json", path.join(publicDir, "languages.json"),
+], { stdio: "inherit", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+
 // App installers (Android APK, Linux universal installer / .deb / .rpm, Chrome & Firefox
 // extensions) are published on GitHub Releases rather than bundled into apps/web/public/.
 for (const stale of ["unsigned-keyboard.apk", "extension-chrome.zip", "extension-firefox.zip", "unsigned-keyboard-linux-1.0.0.tar.gz"]) {

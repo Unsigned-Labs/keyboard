@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generate the Android app's list of Indian languages from tools/data/indian/languages.json.
+"""Generate the list of Indian languages people can add, from tools/data/indian/languages.json:
+Kotlin for the Android app, or with --json the JSON the web app and the browser extension read.
 
 The list holds every entry whose language tag is a bare language subtag (script variants such as
 ks-Deva type their primary language) and whose language has at least one typing style. It is one
@@ -66,6 +67,30 @@ def kotlin_source(languages: list) -> str:
     return "\n".join(lines)
 
 
+def json_list(languages: list) -> str:
+    return json.dumps(
+        [
+            {
+                "code": e["language"],
+                "name": english_name(e),
+                "native_name": e["native_name"],
+                "codes": [e["language"], *e.get("code_aliases", [])],
+                "search": e.get("search_aliases", []),
+            }
+            for e in languages
+        ],
+        ensure_ascii=False,
+        indent=1,
+    ) + "\n"
+
+
+def generate_json(target: Path) -> list:
+    languages = offered_languages(json.loads(LANGUAGES.read_text(encoding="utf-8"))["languages"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json_list(languages), encoding="utf-8")
+    return languages
+
+
 def generate(output: Path) -> list:
     entries = json.loads(LANGUAGES.read_text(encoding="utf-8"))["languages"]
     languages = offered_languages(entries)
@@ -77,5 +102,7 @@ def generate(output: Path) -> list:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path, help="generated Kotlin source directory")
-    generate(parser.parse_args().output)
+    parser.add_argument("output", type=Path, help="generated Kotlin source directory, or with --json the JSON file")
+    parser.add_argument("--json", action="store_true", help="write the JSON list for the web app and extension")
+    args = parser.parse_args()
+    (generate_json if args.json else generate)(args.output)

@@ -99,6 +99,9 @@ Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (No
    wrangler r2 object put "<R2_BUCKET>/catalog.json" --file=./catalog.json --content-type=application/json --remote
    wrangler r2 object put "<R2_BUCKET>/catalog.json.sig" --file=./catalog.json.sig --content-type=application/json --remote
    ```
+5. The website and the browser extension read the registry from the browser. The extension asks for
+   the registry host as a permission; the website needs a CORS rule on the bucket allowing `GET` from
+   `https://keyboard.unsigned.in` (one-time, in the R2 bucket settings).
 
 ### Test a local registry on a device or emulator
 
@@ -112,6 +115,10 @@ SHA-256; release builds always require the Unsigned Labs signature. Details are 
 ```sh
 UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources tools/local-registry.sh
 ```
+
+The web app's development server (`NEXT_PUBLIC_REGISTRY_TEST_URL=http://127.0.0.1:8765 pnpm dev`)
+and a development build of the extension (`NODE_ENV=development REGISTRY_TEST_URL=http://127.0.0.1:8765 npm run build`)
+read it the same way. `pnpm build` and the release builds ignore both variables.
 
 ---
 

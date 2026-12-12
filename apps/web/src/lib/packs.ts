@@ -1,7 +1,11 @@
 import type { PackStore } from "@unsigned/transliterator-wasm";
 import {
+  addedInputMethods,
   addLearnedPair,
   countLearnedPairs,
+  indexedDbPackStorage,
+  loadStoredPacks,
+  registrySource,
   getLearnedPairs,
   indexTypingInputMethods,
   resolvePackClosure,
@@ -11,6 +15,8 @@ import {
   type PackIndex,
   type PackIndexEntry,
   type PackState,
+  type Language,
+  type PackStorage,
 } from "@unsigned/pack-client";
 
 export {
@@ -23,6 +29,56 @@ export {
 
 const STATE_KEY = "unsigned-keyboard.pack-state";
 const LEARNED_KEY = "unsigned-keyboard.learned";
+const REGISTRY_KEY = "unsigned-keyboard.registry";
+
+/** Packs added from the registry, kept in this site's IndexedDB. */
+export const packStorage: PackStorage = indexedDbPackStorage();
+
+/** `pnpm dev` reads a local test registry from NEXT_PUBLIC_REGISTRY_TEST_URL; builds never do. */
+export const REGISTRY_SOURCE = registrySource(
+  process.env.NEXT_PUBLIC_REGISTRY_TEST_URL,
+  process.env.NODE_ENV === "production"
+);
+
+export interface RegistrySettings {
+  /** Downloads from the registry are allowed. Off until the person allows them. */
+  allowed: boolean;
+  /** Signing time of the newest verified catalog, so an older one is refused. */
+  minCreatedAt: number;
+}
+
+export function registrySettings(): RegistrySettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REGISTRY_KEY) ?? "{}") as Partial<RegistrySettings>;
+    return { allowed: saved.allowed === true, minCreatedAt: Number(saved.minCreatedAt) || 0 };
+  } catch {
+    return { allowed: false, minCreatedAt: 0 };
+  }
+}
+
+export function saveRegistrySettings(settings: RegistrySettings) {
+  try {
+    localStorage.setItem(REGISTRY_KEY, JSON.stringify(settings));
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+}
+
+let languagesPromise: Promise<Language[]> | null = null;
+
+/** The languages people can add, alphabetical by name. */
+export function languages(): Promise<Language[]> {
+  if (!languagesPromise) {
+    languagesPromise = fetch("/languages.json").then((r) => {
+      if (!r.ok) throw new Error(`Language list fetch failed: ${r.status}`);
+      return r.json() as Promise<Language[]>;
+    });
+    languagesPromise.catch(() => {
+      languagesPromise = null;
+    });
+  }
+  return languagesPromise;
+}
 
 let indexPromise: Promise<PackIndex> | null = null;
 
@@ -121,7 +177,8 @@ function getStoreState(store: PackStore): StoreLoadState {
   return state;
 }
 
-async function loadPackClosure(store: PackStore, targetIds: string[]): Promise<void> {
+/** Load bundled packs `targetIds` with the bundled packs they need. */
+export async function loadPackClosure(store: PackStore, targetIds: string[]): Promise<void> {
   const index = await packIndex();
   const closure = resolvePackClosure(index, targetIds);
   const st = getStoreState(store);
@@ -175,9 +232,16 @@ export function inputMethodExample(store: PackStore, id: string): string {
  * Active hardware-keyboard typing methods (phonetic, Romanized Latin, and English),
  * resolved from packs/index.json + saved state without fetching all pack ZIPs upfront.
  */
-export async function typingInputMethods(): Promise<PackIndexEntry[]> {
+export async function typingInputMethods(store: PackStore): Promise<PackIndexEntry[]> {
   const index = await packIndex();
-  return indexTypingInputMethods(index, savedState());
+  return [...indexTypingInputMethods(index, savedState()), ...addedInputMethods(store)];
+}
+
+/** Add the packs kept from earlier visits, with the bundled packs they need. */
+export async function loadAddedPacks(store: PackStore): Promise<void> {
+  await loadPackClosure(store, await loadStoredPacks(store, packStorage));
+  store.setState(savedState());
+  store.rebuild();
 }
 
 /** Lazy-load only the requested pack and its transitive `requires` closure. */

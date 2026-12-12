@@ -46,6 +46,13 @@ class AndroidLanguagesTests(unittest.TestCase):
         self.assertIn('IndianLanguage("or", "Odia", "ଓଡ଼ିଆ", codeAliases = setOf("ory"), searchAliases = listOf("oriya")),', source)
         self.assertIn('IndianLanguage("xx", "Cost \\$5 \\"quoted\\"", "x"),', source)
 
+    def test_json_list_gives_codes_with_aliases_for_the_web_and_extension(self):
+        entries = [{"language": "kok", "name": "Konkani", "native_name": "कोंकणी", "code_aliases": ["gom"], "search_aliases": ["konkni"]}]
+        self.assertEqual(
+            json.loads(GEN.json_list(entries)),
+            [{"code": "kok", "name": "Konkani", "native_name": "कोंकणी", "codes": ["kok", "gom"], "search": ["konkni"]}],
+        )
+
     def test_every_script_variant_has_an_entry_for_its_language(self):
         entries = json.loads(GEN.LANGUAGES.read_text(encoding="utf-8"))["languages"]
         primaries = {e["language"] for e in entries if e["language"] == GEN.primary(e["language"])}

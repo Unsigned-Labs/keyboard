@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import init, { buildDraft, buildThemes, openDraft, PackStore } from "@unsigned/transliterator-wasm";
-import { packIndex } from "@/lib/packs";
+import { loadStoredPacks } from "@unsigned/pack-client";
+import { packIndex, packStorage } from "@/lib/packs";
 import {
   bumpPatch,
   createLayout,
@@ -26,8 +27,14 @@ import {
   type ThemeTokens,
 } from "./model";
 
-export const schemeOptions = { as: "Assamese", bn: "Bangla", hi: "Hindi" } as const;
-export type SchemeChoice = keyof typeof schemeOptions | "" | "opened";
+/** A transliteration pack id, "" for none, or "opened" for rules from an opened ZIP. */
+export type SchemeChoice = string;
+
+/** A transliteration pack on this site to start from: bundled, or added under Languages. */
+export interface SchemeOption {
+  id: string;
+  name: string;
+}
 
 export type Selection = { row: number; key: number };
 
@@ -54,6 +61,36 @@ function initializeEngine() {
     throw error;
   });
   return wasmReady;
+}
+
+/** The transliteration packs added under Languages, kept in this site's storage. */
+async function addedSchemes(): Promise<SchemeOption[]> {
+  await initializeEngine();
+  const store = new PackStore();
+  try {
+    await loadStoredPacks(store, packStorage);
+    store.rebuild();
+    return (JSON.parse(store.list()) as { id: string; kind: string; name: string }[])
+      .filter((p) => p.kind === "transliteration")
+      .map((p) => ({ id: p.id, name: p.name }));
+  } finally {
+    store.free();
+  }
+}
+
+/** An added pack as JSON. */
+async function addedPack<T>(id: string): Promise<T> {
+  await initializeEngine();
+  const store = new PackStore();
+  try {
+    await loadStoredPacks(store, packStorage);
+    store.rebuild();
+    const json = store.packJson(id);
+    if (!json) throw new Error(`Could not load ${id}.`);
+    return JSON.parse(json);
+  } finally {
+    store.free();
+  }
 }
 
 async function bundledPack<T>(id: string, signal: AbortSignal): Promise<T> {
@@ -126,6 +163,7 @@ type StudioContextValue = {
   hasLanguagePreview: boolean;
   schemeChoice: SchemeChoice;
   chooseScheme: (choice: SchemeChoice) => void;
+  schemeOptions: SchemeOption[];
   scheme?: SchemePack;
   rules: string;
   setRules: (text: string) => void;
@@ -173,6 +211,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [opening, setOpening] = useState(false);
   const [template, setTemplate] = useState("qwerty");
   const [schemeChoice, setSchemeChoice] = useState<SchemeChoice>("");
+  const [schemeOptions, setSchemeOptions] = useState<SchemeOption[]>([]);
   const [scheme, setScheme] = useState<SchemePack>();
   const [rules, setRules] = useState("");
   const [words, setWords] = useState("");
@@ -333,13 +372,25 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    packIndex()
+      .then(async (index) => [
+        ...index.packs.filter((p) => p.kind === "transliteration").map((p) => ({ id: p.id, name: p.name })),
+        ...(await addedSchemes()),
+      ])
+      .then(setSchemeOptions)
+      .catch(() => setSchemeOptions([]));
+  }, []);
+
+  useEffect(() => {
     if (!schemeChoice || schemeChoice === "opened") return;
     const controller = new AbortController();
     const { signal } = controller;
-    void bundledPack<{ language: string; script: string; schema: unknown }>(
-      `in.unsigned.transliteration.${schemeChoice}`,
-      signal
-    )
+    void packIndex()
+      .then((index) =>
+        index.packs.some((p) => p.id === schemeChoice)
+          ? bundledPack<{ language: string; script: string; schema: unknown }>(schemeChoice, signal)
+          : addedPack<{ language: string; script: string; schema: unknown }>(schemeChoice)
+      )
       .then((pack) => {
         if (signal.aborted) return;
         setRules(JSON.stringify(pack.schema, null, 2));
@@ -745,6 +796,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     hasLanguagePreview: Boolean(languagePreview),
     schemeChoice,
     chooseScheme,
+    schemeOptions,
     scheme,
     rules,
     setRules: setRulesWithHistory,
