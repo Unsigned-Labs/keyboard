@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Unsigned Keyboard
-Comment=Configure Unsigned Keyboard Linux IME (Fcitx5 & IBus)
+Name=Keyboard by Unsigned
+Comment=Configure Keyboard by Unsigned Linux IME (Fcitx5 & IBus)
 Exec=unsigned-keyboard-gui
 Icon=input-keyboard
 Terminal=false

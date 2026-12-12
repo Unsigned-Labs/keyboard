@@ -3,7 +3,7 @@ name = "unsigned-keyboard-gui"
 version = "1.4.0"
 edition = "2021"
 authors = ["Unsigned Labs"]
-description = "Native Linux setup and settings GUI for Unsigned Keyboard"
+description = "Native Linux setup and settings GUI for Keyboard by Unsigned"
 license = "MIT"
 
 [[bin]]

@@ -449,7 +449,7 @@ impl UnsignedGuiApp {
     fn run_setup_with(&mut self, ctx: &egui::Context, fw: Framework) {
         let fw_arg = fw.as_arg();
         self.copied_install_cmd = false;
-        self.spawn_task(ctx, "Setting up Unsigned Keyboard...", move |cli| {
+        self.spawn_task(ctx, "Setting up Keyboard by Unsigned...", move |cli| {
             let res = run_cli(&cli, &["setup", "--framework", fw_arg]);
             TaskResult::Setup {
                 ok: res.ok,
@@ -748,7 +748,7 @@ impl UnsignedGuiApp {
                 theme::section_header(ui, "How to Type", p);
                 theme::section_card(ui, p, |ui| {
                     let steps = [
-                        ("1", "Press Ctrl+Space (or Super+Space) in any app to switch to Unsigned Keyboard."),
+                        ("1", "Press Ctrl+Space (or Super+Space) in any app to switch to Keyboard by Unsigned."),
                         ("2", "English is built in. Add an Indian language with `unsigned-keyboard registry install <pack-id>`, then type it phonetically: 'namaste' suggests 'नमस्ते' in Hindi."),
                         ("3", "Press Space or 1–5 to pick a suggestion, or Esc to keep the original text."),
                     ];
@@ -889,7 +889,7 @@ impl UnsignedGuiApp {
         });
         ui.add_space(4.0);
         ui.label(
-            egui::RichText::new("Choose which languages are active when you type with Unsigned Keyboard.")
+            egui::RichText::new("Choose which languages are active when you type with Keyboard by Unsigned.")
                 .size(13.5)
                 .color(p.ink_muted),
         );
@@ -1128,7 +1128,7 @@ impl UnsignedGuiApp {
                     ui.add_space(3.0);
                     ui.label(
                         egui::RichText::new(
-                            "Remove all words Unsigned Keyboard has learned on this computer.",
+                            "Remove all words Keyboard by Unsigned has learned on this computer.",
                         )
                         .size(13.5)
                         .color(p.ink_muted.gamma_multiply(alpha)),
@@ -1185,7 +1185,7 @@ impl eframe::App for UnsignedGuiApp {
                     theme::brand_mark(ui, p);
                     ui.add_space(6.0);
                     ui.label(
-                        egui::RichText::new("Unsigned Keyboard")
+                        egui::RichText::new("Keyboard by Unsigned")
                             .size(17.5)
                             .strong()
                             .color(p.ink),
@@ -1251,13 +1251,13 @@ impl eframe::App for UnsignedGuiApp {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Unsigned Keyboard")
+            .with_title("Keyboard by Unsigned")
             .with_inner_size([720.0, 560.0])
             .with_min_inner_size([560.0, 440.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "Unsigned Keyboard",
+        "Keyboard by Unsigned",
         options,
         Box::new(|cc| Ok(Box::new(UnsignedGuiApp::new(cc)))),
     )

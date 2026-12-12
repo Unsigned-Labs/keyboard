@@ -84,7 +84,7 @@ export default function BrowsePacksPage() {
       </Link>
       <h1 className="site-title">Browse packs</h1>
       <p className="mt-3 text-muted-foreground">
-        Unsigned Keyboard ships standard ZIP packs (CLDR XML layouts, DTCG themes, AOSP word lists, and transliteration rules).
+        Keyboard by Unsigned ships standard ZIP packs (CLDR XML layouts, DTCG themes, AOSP word lists, and transliteration rules).
         Download any pack below to inspect it or import it on Android or Linux.
       </p>
 

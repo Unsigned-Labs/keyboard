@@ -35,7 +35,7 @@ function clearScreen() {
 // Print header
 function printHeader() {
   console.log(chalk.bold.cyan('\n╔════════════════════════════════════════════════╗'));
-  console.log(chalk.bold.cyan('║') + chalk.bold.white('       Unsigned Keyboard CLI         ') + chalk.bold.cyan('║'));
+  console.log(chalk.bold.cyan('║') + chalk.bold.white('       Keyboard by Unsigned CLI         ') + chalk.bold.cyan('║'));
   console.log(chalk.bold.cyan('╚════════════════════════════════════════════════╝\n'));
 }
 
@@ -109,7 +109,7 @@ async function startTyping(selectedLang) {
     ]);
 
     if (action === 'exit') {
-      console.log(chalk.green('\n👋 Thanks for using Unsigned Keyboard!\n'));
+      console.log(chalk.green('\n👋 Thanks for using Keyboard by Unsigned!\n'));
       process.exit(0);
     } else if (action === 'change') {
       await selectLanguage();

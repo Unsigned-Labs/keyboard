@@ -1,4 +1,4 @@
-//! packtool: build and check Unsigned Keyboard packs.
+//! packtool: build and check Keyboard by Unsigned packs.
 //!
 //! ```text
 //! packtool build <out-dir> --platform <android|web|extension|linux> [--packs <packs-dir>]

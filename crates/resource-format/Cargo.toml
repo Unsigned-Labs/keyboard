@@ -3,7 +3,7 @@ name = "unsigned-resource-format"
 version = "0.1.0"
 edition = "2021"
 authors = ["Unsigned Labs"]
-description = "Versioned resource manifests for Unsigned Keyboard"
+description = "Versioned resource manifests for Keyboard by Unsigned"
 license = "MIT"
 
 [dependencies]

@@ -6,9 +6,9 @@
     <string name="ui_status_ready_title">Ready to type</string>
     <string name="ui_status_ready_desc">On, and set as your default keyboard</string>
     <string name="ui_status_enabled_title">One step left</string>
-    <string name="ui_status_enabled_desc">Choose Unsigned Keyboard as your default keyboard</string>
+    <string name="ui_status_enabled_desc">Choose Keyboard by Unsigned as your default keyboard</string>
     <string name="ui_status_disabled_title">Set up keyboard</string>
-    <string name="ui_status_disabled_desc">Turn on Unsigned Keyboard in Android settings</string>
+    <string name="ui_status_disabled_desc">Turn on Keyboard by Unsigned in Android settings</string>
     <string name="ui_status_choose_cta">Choose keyboard</string>
     <string name="ui_status_enable_cta">Open Android settings</string>
     <string name="ui_try_it_label">Try it</string>

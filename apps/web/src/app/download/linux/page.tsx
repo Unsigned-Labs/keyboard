@@ -41,7 +41,7 @@ export default function LinuxDownload() {
             Restart your input method daemon as your normal user: <code className="site-mono">fcitx5 -dr</code> (for Fcitx5) or <code className="site-mono">ibus restart</code> (for IBus), or log out and back in.
           </li>
           <li>
-            In your desktop keyboard settings (or <code className="site-mono">fcitx5-configtool</code> / <code className="site-mono">ibus-setup</code>), add your installed Unsigned input sources, or launch <strong>Unsigned Keyboard</strong> (<code className="site-mono">unsigned-keyboard-gui</code>) to manage language packs and settings.
+            In your desktop keyboard settings (or <code className="site-mono">fcitx5-configtool</code> / <code className="site-mono">ibus-setup</code>), add your installed Keyboard by Unsigned input sources, or launch <strong>Keyboard by Unsigned</strong> (<code className="site-mono">unsigned-keyboard-gui</code>) to manage language packs and settings.
           </li>
           <li>
             Run <code className="site-mono break-words">unsigned-keyboard registry list</code> to browse and install signed Indian language packs, offline speech-to-text models, and translation models.

@@ -206,7 +206,7 @@ export function ExportWorkspace() {
             <p className="font-semibold">Android</p>
             <ol className="mt-1 list-decimal space-y-1 pl-4 text-muted-foreground">
               <li>Transfer the downloaded <span className="site-mono">.zip</span> file to your phone.</li>
-              <li>Open <strong>Unsigned Keyboard → Packs</strong>.</li>
+              <li>Open <strong>Keyboard by Unsigned → Packs</strong>.</li>
               <li>Tap <strong>Import pack ZIP</strong> and choose the file.</li>
               <li>Enable the new typing style in <strong>Languages</strong> (or select the theme in <strong>Look &amp; layout</strong>).</li>
             </ol>

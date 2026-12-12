@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IBus Engine for Unsigned Keyboard Input Method"""
+"""IBus Engine for Keyboard by Unsigned Input Method"""
 
 import json
 import os
@@ -391,7 +391,7 @@ class IMApp:
         """Component for running outside ibus-daemon (development)."""
         component = IBus.Component.new(
             "in.unsigned.IBus.Unsigned",
-            "Unsigned Keyboard",
+            "Keyboard by Unsigned",
             ENGINE_VERSION,
             "MIT",
             "Unsigned Labs",
@@ -401,7 +401,7 @@ class IMApp:
         )
         for im in input_methods():
             component.add_engine(IBus.EngineDesc.new(
-                ENGINE_PREFIX + im["id"], f"{im['name']} (Unsigned)", im["id"],
+                ENGINE_PREFIX + im["id"], f"{im['name']} (Keyboard by Unsigned)", im["id"],
                 im.get("language") or "", "MIT", "Unsigned Labs", "input-keyboard", "us"))
         return component
 

@@ -1,4 +1,4 @@
-//! Pack format for Unsigned Keyboard (format version 2).
+//! Pack format for Keyboard by Unsigned (format version 2).
 //!
 //! A pack is one ZIP file: a small `pack.json` manifest (our format) plus payload files in their
 //! upstream formats. The manifest names the pack (reverse-DNS `id`, SemVer `version`), says what

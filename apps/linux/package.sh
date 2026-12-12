@@ -2,7 +2,7 @@
 
 set -e
 
-echo "Packaging Unsigned Keyboard for Linux..."
+echo "Packaging Keyboard by Unsigned for Linux..."
 echo ""
 
 # Package name and version
@@ -62,7 +62,7 @@ cp uninstall.sh "$PACKAGE_DIR/"
 # Create README
 echo "Creating README..."
 cat > "$PACKAGE_DIR/README.md" << 'EOF'
-# Unsigned Keyboard - Linux Desktop IME
+# Keyboard by Unsigned - Linux Desktop IME
 
 Offline Indian-language and English input method engine for Linux with native Fcitx5 & IBus support, installable language packs, and a native egui setup/settings GUI.
 
@@ -93,8 +93,8 @@ unsigned-keyboard doctor
 
 ### Activate Input Method
 
-- **Fcitx5**: Run `fcitx5-configtool` and add **Unsigned Keyboard**.
-- **IBus**: Open **Settings** -> **Keyboard** -> **Input Sources** (or `ibus-setup`) and add your installed **(Unsigned)** language input sources.
+- **Fcitx5**: Run `fcitx5-configtool` and add **Keyboard by Unsigned**.
+- **IBus**: Open **Settings** -> **Keyboard** -> **Input Sources** (or `ibus-setup`) and add your installed **(Keyboard by Unsigned)** language input sources.
 
 ## Uninstallation
 

@@ -1,5 +1,5 @@
 // publish-nip34 publishes NIP-34 Git repository announcements (kind 30617) and repository state
-// events (kind 30618) for Unsigned Keyboard, with GitHub as the git host and Signet NIP-46 bunker
+// events (kind 30618) for Keyboard by Unsigned, with GitHub as the git host and Signet NIP-46 bunker
 // as the remote signer (so the Unsigned Labs private key never enters CI or leaves Signet).
 //
 // Usage:
@@ -33,8 +33,8 @@ const (
 	kindRepoState        = 30618
 
 	defaultRepoID      = "keyboard"
-	defaultName        = "Keyboard by Unsigned"
-	defaultDescription = "Offline Indian-language keyboard for Assamese, Bangla, Hindi, and English (Android, Linux, Web, Extension)."
+	defaultName        = "Unsigned Keyboard"
+	defaultDescription = "Offline Indian-language keyboard for Assamese, Bengali, Hindi, and English (Android, Linux, Web, Extension)."
 	defaultCloneURL    = "https://github.com/Unsigned-Labs/keyboard.git"
 	defaultWebURLs     = "https://github.com/Unsigned-Labs/keyboard,https://keyboard.unsigned.in"
 	defaultRelays      = "wss://relay.unsigned.in,wss://relay.damus.io,wss://nos.lol"
@@ -234,7 +234,7 @@ func main() {
 			webURLs:     splitCSV(*webURLs),
 			relays:      relays,
 			euc:         euc,
-			topics:      []string{"keyboard", "indian-languages", "assamese", "bangla", "hindi", "android", "linux", "offline"},
+			topics:      []string{"keyboard", "indian-languages", "assamese", "bengali", "hindi", "android", "linux", "offline"},
 		}, "", now)
 	case "state":
 		head := strings.TrimSpace(*commitFlag)

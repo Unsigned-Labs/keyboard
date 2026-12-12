@@ -143,7 +143,7 @@ class Listing(StrictModel):
 
 def create_app(root: Path) -> FastAPI:
     root = root.resolve()
-    app = FastAPI(title="Unsigned Keyboard pack registry", version="1", description="Read-only metadata and standard pack ZIPs. SHA-256 integrity is not publisher authentication. No accounts, uploads, telemetry or signing.")
+    app = FastAPI(title="Keyboard by Unsigned pack registry", version="1", description="Read-only metadata and standard pack ZIPs. SHA-256 integrity is not publisher authentication. No accounts, uploads, telemetry or signing.")
 
     @app.middleware("http")
     async def bounded_request(request, call_next):

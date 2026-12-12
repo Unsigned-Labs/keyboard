@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **English only built in**: Indian languages come from the registry.
 - **Own release**: the extension has its own version and release (`extension-v*`) with Chrome and Firefox ZIPs and SHA-256 sums.
+- **Keyboard by Unsigned**: the extension, its popup and its Languages page carry the product name.
 
 ## [android-v1.4.0] - 2026-12-12
 
@@ -44,6 +45,7 @@ Update the app before installing packs from the new registry: version 1.3.0 can'
 - **English only built in**: the Linux packages bundle English; install Indian languages from the registry with `unsigned-keyboard registry install <pack-id>`, which also installs the packs that way to type needs.
 - **New pack format**: packs describe themselves (description, script, an example per way to type, which dictionary an add-on extends), and the engine reads the bundled index entry of each pack.
 - **Registry compatibility** with the new catalog: Indian language packs, themes, and models install from the registry.
+- **Keyboard by Unsigned**: the settings app, desktop entry, and IBus and Fcitx5 input sources carry the product name.
 
 ### Fixed
 - `unsigned-keyboard registry install` installs the newest version of a pack and lists only the newest versions.

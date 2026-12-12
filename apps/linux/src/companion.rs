@@ -303,12 +303,12 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     if !env.has_fcitx5 && !env.has_ibus {
         let cmd = fcitx5_install_cmd(&distro_lc).to_string();
         next_steps.push("Install the system keyboard service (Fcitx5) using your system package manager.".into());
-        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Unsigned Keyboard.".into());
+        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Keyboard by Unsigned.".into());
         missing_packages_cmd = Some(cmd);
     } else if is_hyprland && !env.has_fcitx5 {
         let cmd = fcitx5_install_cmd(&distro_lc).to_string();
         next_steps.push("Install Fcitx5 using your system package manager (recommended for your desktop).".into());
-        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Unsigned Keyboard.".into());
+        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Keyboard by Unsigned.".into());
         missing_packages_cmd = Some(cmd);
     } else if prefer_fcitx5 {
         let needs_fcitx_setup = !env.has_fcitx5_addon
@@ -317,7 +317,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
             || (!env.fcitx5_running && !env.ibus_running && (is_hyprland || is_wayland));
         if needs_fcitx_setup {
             can_auto_setup = true;
-            next_steps.push("Click 'Set Up Keyboard' to enable and start Unsigned Keyboard automatically.".into());
+            next_steps.push("Click 'Set Up Keyboard' to enable and start Keyboard by Unsigned automatically.".into());
         }
     } else if env.has_ibus || env.ibus_running {
         if !env.has_py_gi {
@@ -326,7 +326,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
             missing_packages_cmd = Some(cmd);
         } else if !env.has_ibus_component {
             can_auto_setup = true;
-            next_steps.push("Click 'Set Up Keyboard' to register Unsigned Keyboard with IBus automatically.".into());
+            next_steps.push("Click 'Set Up Keyboard' to register Keyboard by Unsigned with IBus automatically.".into());
         }
     }
 
@@ -350,7 +350,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     let (headline, summary) = if ready {
         (
             "Ready to type".to_string(),
-            "Unsigned Keyboard is enabled. Switch languages with Ctrl+Space (or Super+Space), or add your languages in Keyboard Settings.".to_string(),
+            "Keyboard by Unsigned is enabled. Switch languages with Ctrl+Space (or Super+Space), or add your languages in Keyboard Settings.".to_string(),
         )
     } else if has_conflict {
         (
@@ -365,7 +365,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     } else if can_auto_setup {
         (
             "Finish automatic setup".to_string(),
-            "Unsigned Keyboard can configure your desktop and start the keyboard service automatically.".to_string(),
+            "Keyboard by Unsigned can configure your desktop and start the keyboard service automatically.".to_string(),
         )
     } else {
         (
@@ -375,7 +375,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     };
 
     let mut report = String::new();
-    report.push_str("Unsigned Keyboard · Linux Diagnostics\n");
+    report.push_str("Keyboard by Unsigned · Linux Diagnostics\n");
     report.push_str("-------------------------------------\n");
     report.push_str(&format!("Distro:            {}\n", env.distro));
     report.push_str(&format!("Desktop:           {} (session: {})\n", env.desktop, env.session));
@@ -530,7 +530,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
     }
 
     let conf = format!(
-        "[Addon]\nName=Unsigned Keyboard\nComment=Phonetic and Romanized Indian-language input method powered by Unsigned Keyboard\nCategory=InputMethod\nVersion={}\nLibrary=libunsigned-fcitx5\nType=SharedLibrary\nConfigurable=False\nOnDemand=False\n",
+        "[Addon]\nName=Keyboard by Unsigned\nComment=Phonetic and Romanized Indian-language input method powered by Keyboard by Unsigned\nCategory=InputMethod\nVersion={}\nLibrary=libunsigned-fcitx5\nType=SharedLibrary\nConfigurable=False\nOnDemand=False\n",
         env!("CARGO_PKG_VERSION")
     );
     let conf_path = addon_dir.join("unsigned.conf");
@@ -543,7 +543,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
         fs::create_dir_all(&env_dir).map_err(|e| format!("{}: {e}", env_dir.display()))?;
         let env_file = env_dir.join("unsigned-keyboard.conf");
         let env_content = format!(
-            "# Unsigned Keyboard user-local Fcitx5 addon search path (preserves system addons)\nFCITX_ADDON_DIRS={addon_dirs_val}\n"
+            "# Keyboard by Unsigned user-local Fcitx5 addon search path (preserves system addons)\nFCITX_ADDON_DIRS={addon_dirs_val}\n"
         );
         fs::write(&env_file, env_content).map_err(|e| format!("{}: {e}", env_file.display()))?;
         report.push_str(&format!("Configured Fcitx5 addon path: {}\n", env_file.display()));
@@ -556,7 +556,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
             if fs::create_dir_all(&hypr_dir).is_ok() {
                 let dropin = hypr_dir.join("unsigned-keyboard.conf");
                 let dropin_content = format!(
-                    "# Managed by Unsigned Keyboard — safe to delete if you uninstall\nexec-once = fcitx5 -d\nenv = QT_IM_MODULE,fcitx\nenv = XMODIFIERS,@im=fcitx\nenv = SDL_IM_MODULE,fcitx\nenv = FCITX_ADDON_DIRS,{addon_dirs_val}\n"
+                    "# Managed by Keyboard by Unsigned — safe to delete if you uninstall\nexec-once = fcitx5 -d\nenv = QT_IM_MODULE,fcitx\nenv = XMODIFIERS,@im=fcitx\nenv = SDL_IM_MODULE,fcitx\nenv = FCITX_ADDON_DIRS,{addon_dirs_val}\n"
                 );
                 if fs::write(&dropin, dropin_content).is_ok() {
                     report.push_str(&format!("Configured Hyprland autostart: {}\n", dropin.display()));
@@ -566,7 +566,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
                             if !updated.ends_with('\n') && !updated.is_empty() {
                                 updated.push('\n');
                             }
-                            updated.push_str("\n# Unsigned Keyboard\nsource = ~/.config/hypr/unsigned-keyboard.conf\n");
+                            updated.push_str("\n# Keyboard by Unsigned\nsource = ~/.config/hypr/unsigned-keyboard.conf\n");
                             if fs::write(&hypr_main, updated).is_ok() {
                                 report.push_str(&format!("Enabled in {}\n", hypr_main.display()));
                             }
@@ -598,7 +598,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
                 .stdout(Stdio::null())
                 .stderr(Stdio::null());
             if cmd.spawn().is_ok() {
-                report.push_str("Restarted Fcitx5 with Unsigned Keyboard addon path.\n");
+                report.push_str("Restarted Fcitx5 with Keyboard by Unsigned addon path.\n");
             }
         } else if command_exists("fcitx5-remote") {
             let _ = Command::new("fcitx5-remote").arg("-r").status();
@@ -615,7 +615,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
             report.push_str("Started Fcitx5 keyboard service.\n");
         }
     }
-    report.push_str("Unsigned Keyboard is ready. Open Keyboard Settings to add your installed Unsigned languages, and switch languages with Ctrl+Space.\n");
+    report.push_str("Keyboard by Unsigned is ready. Open Keyboard Settings to add your installed Unsigned languages, and switch languages with Ctrl+Space.\n");
     Ok(report)
 }
 
@@ -632,7 +632,7 @@ fn configure_ibus(is_root: bool, bin_path: &Path, wrapper_dir: &Path, user_root:
     fs::create_dir_all(&component_dir).map_err(|e| format!("{}: {e}", component_dir.display()))?;
     let py = wrapper_dir.join("ibus-engine-unsigned.py");
     let xml = format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<component>\n    <name>in.unsigned.IBus.Unsigned</name>\n    <description>Unsigned Keyboard Input Method Engine</description>\n    <exec>{} --ibus</exec>\n    <version>{}</version>\n    <author>Unsigned Labs</author>\n    <license>MIT</license>\n    <homepage>https://keyboard.unsigned.in</homepage>\n    <textdomain>ibus-unsigned</textdomain>\n    <engines exec=\"{} --ibus-xml\" />\n</component>\n",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<component>\n    <name>in.unsigned.IBus.Unsigned</name>\n    <description>Keyboard by Unsigned Input Method Engine</description>\n    <exec>{} --ibus</exec>\n    <version>{}</version>\n    <author>Unsigned Labs</author>\n    <license>MIT</license>\n    <homepage>https://keyboard.unsigned.in</homepage>\n    <textdomain>ibus-unsigned</textdomain>\n    <engines exec=\"{} --ibus-xml\" />\n</component>\n",
         py.display(),
         env!("CARGO_PKG_VERSION"),
         bin_path.display()
@@ -1219,7 +1219,7 @@ mod tests {
         assert!(status.missing_packages_cmd.is_none());
         assert!(status.next_steps.is_empty());
         assert_eq!(status.active_framework, "Fcitx5");
-        assert!(status.technical_report.contains("Unsigned Keyboard · Linux Diagnostics"));
+        assert!(status.technical_report.contains("Keyboard by Unsigned · Linux Diagnostics"));
         assert!(status.technical_report.contains("Active packs:      4"));
         assert_no_cli_or_jargon(&status);
     }

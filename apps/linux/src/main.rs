@@ -1,4 +1,4 @@
-//! The Unsigned Keyboard engine for Linux: a line-based backend for the IBus wrapper
+//! The Keyboard by Unsigned engine for Linux: a line-based backend for the IBus wrapper
 //! (ibus-engine-unsigned.py) and the pack/settings manager command line.
 //!
 //! Packs are files:
@@ -282,7 +282,7 @@ fn ibus_engines_xml(engine: &Engine) -> String {
             name.to_string()
         };
         xml.push_str(&format!(
-            "  <engine>\n    <name>unsigned:{}</name>\n    <language>{}</language>\n    <license>MIT</license>\n    <author>Unsigned Labs</author>\n    <icon>input-keyboard</icon>\n    <layout>us</layout>\n    <longname>{} (Unsigned)</longname>\n    <description>{}</description>\n    <symbol>{}</symbol>\n    <rank>50</rank>\n  </engine>\n",
+            "  <engine>\n    <name>unsigned:{}</name>\n    <language>{}</language>\n    <license>MIT</license>\n    <author>Unsigned Labs</author>\n    <icon>input-keyboard</icon>\n    <layout>us</layout>\n    <longname>{} (Keyboard by Unsigned)</longname>\n    <description>{}</description>\n    <symbol>{}</symbol>\n    <rank>50</rank>\n  </engine>\n",
             xml_escape(id),
             xml_escape(im["language"].as_str().unwrap_or("")),
             xml_escape(&display),
@@ -577,7 +577,7 @@ fn serve() {
 
 fn print_help() {
     print!(
-        "Unsigned Keyboard — Linux IME & Companion CLI\n\n\
+        "Keyboard by Unsigned — Linux IME & Companion CLI\n\n\
 Commands:\n\
   unsigned-keyboard doctor                                        Diagnose distro, Wayland/X11, Fcitx5/IBus conflicts, packs & models\n\
   unsigned-keyboard setup [--framework auto|fcitx5|ibus|both]     Configure Fcitx5 and/or IBus integration\n\
@@ -740,7 +740,7 @@ mod tests {
         // Companion doctor diagnostics
         let tmp_user = std::env::temp_dir().join(format!("unsigned-companion-test-{}", std::process::id()));
         let report = companion::doctor_report(&engine, &tmp_user);
-        assert!(report.contains("Unsigned Keyboard · Linux Diagnostics"));
+        assert!(report.contains("Keyboard by Unsigned · Linux Diagnostics"));
         assert!(report.contains("Active packs:"));
     }
 }

@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 
-echo "Building Unsigned Keyboard for Android..."
+echo "Building Keyboard by Unsigned for Android..."
 echo ""
 
 # Gradle builds the Rust engine too (bindings/android/build.sh) whenever its sources change.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build validated Unsigned Keyboard packs for Indian languages.
+"""Build validated Keyboard by Unsigned packs for Indian languages.
 
 Reads pinned upstream datasets from a local cache directory (default:
 /root/scratch/indian-packs) matching tools/data/indian/sources.json and
@@ -1965,7 +1965,7 @@ def build_all(scratch: pathlib.Path, pack_sources: pathlib.Path) -> dict[str, An
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build Indian language packs for Unsigned Keyboard.")
+    parser = argparse.ArgumentParser(description="Build Indian language packs for Keyboard by Unsigned.")
     parser.add_argument("--scratch", type=pathlib.Path, default=DEFAULT_SCRATCH)
     parser.add_argument("--pack-sources", type=pathlib.Path, default=DEFAULT_PACK_SOURCES)
     parser.add_argument("--report", type=pathlib.Path, default=None)

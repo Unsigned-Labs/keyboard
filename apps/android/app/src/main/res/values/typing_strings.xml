@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="unsigned_spell_checker">Unsigned Keyboard spell checker</string>
+    <string name="unsigned_spell_checker">Keyboard by Unsigned spell checker</string>
     <string name="spell_checker_english">English</string>
     <string name="keyboard_incognito">Incognito</string>
     <string name="keyboard_incognito_enable">Turn on incognito</string>
