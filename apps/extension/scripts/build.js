@@ -5,6 +5,7 @@ const path = require("path");
 const webpack = require("webpack");
 const TsconfigPathsPlugin = require("tsconfig-paths-webpack-plugin");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
+const { registryConfig, withRegistryPermissions } = require("./registry-config");
 
 const rootDir = path.join(__dirname, "..");
 const srcDir = path.join(rootDir, "src");
@@ -13,6 +14,7 @@ const outputDir = path.join(rootDir, "unpacked");
 fs.emptyDirSync(outputDir);
 
 const isProd = process.env.NODE_ENV !== "development";
+const registry = registryConfig(process.env);
 
 const createWebpackConfig = (browser) => ({
   mode: isProd ? "production" : "development",
@@ -20,6 +22,7 @@ const createWebpackConfig = (browser) => ({
     background: path.join(srcDir, "background.ts"),
     content: path.join(srcDir, "content.tsx"),
     popup: path.join(srcDir, "popup.tsx"),
+    options: path.join(srcDir, "options.tsx"),
     globals: path.join(srcDir, "styles", "globals.css"),
   },
   output: {
@@ -93,6 +96,10 @@ const createWebpackConfig = (browser) => ({
     new webpack.ProvidePlugin({
       React: "react",
     }),
+    new webpack.DefinePlugin({
+      __REGISTRY_TEST_URL__: JSON.stringify(registry.testUrl),
+      __PRODUCTION__: JSON.stringify(registry.production),
+    }),
     new MiniCssExtractPlugin({
       filename: "globals.css",
     }),
@@ -120,11 +127,10 @@ function copyExtensionFiles(browser) {
   fs.copySync(path.join(srcDir, "icons"), path.join(outputDir, browser, "icons"));
   const filesToCopy = [
     { src: path.join(srcDir, "popup.html"), dest: path.join(outputDir, browser, "popup.html") },
-    {
-      src: path.join(srcDir, `manifest.${browser}.json`),
-      dest: path.join(outputDir, browser, "manifest.json"),
-    },
+    { src: path.join(srcDir, "options.html"), dest: path.join(outputDir, browser, "options.html") },
   ];
+  const manifest = fs.readJsonSync(path.join(srcDir, `manifest.${browser}.json`));
+  fs.writeJsonSync(path.join(outputDir, browser, "manifest.json"), withRegistryPermissions(manifest, registry), { spaces: 2 });
 
   filesToCopy.forEach(({ src, dest }) => {
     if (fs.existsSync(src)) {
@@ -145,6 +151,9 @@ function copyPacks(browser) {
     "run", "--quiet", "--release", "--manifest-path", path.join(rootDir, "..", "..", "crates", "packtool", "Cargo.toml"), "--",
     "build", dest, "--platform", "extension",
   ], { stdio: "inherit" });
+  execFileSync("python3", [
+    path.join(rootDir, "..", "..", "tools", "generate-android-languages.py"), "--json", path.join(outputDir, browser, "languages.json"),
+  ], { stdio: "inherit", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
   fs.copySync(
     path.join(rootDir, "node_modules", "@unsigned", "transliterator-wasm", "transliterator_wasm_bg.wasm"),
     path.join(outputDir, browser, "transliterator_wasm_bg.wasm")
