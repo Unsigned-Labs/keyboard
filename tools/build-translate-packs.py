@@ -193,6 +193,7 @@ def build(upstream: Path, out: Path, spec_path: Path = DATA / "models.json", con
             shutil.copyfile(directory / "model.SRC", target / "source.spm")
             shutil.copyfile(directory / "model.TGT", target / "target.spm")
             shutil.copyfile(licence, target / "LICENSE")
+            previews = [f"{d['source']}->{d['target']}" for d in pack.get("preview_directions", [])]
             upstream_lines = "\n".join(
                 f"- `{name}`: {info['size']} bytes, SHA-256 `{info['sha256']}`" for name, info in model["files"].items()
             )
@@ -206,7 +207,8 @@ def build(upstream: Path, out: Path, spec_path: Path = DATA / "models.json", con
                 "tools/build-translate-packs.py; `source.spm`/`target.spm` are the upstream SentencePiece models "
                 "`model.SRC`/`model.TGT` unchanged.\n\n"
                 f"Directions offered: {', '.join(s + '->' + t for s in pack['source_languages'] for t in pack['target_languages'] if s != t)}. "
-                f"Evaluation: {pack['evaluation']}\n"
+                + (f"Published as a preview (clearly weaker, awaiting review): {', '.join(previews)}. " if previews else "")
+                + f"Evaluation: {pack['evaluation']}\n"
             )
             files = [file_entry(target / name, name) for name in CT2_FILES + ["source.spm", "target.spm", "LICENSE", "PROVENANCE.md"]]
             manifest = {
@@ -226,6 +228,8 @@ def build(upstream: Path, out: Path, spec_path: Path = DATA / "models.json", con
                     "target_languages": pack["target_languages"],
                 },
             }
+            if pack.get("preview_directions"):
+                manifest["translation"]["preview_directions"] = pack["preview_directions"]
             (target / "pack.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
             built.append(target)
             print(target)

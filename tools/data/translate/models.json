@@ -63,6 +63,12 @@
             "bn",
             "as"
           ],
+          "preview_directions": [
+            {
+              "source": "en",
+              "target": "as"
+            }
+          ],
           "evaluation": "EVAL_EN_INDIC"
         }
       ]

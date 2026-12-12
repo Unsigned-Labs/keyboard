@@ -73,11 +73,12 @@ import `in`.unsigned.keyboard.panels.VoicePanel
 import `in`.unsigned.keyboard.translate.LanguagePair
 import `in`.unsigned.keyboard.translate.PREF_TRANSLATE_PAIR
 import `in`.unsigned.keyboard.translate.TRANSLATE_MAX_CHARS
+import `in`.unsigned.keyboard.translate.TranslateOffer
 import `in`.unsigned.keyboard.translate.TranslateSession
 import `in`.unsigned.keyboard.translate.TranslateTarget
+import `in`.unsigned.keyboard.translate.TranslationModels
 import `in`.unsigned.keyboard.translate.previousTranslationLength
 import `in`.unsigned.keyboard.translate.translateBlockedReason
-import `in`.unsigned.keyboard.translate.translateDirectionLabel
 import `in`.unsigned.keyboard.voice.DEFAULT_SILENCE_MS
 import `in`.unsigned.keyboard.voice.PREF_VOICE_LANGUAGE
 import `in`.unsigned.keyboard.voice.PREF_VOICE_SILENCE_MS
@@ -1326,7 +1327,8 @@ class UnsignedKeyboardService : InputMethodService() {
     // panel's previous translation in the field while it is still right before the cursor.
     private var translateBar: TranslateBar? = null
     private var translateSession: TranslateSession? = null
-    private var translatePair = LanguagePair("en", "hi")
+    private var translateOffer = TranslateOffer.NONE
+    private var translatePair: LanguagePair? = null
     private var translateInserted = ""
     private var translateTargetField: TranslateTarget? = null
     private val translateHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -1378,8 +1380,8 @@ class UnsignedKeyboardService : InputMethodService() {
                     // Only the field the panel was opened in, in the same input session.
                     if (!inputSession || state.target != translateTarget() || state.target != translateTargetField || translateBlocked() != null) return
                     replaceTranslation(state.text)
-                    val pair = translateDirectionLabel(translatePair.source, translatePair.target)
-                    bar.showStatus(if (state.text.isEmpty()) "" else getString(R.string.translate_ready, pair))
+                    val pair = translatePair?.let(translateOffer::label)
+                    bar.showStatus(if (state.text.isEmpty() || pair == null) "" else getString(R.string.translate_ready, pair))
                 }
             }
         }
@@ -1447,10 +1449,10 @@ class UnsignedKeyboardService : InputMethodService() {
         resetWordContext()
         pendingUndo = null
         selectionSnapshot = SelectionSnapshot(selected, selectionStart, selectionEnd)
-        translatePair = LanguagePair.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
+        loadTranslatePair()
         translateTargetField = translateTarget()
         startSearch(SEARCH_SELECTION)
-        selectionActionBar?.open(selected, translatePair, incognito)
+        selectionActionBar?.open(selected, translateOffer, translatePair, incognito)
     }
 
     private fun endSelectionActions() {
@@ -1474,16 +1476,23 @@ class UnsignedKeyboardService : InputMethodService() {
         pendingUndo = null
         val blocked = translateBlocked()
         translateWords.clear()
-        translatePair = LanguagePair.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
+        loadTranslatePair()
         startSearch(SEARCH_TRANSLATE)
         val bar = translateBar ?: return
-        bar.setPair(translatePair)
+        bar.setPair(translateOffer, translatePair)
         translateInserted = ""
         translateTargetField = translateTarget()
         if (blocked != null) { bar.showStatus(blocked); return }
+        if (translatePair == null) { bar.showStatus(getString(R.string.translate_needs_model), needsModels = true); return }
         if (translateSession == null) translateSession = TranslateSession(applicationContext, translateListener)
         // Load the model while the user starts typing.
         requestTranslation()
+    }
+
+    /** The directions installed models offer, and the pair to open with (remembered, else from the typing style's language). */
+    private fun loadTranslatePair() {
+        translateOffer = TranslateOffer.of(TranslationModels.installed(this))
+        translatePair = translateOffer.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
     }
 
     private fun updateTranslate() {
@@ -1496,7 +1505,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun requestTranslation() {
         if (searchTarget != SEARCH_TRANSLATE || translateBlocked() != null) return
         val target = translateTargetField ?: return
-        translateSession?.request(target, searchQuery, translatePair)
+        val pair = translatePair ?: return
+        translateSession?.request(target, searchQuery, pair)
     }
 
     /** Swap the panel's previous translation for [text]; never touches text the user moved away from. */

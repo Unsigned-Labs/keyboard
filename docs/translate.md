@@ -14,8 +14,8 @@ translated on the device only; it is never sent anywhere, stored, logged or lear
    Two packs exist: English → Indian languages and Indian languages → English.
 2. Tap **Translate** in the keyboard toolbar (pinned by default). A bar replaces the suggestion
    strip: *source language* ⇄ *target language*, the text being typed, and its status.
-3. Type in the bar with the current keyboard. Phonetic styles (Assamese, Bangla, Hindi) write
-   each word as the field shows it while composing (the top dictionary-ranked candidate, else
+3. Type in the bar with the current keyboard. Phonetic Indian-language styles (such as Assamese,
+   Bangla, or Hindi) write each word as the field shows it while composing (the top dictionary-ranked candidate, else
    the scheme's output): `moi bhal asu` with the Assamese style is `মই ভাল আছু` in the bar
    and in the field, translated as "I'm good". The bar has no candidate strip: personal words and alternative
    candidates are not offered there. After a 300 ms pause the text is translated and the translation
@@ -23,9 +23,13 @@ translated on the device only; it is never sent anywhere, stored, logged or lear
    long as it is still right before the cursor (if the user moved the cursor or edited it,
    nothing is deleted). Back, Enter or the toolbar button closes the bar; the translation stays.
 4. Tap a language to choose another; choosing the other side's language swaps them, ⇄ swaps.
-   The pair is remembered. The first pair is *typing language → English* for an Assamese, Bangla
-   or Hindi style, else *English → Hindi* (Gboard's behaviour: translate what you type into the
-   language you are writing to).
+   The pickers list the languages the installed models' manifests offer (`translation.source_languages`
+   and `target_languages`), alphabetically by name. The pair is remembered while a model offers it.
+   Otherwise the bar starts from the typing style's language when a model translates from it, else
+   from the first offered language by name, into the first offered target by name (a preview
+   direction only when it is the only one). With no model installed, the bar offers *Get models*.
+   The language choices are a horizontally scrolling row of chips, so any number of languages fits;
+   the chosen one is scrolled into view and announced as selected.
 
 Translation is disabled in password and non-text fields. It works in incognito because nothing
 is learned: the bar's text never reaches the prediction engine or history, and the translation
@@ -45,10 +49,16 @@ SentencePiece models unchanged (`source.spm`, `target.spm`), `LICENSE` and `PROV
 
 ```json
 "translation": {"format": "ctranslate2", "preprocessing": "indictrans2",
-                "source_languages": ["en"], "target_languages": ["hi", "bn", "as"]}
+                "source_languages": ["en"], "target_languages": ["hi", "bn", "as"],
+                "preview_directions": [{"source": "en", "target": "as"}]}
 ```
 
-Every source/target pair with different languages is offered. The six engine files must be
+Every source/target pair with different languages is offered. `preview_directions` (optional)
+marks offered directions published as a preview; each must be one the pack offers, listed once.
+The app reads it from the installed manifest: those targets read "Assamese (preview)" in the
+pickers, the bar's status and Translate settings, and the bar opens on another direction when
+one exists. Where two installed models offer a direction, the one that translates it decides.
+The six engine files must be
 STORED so the engine reads them in place. The shared Rust verifier
 (`translation::open_translation_pack`, JNI `Engine.translationPack`) streams the pack: every
 listed size/SHA-256, no unlisted entries, CTranslate2 binary version 1–6 with a
@@ -148,8 +158,9 @@ direction.
 **English → Assamese is a preview.** It is clearly the weakest direction (chrF++ 38.3, BLEU 7.2;
 spot checks show wrong word choices such as "mice" as উৰু). It is published, not hidden,
 because the output is Assamese in the correct script (ৰ/ৱ, not Bangla র/ব) that conveys the
-gist, and it is labelled "Assamese (preview)" in the bar's language picker, the bar and its
-status, and in Translate settings until Basanta's native review. Native review of the other
+gist, and the `en-indic` pack lists it in `translation.preview_directions`
+(`tools/data/translate/models.json`), so it is labelled "Assamese (preview)" in the bar's language
+picker, the bar and its status, and in Translate settings until Basanta's native review. Native review of the other
 directions is pending too.
 
 ## Measurements

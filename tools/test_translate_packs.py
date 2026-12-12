@@ -68,7 +68,8 @@ class TranslatePackTest(unittest.TestCase):
         self.assertEqual(manifest["kind"], "translation")
         self.assertEqual(manifest["license"], "MIT")
         self.assertEqual(manifest["translation"], {"format": "ctranslate2", "preprocessing": "indictrans2",
-                                                   "source_languages": ["en"], "target_languages": ["hi", "as"]})
+                                                   "source_languages": ["en"], "target_languages": ["hi", "as"],
+                                                   "preview_directions": [{"source": "en", "target": "as"}]})
         self.assertEqual([f["path"] for f in manifest["files"]], ["model.bin", "config.json", "source_vocabulary.json",
                          "target_vocabulary.json", "source.spm", "target.spm", "LICENSE", "PROVENANCE.md"])
         self.assertEqual((pack / "model.bin").read_bytes(), self.converted["model.bin"])
@@ -76,7 +77,8 @@ class TranslatePackTest(unittest.TestCase):
         self.assertEqual((pack / "target.spm").read_bytes(), b"target spm")
         self.assertIn("Copyright (c) AI4Bharat", (pack / "LICENSE").read_text())
         self.assertIn(hashlib.sha256(b"weights").hexdigest(), (pack / "PROVENANCE.md").read_text())
-        self.assertIn("Directions offered: en->hi, en->as.", (pack / "PROVENANCE.md").read_text())
+        self.assertIn("Directions offered: en->hi, en->as. Published as a preview (clearly weaker, awaiting review): en->as.",
+                      (pack / "PROVENANCE.md").read_text())
         for entry in manifest["files"]:
             self.assertEqual(hashlib.sha256((pack / entry["path"]).read_bytes()).hexdigest(), entry["sha256"])
         if PACKTOOL.is_file():
