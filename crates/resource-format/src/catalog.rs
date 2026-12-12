@@ -187,7 +187,7 @@ impl Catalog {
 }
 
 /// What a catalog pack is to someone adding a language, from its kind and catalog fields only.
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     /// An input method: one way to type the language.
@@ -215,7 +215,7 @@ impl Role {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum InstallStatus {
     NotInstalled,
@@ -224,25 +224,25 @@ pub enum InstallStatus {
 }
 
 /// One catalog pack offered while adding a language.
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SetupOption {
     pub id: String,
     pub version: String,
     pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub script: Option<String>,
     pub role: Role,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub example: Option<Example>,
     /// The way to type brings word suggestions (it names a word list).
     pub word_suggestions: bool,
     /// The word list of a way to type, or the one an add-on extends.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub word_list: Option<String>,
     pub status: InstallStatus,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installed_version: Option<String>,
     /// Bytes still to download for this pack and the packs it brings.
     pub download_bytes: u64,
@@ -254,7 +254,7 @@ impl SetupOption {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum MoreWords {
     /// No add-on extends the word list of a way to type of the language.
@@ -266,7 +266,7 @@ pub enum MoreWords {
 }
 
 /// Everything offered for one language: ways to type, add-on word lists and extras.
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LanguageSetup {
     pub ways_to_type: Vec<SetupOption>,
     pub add_ons: Vec<SetupOption>,
@@ -569,6 +569,13 @@ mod tests {
         assert_eq!(phonetic.download_bytes, 100);
         assert_eq!(setup.more_words(&[]), MoreWords::Available);
         assert!(setup.install_ids(&["t.input.hi.phonetic"], false).is_empty());
+    }
+
+    #[test]
+    fn a_language_setup_reads_back_what_it_writes() {
+        let setup = hindi().language_setup(&["hi"], &[]);
+        let back: LanguageSetup = serde_json::from_str(&serde_json::to_string(&setup).unwrap()).unwrap();
+        assert_eq!(back, setup);
     }
 
     #[test]

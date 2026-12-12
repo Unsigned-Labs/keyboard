@@ -4,6 +4,7 @@
 //! share it): the app hands it the bundled pack ZIPs from assets, the imported ZIPs and state.json
 //! from its files, and saves what it returns. Every rule about packs lives in the core.
 
+mod catalog;
 mod clipboard;
 mod emoji;
 mod jni_helpers;
