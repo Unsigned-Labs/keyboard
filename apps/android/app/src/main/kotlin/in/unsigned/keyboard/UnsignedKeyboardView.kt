@@ -28,6 +28,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
@@ -1375,18 +1376,24 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         val padItem = dp(8f).toInt()
         val popupView = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+        }
+        val scroller = ScrollView(context).apply {
             setPadding(padOuter, padOuter, padOuter, padOuter)
             background = GradientDrawable().apply {
                 setColor(colorScheme.keyNormal)
                 cornerRadius = dp(10f)
             }
+            addView(popupView)
         }
-        val popup = PopupWindow(popupView, LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, true)
+        // Not focusable: a focused popup takes the editor's IME target and Android hides the keyboard under it.
+        val popup = PopupWindow(scroller, LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, false)
+        popup.isOutsideTouchable = true
         popup.elevation = dp(6f)
 
         fun item(text: String, onClick: () -> Unit) = TextView(context).apply {
             this.text = text
             textSize = 16f
+            textDirection = TEXT_DIRECTION_LOCALE
             setPadding(padItem, padItem, padItem, padItem)
             setTextColor(textColor)
             setOnClickListener { onClick(); runCatching { popup.dismiss() } }
@@ -1414,6 +1421,12 @@ class UnsignedKeyboardView @JvmOverloads constructor(
         popupView.addView(item(context.getString(privacyLabel)) { listener?.onToggleIncognito() }.apply {
             isEnabled = !incognitoRequired
         })
+        val available = rootView.height
+        scroller.measure(
+            MeasureSpec.makeMeasureSpec(rootView.width, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        if (available > 0 && scroller.measuredHeight > available) popup.height = available
         runCatching { popup.showAtLocation(this, Gravity.CENTER, 0, 0) }
     }
 

@@ -2,7 +2,7 @@
 <resources>
     <string name="swipe_title">Swipe typing</string>
     <string name="swipe_enable">Enable swipe typing</string>
-    <string name="swipe_summary">Slide across letters, then lift to type an offline dictionary word. Latin and phonetic styles only; unavailable in private fields.</string>
+    <string name="swipe_summary">Slide across letters, then lift to type an offline dictionary word. Works in English letters and phonetic ways to type; unavailable in private fields.</string>
     <string name="swipe_trail">Show gesture trail</string>
     <string name="swipe_sensitivity">Swipe sensitivity</string>
     <string name="swipe_no_match">No matching word. Tap to type instead.</string>

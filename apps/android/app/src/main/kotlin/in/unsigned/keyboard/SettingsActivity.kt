@@ -21,6 +21,9 @@ import `in`.unsigned.keyboard.settings.KeysFeedbackSettingsFragment
 import `in`.unsigned.keyboard.settings.LanguageResourcesFragment
 import `in`.unsigned.keyboard.settings.LanguagesSettingsFragment
 import `in`.unsigned.keyboard.settings.LookLayoutSettingsFragment
+import `in`.unsigned.keyboard.settings.OnboardingFragment
+import `in`.unsigned.keyboard.settings.OnboardingState
+import `in`.unsigned.keyboard.settings.PackInstalls
 import `in`.unsigned.keyboard.settings.PersonalDictionaryFragment
 import `in`.unsigned.keyboard.settings.PrivacyClipboardSettingsFragment
 import `in`.unsigned.keyboard.settings.RefreshableSettings
@@ -56,9 +59,29 @@ class SettingsActivity : AppCompatActivity() {
         applySystemBars()
 
         if (savedInstanceState == null) {
+            val isImportIntent = intent?.action == Intent.ACTION_VIEW &&
+                intent.data?.scheme == ContentResolver.SCHEME_CONTENT
+            val hasDeepLinkPage = !intent?.getStringExtra(EXTRA_PAGE).isNullOrEmpty()
+            PackRepository.ensureLoaded(this)
+            val installedMethods = PackRepository.typingMethods()
+            val onboardingCompleted = prefs.getBoolean(OnboardingState.PREF_ONBOARDING_COMPLETED, false)
+            if (!onboardingCompleted && OnboardingState.hasNonEnglishLanguageInstalled(installedMethods)) {
+                prefs.edit().putBoolean(OnboardingState.PREF_ONBOARDING_COMPLETED, true).apply()
+            }
+            val showFirstRunOnboarding = OnboardingState.shouldShowOnboarding(
+                onboardingCompleted = onboardingCompleted,
+                installedMethods = installedMethods,
+                isImportIntent = isImportIntent,
+                hasDeepLinkPage = hasDeepLinkPage,
+            )
+            val initialFragment: Fragment = if (showFirstRunOnboarding) {
+                OnboardingFragment.newInstance(firstRun = true)
+            } else {
+                HomeSettingsFragment()
+            }
             supportFragmentManager.beginTransaction()
                 .setReorderingAllowed(true)
-                .replace(R.id.settings_container, HomeSettingsFragment())
+                .replace(R.id.settings_container, initialFragment)
                 .commit()
             importFromIntent(intent)
             openPage(intent)
@@ -139,7 +162,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun installImport(plan: ImportPlan, confirmed: Boolean) {
         importJob = lifecycleScope.launch {
-            withContext(Dispatchers.IO) { PackRepository.install(applicationContext, plan, confirmed) }
+            withContext(Dispatchers.IO) { PackInstalls.install(applicationContext, plan, confirmed) }
                 .onSuccess { installed ->
                     val message = if (installed.size != 1) {
                         resources.getQuantityString(R.plurals.settings_resource_bundle_toast, installed.size, installed.size)
@@ -205,6 +228,24 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     internal fun showLanguageResources() = openSettingsPage(LanguageResourcesFragment(), "language_resources")
+
+    internal fun showOnboarding(firstRun: Boolean = false, languages: List<String> = emptyList(), waysOnly: Boolean = false) =
+        openSettingsPage(OnboardingFragment.newInstance(firstRun, languages, waysOnly), "onboarding")
+
+    internal fun finishOnboarding(summaryMessage: String? = null) {
+        prefs.edit().putBoolean(OnboardingState.PREF_ONBOARDING_COMPLETED, true).apply()
+        if (!summaryMessage.isNullOrBlank()) {
+            Toast.makeText(this, summaryMessage, Toast.LENGTH_LONG).show()
+        }
+        if (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStack()
+        } else {
+            supportFragmentManager.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.settings_container, HomeSettingsFragment())
+                .commit()
+        }
+    }
 
     /** [kind]: show only that registry kind (voice models from Voice typing settings). */
     internal fun showRegistry(kind: String? = null) = openSettingsPage(RegistryFragment().apply {

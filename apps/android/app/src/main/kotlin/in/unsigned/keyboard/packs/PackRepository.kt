@@ -7,6 +7,7 @@ import `in`.unsigned.keyboard.Engine
 import `in`.unsigned.keyboard.layout.KeyboardLayout
 import `in`.unsigned.keyboard.layout.LayoutInput
 import `in`.unsigned.keyboard.layout.LayoutRole
+import `in`.unsigned.keyboard.registry.PackFacts
 import `in`.unsigned.keyboard.theme.KeyboardColorScheme
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,7 +31,9 @@ data class PackInfo(
     val replacesBundled: Boolean = false,
     val active: Boolean = true,
     /** Why an enabled pack can't be used. */
-    val problem: String? = null
+    val problem: String? = null,
+    /** ISO 15924 script code from the manifest (`Latn`, `Deva`). */
+    val script: String? = null
 )
 
 data class InputMethodInfo(
@@ -45,7 +48,11 @@ data class InputMethodInfo(
     val dictionaryId: String? = null,
     val script: String? = null,
     val capitalizedWords: List<String> = emptyList(),
-    val fullStop: String = "."
+    val fullStop: String = ".",
+    /** The manifest's description. */
+    val description: String? = null,
+    /** The manifest's typing example, `input → output` or the output alone. */
+    val example: String? = null
 )
 
 /** What importing a file would do, decided by the core. */
@@ -93,8 +100,11 @@ object PackRepository {
         val packs = index.getJSONArray("packs")
         for (i in 0 until packs.length()) {
             val entry = packs.getJSONObject(i)
-            val bytes = context.assets.open("$ASSET_DIR/${entry.getString("file")}").use { it.readBounded(MAX_PACK_FILE_BYTES) }
-            Engine.addBundled(bytes, entry.getBoolean("removable"))
+            // The core lists a pack it can't read with its problem; the other packs still load.
+            runCatching {
+                val bytes = context.assets.open("$ASSET_DIR/${entry.getString("file")}").use { it.readBounded(MAX_PACK_FILE_BYTES) }
+                Engine.addBundled(entry.toString(), bytes)
+            }.onFailure { Log.w("PackRepository", "Skipped bundled ${entry.optString("file")}", it) }
         }
         for (file in importedFiles(context)) {
             // A damaged import must not stop the keyboard from starting; it stays on disk.
@@ -240,6 +250,7 @@ object PackRepository {
         val pack = JSONObject(Engine.inputMethodJson(info.id) ?: return@mapNotNull null)
         val im = pack.getJSONObject("input_method")
         val layout = layout(im.getString("layout")) ?: return@mapNotNull null
+        val facts = PackFacts.parse(JSONObject(Engine.packJson(info.id) ?: return@mapNotNull null))
         InputMethodInfo(
             id = info.id,
             name = im.getString("name"),
@@ -248,10 +259,12 @@ object PackRepository {
             transliterationId = im.str("transliteration"),
             language = pack.str("language"),
             direct = layout.input == LayoutInput.DIRECT,
-            dictionaryId = im.str("dictionary")?.takeIf { id -> Engine.packJson(id) != null },
+            dictionaryId = im.str("dictionary")?.takeIf { id -> Engine.packJson(id)?.let { JSONObject(it).optBoolean("active") } == true },
             script = pack.str("script"),
             capitalizedWords = im.optJSONArray("capitalized_words").strings(),
-            fullStop = im.str("full_stop") ?: "."
+            fullStop = im.str("full_stop") ?: ".",
+            description = facts.description,
+            example = facts.inputMethod?.example?.text
         )
     }
 
@@ -336,7 +349,8 @@ object PackRepository {
         removed = o.optBoolean("removed"),
         replacesBundled = o.optBoolean("replaces_bundled"),
         active = o.optBoolean("active", true),
-        problem = o.str("problem")
+        problem = o.str("problem"),
+        script = o.str("script")
     )
 
     private const val FALLBACK_ID = "fallback:latin"

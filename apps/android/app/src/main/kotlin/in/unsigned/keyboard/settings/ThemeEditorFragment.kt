@@ -458,7 +458,7 @@ class ThemeEditorFragment : Fragment() {
                     snapshot.attribution,
                 )
                 val plan = PackRepository.planImport(appContext, bytes)
-                PackRepository.install(appContext, plan).getOrThrow()
+                PackInstalls.install(appContext, plan, confirmed = false).getOrThrow()
                 id
             }
             mainHandler.post {

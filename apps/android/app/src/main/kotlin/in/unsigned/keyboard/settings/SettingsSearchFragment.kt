@@ -151,7 +151,7 @@ class SettingsSearchFragment : Fragment() {
         }
         rows += SettingsSearchEntry("privacy", "registry_access", "Pack registry access", "Online downloads and update checks")
         for (pack in PackRepository.packs()) {
-            val name = resourceDisplayName(context, pack)
+            val name = pack.name
             rows += SettingsSearchEntry("resources", "pack:${pack.id}", name, "${getString(R.string.settings_resources)} ${pack.id} ${pack.kind} ${pack.version}")
             if (pack.removable && !pack.removed) {
                 rows += SettingsSearchEntry("resources", "pack_enabled:${pack.id}", getString(R.string.settings_resource_enabled, name), getString(R.string.settings_resources))
@@ -175,7 +175,8 @@ class SettingsSearchFragment : Fragment() {
             }
             return
         }
-        host.addSettingsSection(palette, title = "${matches.size} results", topMarginDp = 20) {
+        val title = resources.getQuantityString(R.plurals.settings_search_results, matches.size, matches.size)
+        host.addSettingsSection(palette, title = title, topMarginDp = 20) {
             for (entry in matches) {
                 navRow(
                     label = entry.title,

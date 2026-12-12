@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="onboarding_step_1_badge">Step 1 of 2</string>
+    <string name="onboarding_step_2_badge">Step 2 of 2</string>
+    <string name="onboarding_step_3_badge">Installing</string>
+    <string name="onboarding_welcome_title">Welcome to Keyboard by Unsigned</string>
+    <string name="onboarding_welcome_subtitle">English is already ready offline. Choose any Indian languages you want to add, or continue with English only.</string>
+    <string name="onboarding_reentry_subtitle">English works offline already. Pick languages to see their ways to type.</string>
+    <string name="onboarding_search_hint">Search Indian languages (Hindi, தமிழ், Bangla…)</string>
+    <string name="onboarding_search_clear">Clear search</string>
+    <string name="onboarding_section_languages">Indian languages</string>
+    <string name="onboarding_section_search_results">Matching languages</string>
+    <string name="onboarding_no_language_matches">No Indian languages match “%1$s”.</string>
+    <string name="onboarding_badge_installed">Installed</string>
+    <string name="onboarding_continue_english">Continue with English only</string>
+    <string name="onboarding_done">Done</string>
+    <string name="onboarding_check_packs_cta">Check available packs (%1$d)</string>
+    <string name="onboarding_skip_english">Skip, use English only</string>
+    <string name="onboarding_privacy_note">Checks %1$s (signed, read-only catalog; no account or tracking).</string>
+    <string name="onboarding_privacy_note_local">Checks the local test registry %1$s (catalog not verified, debug build).</string>
+
+    <string name="onboarding_step2_title">How do you want to type?</string>
+    <string name="onboarding_step2_subtitle">Pick one or more ways to type each language. You can switch between them with the globe key.</string>
+    <string name="onboarding_verified_badge">Verified · %1$s</string>
+    <string name="onboarding_local_registry_badge">Local test registry %1$s · not verified (debug build)</string>
+    <string name="onboarding_loading_title">Checking pack registry…</string>
+    <string name="onboarding_loading_desc">Verifying the signed catalog from %1$s (%2$s).</string>
+    <string name="onboarding_loading_desc_local">Loading the catalog from the local test registry %1$s (not verified, debug build).</string>
+    <string name="onboarding_error_title">Couldn’t reach the pack registry</string>
+    <string name="onboarding_error_skip">Skip and use English</string>
+    <string name="onboarding_status_restore">Restore included</string>
+    <string name="onboarding_summary_none">Pick a way to type to install it</string>
+
+    <string name="setup_ways_to_type">Ways to type</string>
+    <string name="setup_extras">Extras</string>
+    <string name="setup_no_way_title">No way to type %1$s yet</string>
+    <string name="setup_no_way_desc">Nothing to install for now. Check again after an update.</string>
+    <string name="setup_word_suggestions">Word suggestions</string>
+    <string name="setup_no_word_suggestions">No word suggestions</string>
+    <string name="setup_more_words_title">More word suggestions</string>
+    <string name="setup_more_words_desc">Adds more words to the suggestions of the ways you picked above.</string>
+    <string name="setup_more_words_inactive">Works with a way to type that has word suggestions. Pick one above to add these words.</string>
+    <string name="setup_emoji_search_title">Emoji search in %1$s</string>
+    <string name="setup_emoji_search_title_script">Emoji search in %1$s (%2$s)</string>
+    <string name="setup_script_latin">English letters</string>
+    <string name="setup_update">Update · %1$s</string>
+    <string name="setup_size_extra">+%1$s</string>
+    <string name="setup_size_extra_ways" tools:ignore="PluralsCandidate">+%1$s · for %2$d ways to type</string>
+    <string name="setup_add_way_subtitle">Pick the ways to type you want. The ones you have show as installed.</string>
+    <plurals name="setup_summary_ways">
+        <item quantity="one">%1$d way to type</item>
+        <item quantity="other">%1$d ways to type</item>
+    </plurals>
+    <string name="setup_summary_more_words">more word suggestions</string>
+    <string name="setup_summary_emoji">emoji search</string>
+    <string name="setup_summary_language">%1$s: %2$s</string>
+    <string name="setup_summary_with_size">%1$s · %2$s</string>
+    <string name="setup_summary_all_set">Everything here is installed</string>
+    <string name="setup_install">Install</string>
+    <string name="setup_install_count" tools:ignore="PluralsCandidate">Install (%1$d)</string>
+    <string name="setup_install_count_size" tools:ignore="PluralsCandidate">Install (%1$d) · %2$s</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_retry">Retry</string>
+    <string name="onboarding_cancel">Cancel</string>
+
+    <string name="onboarding_step3_title">Installing language packs</string>
+    <string name="onboarding_step3_subtitle">Verifying SHA-256 checksums and installing packs for offline use.</string>
+    <string name="onboarding_progress_restoring">Restoring %1$s…</string>
+    <string name="onboarding_progress_downloading">Downloading %1$d/%2$d: %3$s (%4$d%%)</string>
+    <string name="onboarding_progress_verifying">Verifying and installing packs…</string>
+    <string name="onboarding_install_error_title">Installation didn’t finish</string>
+    <string name="onboarding_back_to_packs">Back to packs</string>
+    <plurals name="onboarding_toast_installed">
+        <item quantity="one">Installed %1$d pack. Ready on the globe key.</item>
+        <item quantity="other">Installed %1$d packs. Ready on the globe key.</item>
+    </plurals>
+
+    <string name="onboarding_home_card_desc">Pick languages and choose how to type them</string>
+    <string name="onboarding_add_languages_button">Add languages</string>
+    <string name="onboarding_err_identity_mismatch">Downloaded pack identity or version didn’t match the signed catalog</string>
+    <string name="onboarding_err_group_too_large">A selected pack and its required dependencies exceed the maximum bundle size</string>
+</resources>

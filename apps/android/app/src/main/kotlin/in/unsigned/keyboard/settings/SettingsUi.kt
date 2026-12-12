@@ -197,6 +197,15 @@ internal class MonochromeSwitchView(
         setMeasuredDimension(context.dp(52), context.dp(32))
     }
 
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        // Inside a row that reads as the switch, this drawing is no control of its own.
+        if (importantForAccessibility == IMPORTANT_FOR_ACCESSIBILITY_NO) return
+        info.className = "android.widget.Switch"
+        info.isCheckable = true
+        info.isChecked = checked
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -284,6 +293,31 @@ internal fun createCheckboxBadge(context: Context, palette: SettingsPalette, che
             })
         }
     }
+
+/**
+ * Makes a row built from several views read as one [className] control (CheckBox, RadioButton,
+ * Switch) named by its visible [label], with its checked state. [labelView], the visible label,
+ * is hidden from accessibility so the name isn't read twice.
+ */
+internal fun View.actAsCheckable(
+    className: String,
+    label: () -> CharSequence,
+    checked: () -> Boolean,
+    labelView: View? = null,
+    enabled: (() -> Boolean)? = null,
+) {
+    labelView?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    accessibilityDelegate = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = className
+            info.text = label()
+            info.isCheckable = true
+            info.isChecked = checked()
+            if (enabled != null) info.isEnabled = enabled()
+        }
+    }
+}
 
 internal fun createIconView(
     context: Context,
@@ -467,18 +501,12 @@ internal class SectionBuilder(
             background = rippleDrawable(palette.ripple)
             isClickable = true
             isFocusable = true
-            addView(textColumn(label, desc), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            val column = textColumn(label, desc)
+            addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = context.dp(16)
             })
             addView(switchView)
-            accessibilityDelegate = object : View.AccessibilityDelegate() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = "android.widget.Switch"
-                    info.isCheckable = true
-                    info.isChecked = switchView.checked
-                }
-            }
+            actAsCheckable("android.widget.Switch", { label }, { switchView.checked }, labelView = column.getChildAt(0))
             setOnClickListener {
                 val next = !switchView.checked
                 switchView.checked = next

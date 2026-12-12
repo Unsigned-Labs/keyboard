@@ -7,8 +7,15 @@ internal data class RegistryPack(
     val id: String, val version: String, val kind: String, val name: String,
     val languages: List<String>, val dependencies: List<String>, val size: Int,
     val hash: String, val license: String, val attribution: String,
-    val install: List<Pair<String, String>>
+    val install: List<Pair<String, String>>,
+    /** Optional descriptive fields: description, script, typing style parts, add-on base. */
+    val facts: PackFacts = PackFacts(),
 ) {
+    val description: String? get() = facts.description
+    val script: String? get() = facts.script
+    val inputMethod: InputMethodFacts? get() = facts.inputMethod
+    /** The word list this add-on word list extends, if any. */
+    val extends: String? get() = facts.extends
     val voiceModel get() = kind == SPEECH
     val translationModel get() = kind == TRANSLATION
     /** Model packs are kept out of the typing pack store and streamed to disk. */
@@ -111,7 +118,8 @@ internal data class RegistryPack(
                 dep to v
             }
             require(plan.map { it.first }.distinct().size == plan.size && (id to version) in plan)
-            return RegistryPack(id, version, kind, name, (0 until languages.length()).map { languages.getString(it) }, descriptions, size.toInt(), hash, license, attribution, plan)
+            val facts = PackFacts.parse(json)
+            return RegistryPack(id, version, kind, name, (0 until languages.length()).map { languages.getString(it) }, descriptions, size.toInt(), hash, license, attribution, plan, facts)
         }
 
         /** Parse static `/catalog.json` emitted by `packtool registry`. */

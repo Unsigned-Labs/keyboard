@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -137,9 +136,13 @@ class LanguagesSettingsFragment : Fragment(), RefreshableSettings {
                     if (style.method.id == current?.id) tag = LanguageSettings.PREF_ENABLED
 
                     // Left: radio tap target to activate style immediately
+                    // The style column sets the row's height; the divider and globe column fill it.
+                    // Were all three MATCH_PARENT, a page shorter than the screen (fillViewport)
+                    // would hand the row the whole viewport.
                     addView(LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = context.dp(64)
                         setPadding(context.dp(16), context.dp(12), context.dp(12), context.dp(12))
                         background = rippleDrawable(palette.ripple)
                         isClickable = !usingFallback
@@ -150,32 +153,28 @@ class LanguagesSettingsFragment : Fragment(), RefreshableSettings {
                                 marginEnd = context.dp(14)
                             }
                         })
+                        val nameView = TextView(context).apply {
+                            text = style.styleName
+                            setTextColor(palette.ink)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        }
                         addView(LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
-                            addView(TextView(context).apply {
-                                text = style.styleName
-                                setTextColor(palette.ink)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                            })
-                            addView(TextView(context).apply {
-                                text = style.example
-                                setTextColor(palette.inkMuted)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                                layoutParams = LinearLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                                ).apply { topMargin = context.dp(3) }
-                            })
-                        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                        accessibilityDelegate = object : View.AccessibilityDelegate() {
-                            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                                super.onInitializeAccessibilityNodeInfo(host, info)
-                                info.className = "android.widget.RadioButton"
-                                info.isCheckable = true
-                                info.isChecked = isCurrent
+                            addView(nameView)
+                            for (line in listOfNotNull(style.method.description, style.example)) {
+                                addView(TextView(context).apply {
+                                    text = line
+                                    setTextColor(palette.inkMuted)
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                                    layoutParams = LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                                    ).apply { topMargin = context.dp(3) }
+                                })
                             }
-                        }
+                        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        actAsCheckable("android.widget.RadioButton", { style.styleName }, { isCurrent }, labelView = nameView)
                         setOnClickListener {
                             if (usingFallback) return@setOnClickListener
                             val editor = prefs.edit().putString(LanguageSettings.PREF_CURRENT, style.method.id)
@@ -188,7 +187,7 @@ class LanguagesSettingsFragment : Fragment(), RefreshableSettings {
                             editor.apply()
                             render()
                         }
-                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
                     // Vertical divider
                     addView(View(context).apply {
@@ -204,9 +203,8 @@ class LanguagesSettingsFragment : Fragment(), RefreshableSettings {
                         background = rippleDrawable(palette.ripple)
                         isClickable = !usingFallback
                         isFocusable = !usingFallback
-                        contentDescription = getString(R.string.ui_globe_key_aria, group.displayName, style.styleName)
                         addView(createCheckboxBadge(context, palette, isGlobe))
-                        addView(TextView(context).apply {
+                        val globeLabel = TextView(context).apply {
                             text = getString(R.string.ui_globe_key)
                             setTextColor(palette.inkMuted)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -215,15 +213,14 @@ class LanguagesSettingsFragment : Fragment(), RefreshableSettings {
                                 ViewGroup.LayoutParams.WRAP_CONTENT,
                                 ViewGroup.LayoutParams.WRAP_CONTENT,
                             ).apply { topMargin = context.dp(4) }
-                        })
-                        accessibilityDelegate = object : View.AccessibilityDelegate() {
-                            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                                super.onInitializeAccessibilityNodeInfo(host, info)
-                                info.className = "android.widget.CheckBox"
-                                info.isCheckable = true
-                                info.isChecked = isGlobe
-                            }
                         }
+                        addView(globeLabel)
+                        actAsCheckable(
+                            "android.widget.CheckBox",
+                            { getString(R.string.ui_globe_key_aria, style.styleName) },
+                            { isGlobe },
+                            labelView = globeLabel,
+                        )
                         setOnClickListener {
                             if (usingFallback) return@setOnClickListener
                             val next = if (isGlobe) enabledIds - style.method.id else enabledIds + style.method.id
@@ -254,13 +251,17 @@ class LanguagesSettingsFragment : Fragment(), RefreshableSettings {
         val isImeOn = imeManager.enabledInputMethodList.any { it.packageName == context.packageName }
         content.addSettingsSection(
             palette,
-            title = "More",
-            footer = getString(R.string.ui_languages_footer, enabledIds.size),
+            title = getString(R.string.ui_languages_more),
+            footer = resources.getQuantityString(R.plurals.ui_languages_footer, enabledIds.size, enabledIds.size),
         ) {
             navRow(
-                label = getString(R.string.ui_add_language),
-                desc = getString(R.string.ui_add_language_desc),
+                label = getString(R.string.onboarding_add_languages_button),
+                desc = getString(R.string.onboarding_home_card_desc),
                 tagKey = "add_language",
+            ) { activity?.showOnboarding() }
+            navRow(
+                label = getString(R.string.ui_nav_packs),
+                desc = getString(R.string.ui_nav_packs_desc),
             ) { activity?.showLanguageResources() }
             navRow(
                 label = getString(R.string.ui_android_setup),
