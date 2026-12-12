@@ -1,7 +1,7 @@
 name: Build Android
 
-# Runs automatically on Android release tags (android-vX.Y.Z) to produce an unsigned release APK,
-# or by hand from the Actions tab in "release" or "debug" mode.
+# Runs by hand from the Actions tab in "release" or "debug" mode. A release is this one build:
+# its APK is signed locally and `gh release create android-vX.Y.Z` tags the built commit.
 #
 # - "release" builds an unsigned, zipaligned APK (app-release-unsigned.apk) to be downloaded,
 #   hash-verified, and signed locally with tools/sign-release-apk.sh before attaching to a GitHub
@@ -12,9 +12,6 @@ name: Build Android
 # Packs are fetched from https://registry.keyboard.unsigned.in by default, or from the optional
 # UNSIGNED_PACK_SOURCES_URL / UNSIGNED_PACK_SOURCES_SHA256 repository variables or manual inputs.
 on:
-  push:
-    tags:
-      - 'android-v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
     inputs:
       mode:

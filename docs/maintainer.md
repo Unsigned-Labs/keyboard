@@ -10,7 +10,7 @@ Minimal reference for signing, NIP-46 bunker setup, static R2 registry publishin
 
 | Workflow | Trigger | Purpose | Required GitHub Secrets |
 |---|---|---|---|
-| `build-android.yml` | Tag `android-v*` or manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
+| `build-android.yml` | Manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
 | `release-assets.yml` | GitHub Release published (`linux-v*`) or manual (`tag`) | Builds & attaches Linux `.run` / `.deb` / `.rpm` / `.tar.gz`, Chrome/Firefox ZIPs, and SHA-256 sums | *(none; uses `GITHUB_TOKEN`)* |
 | `zapstore.yml` | GitHub Release published (`android-v*`) or manual (`dry_run`) | Publishes signed release APK (`keyboard-<ver>-release.apk`) to Zapstore via patched `zsp` | `ZSP_BUNKER_URL`, `ZSP_BUNKER_CLIENT_KEY` |
 | `nip34.yml` | Push to `main` or manual (`action`, `dry_run`) | Publishes NIP-34 kind `30618` repo state (or `30617` announcement) to Nostr relays | `NIP34_BUNKER_URL`, `NIP34_BUNKER_CLIENT_KEY` |
@@ -131,7 +131,7 @@ CI builds the apps with the default packs on the registry, so when the pack form
    ```sh
    gh workflow run build-android.yml --repo Unsigned-Labs/keyboard --ref main -f mode=release
    ```
-   Download the workflow artifact (`unsigned-keyboard-<ver>-release-unsigned.apk` + `.sha256`) and verify with `sha256sum -c`.
+   Download the workflow artifact (`unsigned-keyboard-<ver>-release-unsigned.apk` + `.sha256`) and verify with `sha256sum -c`. Note the commit the run built (`gh run view <run-id> --json headSha`): the release tags that commit, and this is the only build of the release.
 3. **Sign APK locally** (keystore stays on your machine):
    ```sh
    tools/sign-release-apk.sh \
@@ -143,15 +143,15 @@ CI builds the apps with the default packs on the registry, so when the pack form
    ```sh
    gh release create android-v<ver> \
      keyboard-<ver>-release.apk keyboard-<ver>-release.apk.sha256 \
-     --repo Unsigned-Labs/keyboard --title "Android v<ver>" --generate-notes
+     --target <headSha> --repo Unsigned-Labs/keyboard --title "Android v<ver>" --generate-notes
    ```
 5. **Confirm automation**:
    - `zapstore.yml` matches `android-v*` (per `zapstore.yaml`), verifies `keyboard-<ver>-release.apk` against the C1 proof, and publishes to Zapstore via Signet.
-   - `release-assets.yml` skips `android-v*` releases.
+   - `release-assets.yml` skips `android-v*` releases, and the new tag starts no build.
 
 ### Linux & Browser release (`linux-vX.Y.Z`)
 
-1. **Bump version**: Run `tools/bump-version.sh linux <ver>` (updates `apps/linux/Cargo.toml`, `ibus-engine-unsigned.py`, `unsigned.xml`, `package.sh`, `build-installer.sh`, and `nfpm.yaml`), add a `## [linux-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
+1. **Bump version**: Run `tools/bump-version.sh linux <ver>` (sets `apps/linux/Cargo.toml`, the version every Linux package reads, plus `gui/Cargo.toml`, `ibus-engine-unsigned.py` and `unsigned.xml`; it stops with an error if a file has no version to set), add a `## [linux-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
 2. **Publish GitHub Release**:
    ```sh
    gh release create linux-v<ver> \
