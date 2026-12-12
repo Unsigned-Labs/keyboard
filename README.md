@@ -37,7 +37,7 @@ export UNSIGNED_PACK_SOURCES="$(tools/fetch-pack-sources.sh "" "" /tmp/pack-sour
 - **Web app**: `(cd apps/web && corepack enable && pnpm install --frozen-lockfile && pnpm dev)`
 - **Browser extension**: `(cd apps/extension && npm ci && npm run package)`
 - **Linux app & universal installer**: `(cd apps/linux && ./build.sh && ./package.sh && ./build-installer.sh)`
-- **Android debug APK**: `(cd apps/android && ./gradlew assembleDebug)`
+- **Android debug APK**: `(cd apps/android && ./gradlew assembleDebug)`. Gradle builds the Rust engine (`libtransliterator.so`) for each ABI from source with `bindings/android/build.sh` whenever the engine changes; it needs `cargo` on `PATH`, `cargo-ndk` (`cargo install cargo-ndk --locked`) and the NDK version named in `apps/android/app/build.gradle`. Missing Android Rust targets are added with `rustup`.
 
 ## Documentation
 

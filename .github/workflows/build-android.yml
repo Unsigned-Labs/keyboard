@@ -83,10 +83,7 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           cargo install cargo-ndk --locked
 
-      - name: Build native libraries
-        working-directory: bindings/android
-        run: ./build.sh
-
+      # Gradle builds the Rust engine itself (task buildJniLibs runs bindings/android/build.sh).
       - name: Build APK
         id: apk
         working-directory: apps/android

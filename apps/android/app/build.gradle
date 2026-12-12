@@ -134,7 +134,25 @@ def generateSubtypes = tasks.register('generateSubtypes', Exec) {
     commandLine 'python3', 'tools/generate-android-subtypes.py',
         "$buildDir/generated/packAssets/packs", "$buildDir/generated/subtypeResources"
 }
-tasks.named('preBuild') { dependsOn generateSubtypes }
+// The Rust engine (libtransliterator.so) for every ABI, rebuilt from source whenever the engine,
+// the pack format or the JNI bindings change, so an APK never ships an engine older than its packs.
+def repoRoot = "${rootDir}/../.."
+def jniAbis = android.defaultConfig.ndk.abiFilters.toList().sort()
+def buildJniLibs = tasks.register('buildJniLibs', Exec) {
+    workingDir "$repoRoot/bindings/android"
+    inputs.property 'abis', jniAbis
+    inputs.files fileTree("$repoRoot/core/src"), fileTree("$repoRoot/bindings/android/src")
+    inputs.files fileTree("$repoRoot/crates") { include '*/src/**', '*/data/**', '*/Cargo.toml', '*/Cargo.lock'; exclude '*/target/**' }
+    inputs.files "$repoRoot/core/Cargo.toml", "$repoRoot/core/Cargo.lock",
+        "$repoRoot/bindings/android/Cargo.toml", "$repoRoot/bindings/android/Cargo.lock",
+        "$repoRoot/bindings/android/build.sh"
+    outputs.files jniAbis.collect { "src/main/jniLibs/$it/libtransliterator.so" }
+    environment 'ANDROID_ABIS', jniAbis.join(' ')
+    doFirst { environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath }
+    commandLine './build.sh'
+}
+tasks.named('preBuild') { dependsOn generateSubtypes, buildJniLibs }
+tasks.matching { it.name ==~ /merge\w*JniLibFolders/ }.configureEach { dependsOn buildJniLibs }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
