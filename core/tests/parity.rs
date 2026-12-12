@@ -4,7 +4,8 @@
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use transliterator::format::container::write_zip;
+use transliterator::format::container::{peek_manifest, write_zip};
+use transliterator::format::index::IndexEntry;
 use transliterator::format::{Manifest, Payload, MANIFEST};
 use transliterator::{PackManager, PackStore};
 
@@ -29,7 +30,9 @@ fn bundled_store() -> PackStore {
     let mut manager = PackManager::new();
     for entry in std::fs::read_dir(&root).unwrap().flatten() {
         if entry.path().join(MANIFEST).is_file() {
-            manager.add_bundled(zip_dir(&entry.path()), true).unwrap();
+            let bytes = zip_dir(&entry.path());
+            let manifest = peek_manifest(&bytes).unwrap();
+            manager.add_bundled_entry(&IndexEntry::new(&manifest, format!("{}.zip", manifest.id), 0, String::new(), true), bytes);
         }
     }
     let store = manager.build_store();

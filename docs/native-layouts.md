@@ -1,6 +1,6 @@
 # Optional m17n native layout packs
 
-These packs are **not in `packs/` or a default catalog**. Import the layout ZIP and matching input-method ZIP together. They have no dictionary dependency. Build each directory with `packtool zip`; combine both ZIPs in an ordinary outer ZIP for a one-picker transaction.
+These optional m17n touch layout packs live in `extras/` (available via the pack registry or manual ZIP import) and cover an initial set of Indian-script desktop adaptations: Assamese, Bengali, and Hindi InScript plus Bengali Probhat. Import each layout ZIP and its matching input-method ZIP together; they have no dictionary dependency. Build each directory with `packtool zip` and combine both ZIPs in an ordinary outer ZIP for a one-picker transaction.
 
 ## Source and licence
 
@@ -25,7 +25,7 @@ a s d f g h j k l ; '
 z x c v b n m , . /
 ```
 
-The final control row contains Shift, Base, AltGr, symbols, globe, Space, grave-position output, tilde-position output, Delete and Enter. Shift uses the source's shifted outputs, not Unicode uppercasing. AltGr is an explicit touch page, not a hardware modifier; AltGr+Shift outputs are available by long-press of the corresponding AltGr cell. Positions without an explicit AltGr map retain their base output. Keypad duplicates are not repeated; the base digit row and system numeric layouts cover digits. These are **touch adaptations of named m17n maps**, not claims of exact desktop input-method/state-machine emulation.
+The final control row contains Shift, Base, AltGr, symbols, globe, Space, grave-position output, tilde-position output, Delete and Enter. Shift uses the source's shifted outputs, not Unicode uppercasing. AltGr is an explicit touch page, not a hardware modifier; AltGr+Shift outputs are available by long-press of the corresponding AltGr cell. Positions without an explicit AltGr map retain their base output. A letter key the source maps in only one case types that output with and without Shift; a letter key it maps in neither case is left out, so every key types the layout's own script. Keypad duplicates are not repeated; the base digit row and system numeric layouts cover digits. These are **touch adaptations of named m17n maps**, not claims of exact desktop input-method/state-machine emulation.
 
 Every explicit base/Shift/AltGr output is retained at its position or documented long-press. Hindi source `dd → VIRAMA ZWNJ` is available by long-press of the base virama key; touching virama twice does not run the desktop m17n state machine. There is no automatic consonant-vowel conversion in these InScript/Probhat packs: keys emit the source's exact Unicode strings in logical order. For example, Assamese k,d,j emits ক্ৰ; Probhat k,/,Shift+s emits ক্ষ. Combining marks have a dotted-circle display label but emit only the mark.
 

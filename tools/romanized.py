@@ -1,4 +1,4 @@
-"""Romanized (Latin-script) word lists for Assamese, Bangla and Hindi.
+"""Romanized (Latin-script) word lists for Assamese, Bengali and Hindi.
 
 People write these languages in Latin letters in chats ("kemon acho", "kya kar rahe ho"). This
 module builds such a word list from data we already have and data with a licence we can ship:

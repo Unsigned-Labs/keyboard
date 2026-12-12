@@ -3,7 +3,7 @@ name = "packtool"
 version = "0.1.0"
 edition = "2021"
 authors = ["Unsigned Labs"]
-description = "Builds, checks and indexes Unsigned Keyboard packs"
+description = "Builds, checks and indexes Keyboard by Unsigned packs"
 license = "MIT"
 
 [dependencies]

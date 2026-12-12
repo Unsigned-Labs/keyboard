@@ -7,7 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use unsigned_resource_format::container::write_zip;
+use unsigned_resource_format::container::{peek_manifest, write_zip};
+use unsigned_resource_format::index::IndexEntry;
 use unsigned_resource_format::{Manifest, MANIFEST};
 
 /// A pack directory zipped the way packtool does it.
@@ -19,6 +20,18 @@ pub fn zip_dir(dir: &Path) -> Vec<u8> {
         files.push((file.path.clone(), std::fs::read(dir.join(&file.path)).unwrap()));
     }
     write_zip(&files).unwrap()
+}
+
+/// A pack's `index.json` entry, as packtool writes it.
+pub fn index_entry(bytes: &[u8], removable: bool) -> IndexEntry {
+    let manifest = peek_manifest(bytes).unwrap();
+    let file = format!("{}.zip", manifest.id);
+    IndexEntry::new(&manifest, file, bytes.len() as u64, String::new(), removable)
+}
+
+/// [`index_entry`] as the JSON the bindings pass to `Engine::add_bundled_entry`.
+pub fn index_entry_json(bytes: &[u8], removable: bool) -> String {
+    serde_json::to_string(&index_entry(bytes, removable)).unwrap()
 }
 
 /// Every pack id in a directory of pack directories, sorted.

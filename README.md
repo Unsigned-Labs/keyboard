@@ -1,6 +1,8 @@
 # Keyboard by Unsigned
 
-Offline Indian-language keyboard for **Assamese, Bangla, Hindi, and English** across Android, Linux, Web, and Browser extensions.
+Offline keyboard for **Indian languages and English**, powered by installable language packs across Android, Linux, Web, and Browser extensions.
+
+The Android APK includes English out of the box; select and install Indian language packs from the signed pack registry during onboarding or in Settings.
 
 - **Website & browser demo**: https://keyboard.unsigned.in
 - **Downloads**: [GitHub Releases](https://github.com/Unsigned-Labs/keyboard/releases) · [Zapstore](https://zapstore.dev) (`in.unsigned.keyboard`)
@@ -36,8 +38,8 @@ export UNSIGNED_PACK_SOURCES="$(tools/fetch-pack-sources.sh "" "" /tmp/pack-sour
 - **WASM bindings**: `(cd bindings/wasm && wasm-pack build --target web --out-dir pkg)`
 - **Web app**: `(cd apps/web && corepack enable && pnpm install --frozen-lockfile && pnpm dev)`
 - **Browser extension**: `(cd apps/extension && npm ci && npm run package)`
-- **Linux app & universal installer**: `(cd apps/linux && ./build.sh && ./package.sh && ./build-installer.sh)`
-- **Android debug APK**: `(cd apps/android && ./gradlew assembleDebug)`
+- **Linux app & universal installer**: `(cd apps/linux && ./build.sh && ./package.sh && ./build-installer.sh)`. Like Android it bundles English only; add an Indian language from the registry with `unsigned-keyboard registry install <pack-id>` (for example `in.unsigned.input.hi.phonetic`), which also installs the packs that way to type needs.
+- **Android debug APK**: `(cd apps/android && ./gradlew assembleDebug)`. Gradle builds the Rust engine (`libtransliterator.so`) for each ABI from source with `bindings/android/build.sh` whenever the engine changes; it needs `cargo` on `PATH`, `cargo-ndk` (`cargo install cargo-ndk --locked`) and the NDK version named in `apps/android/app/build.gradle`. Missing Android Rust targets are added with `rustup`.
 
 ## Documentation
 

@@ -1,7 +1,8 @@
-name: Build Release Assets (Linux & Browser)
+name: Build Linux Release Assets
 
-# Automatically builds and attaches Linux (.run, .deb, .rpm, .tar.gz) and browser extension
-# (.zip) assets when a Linux release (tag linux-v*) is published, or manually via workflow_dispatch.
+# Builds and attaches the Linux assets (.run, .deb, .rpm, .tar.gz) when a Linux release (tag
+# linux-v*) is published, or by hand. The browser extension has its own release
+# (release-extension.yml).
 on:
   release:
     types: [published]
@@ -37,10 +38,10 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           tag="${EVENT_TAG:-$INPUT_TAG}"
-          ver="${tag#linux-v}"
-          ver="${ver#v}"
-          if [ -z "$ver" ]; then
-            ver=$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' apps/linux/Cargo.toml | head -n1)
+          ver=$(sed -nE 's/^version = "([^"]+)"/\1/p' apps/linux/Cargo.toml | head -n1)
+          if [ -n "$tag" ] && [ "$tag" != "linux-v$ver" ]; then
+            echo "::error::$tag doesn't match apps/linux/Cargo.toml version $ver"
+            exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$ver" >> "$GITHUB_OUTPUT"
@@ -53,26 +54,10 @@ jobs:
           dir=$(tools/fetch-pack-sources.sh "$URL" "$SHA256" "$RUNNER_TEMP/pack-sources")
           echo "UNSIGNED_PACK_SOURCES=$dir" >> "$GITHUB_ENV"
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
-
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-
-      - name: Build WASM bindings
-        working-directory: bindings/wasm
-        run: wasm-pack build --target web --out-dir pkg
-
-      - name: Package Chrome and Firefox extensions
-        working-directory: apps/extension
-        run: npm ci && npm run package
 
       - name: Install Linux GUI and Fcitx5 build dependencies
         run: |
@@ -109,15 +94,13 @@ jobs:
           cp apps/linux/package/unsigned-keyboard-linux-*.tar.gz "$RUNNER_TEMP/release-assets/"
           cp apps/linux/package/*.deb "$RUNNER_TEMP/release-assets/"
           cp apps/linux/package/*.rpm "$RUNNER_TEMP/release-assets/"
-          cp apps/extension/package/extension-chrome.zip "$RUNNER_TEMP/release-assets/"
-          cp apps/extension/package/extension-firefox.zip "$RUNNER_TEMP/release-assets/"
-          (cd "$RUNNER_TEMP/release-assets" && sha256sum * > SHA256SUMS-desktop-and-browser.txt)
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum * > SHA256SUMS-linux.txt)
           ls -lh "$RUNNER_TEMP/release-assets"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-and-browser-release-${{ steps.meta.outputs.version }}
+          name: linux-release-${{ steps.meta.outputs.version }}
           path: ${{ runner.temp }}/release-assets/*
           if-no-files-found: error
 

@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePacks } from "@/hooks/usePacks";
+import { LanguagePacks } from "@/components/app/languages/LanguagePacks";
 import {
   autocorrect,
   candidates,
   clearLearnedPairs,
   convertText,
+  inputMethodExample,
   inputMethodStyle,
-  languageLabel,
   learnedCount,
   learnedPairs,
   nextWords,
@@ -18,20 +19,12 @@ import {
 
 import { previousTwoWords, previousWordBefore } from "@unsigned/pack-client";
 
-const examples: Record<string, string> = {
-  "in.unsigned.input.as.phonetic": "bhaxa",
-  "in.unsigned.input.bn.phonetic": "bangla",
-  "in.unsigned.input.hi.phonetic": "hindi",
-  "in.unsigned.input.as.latin": "bhaxa",
-  "in.unsigned.input.bn.latin": "bangla",
-  "in.unsigned.input.hi.latin": "namaste",
-  "in.unsigned.input.en": "hello",
-};
-
 export default function TryPage() {
   const [id, setId] = useState("");
-  const { store, inputMethods, defaultInputMethod, ready, error } = usePacks(id);
-  const [input, setInput] = useState("bhaxa");
+  const [added, setAdded] = useState("");
+  const { store, inputMethods, defaultInputMethod, ready, error, packsChanged } = usePacks(id);
+  const [input, setInput] = useState("");
+  const shownExample = useRef("");
   const [copyStatus, setCopyStatus] = useState("");
   const [enableAutocorrect, setEnableAutocorrect] = useState(true);
   const [enableNextWord, setEnableNextWord] = useState(true);
@@ -40,17 +33,26 @@ export default function TryPage() {
   const [undoFix, setUndoFix] = useState<{ before: string; from: string; to: string } | null>(null);
 
   const selected = inputMethods.find((method) => method.id === id);
-  const tag = selected?.language ?? "as";
+  const tag = selected?.language;
   const style = ready && store && selected ? inputMethodStyle(store, selected.id) : "phonetic";
-  const example = examples[id] ?? examples[`in.unsigned.input.${tag}.phonetic`] ?? "";
+  const example = ready && store && selected ? inputMethodExample(store, selected.id) : "";
   const endsWithSpace = /\s$/.test(input);
   const word = !endsWithSpace ? /\S+$/.exec(input)?.[0] : undefined;
 
   useEffect(() => {
-    if (inputMethods.length && !selected) {
+    if (added && inputMethods.some((method) => method.id === added)) {
+      setId(added);
+      setAdded("");
+    } else if (inputMethods.length && !selected && !added) {
       setId(inputMethods.find((method) => method.id === defaultInputMethod)?.id ?? inputMethods[0].id);
     }
-  }, [inputMethods, selected, defaultInputMethod]);
+  }, [inputMethods, selected, defaultInputMethod, added]);
+
+  useEffect(() => {
+    if (!example) return;
+    setInput((current) => (!current || current === shownExample.current ? example : current));
+    shownExample.current = example;
+  }, [example]);
 
   const savedLearnedTotal = useMemo(() => {
     void learnedRevision;
@@ -138,7 +140,7 @@ export default function TryPage() {
       <Link href="/" className="site-link mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground">← Overview</Link>
       <h1 className="site-title">Try in browser</h1>
       <p className="mt-3 text-muted-foreground">
-        Test phonetic transliteration, Romanized Latin, and English with autocorrect, next-word predictions, and optional on-device learning.
+        Type English here, or add Indian languages below and type them with autocorrect, next-word predictions and optional on-device learning.
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -152,15 +154,13 @@ export default function TryPage() {
             const next = inputMethods.find((method) => method.id === event.target.value);
             if (!next) return;
             setId(next.id);
-            const nextExample = examples[next.id] ?? "";
-            if (!input || input === example) edit(nextExample);
-            else setCopyStatus("");
+            setCopyStatus("");
           }}
         >
           {!inputMethods.length && <option value="">Loading languages…</option>}
           {inputMethods.map((method) => (
             <option key={method.id} value={method.id} lang={method.language}>
-              {languageLabel(method)}
+              {method.name}
             </option>
           ))}
         </select>
@@ -299,6 +299,16 @@ export default function TryPage() {
             </button>
           ))}
         </div>
+      )}
+
+      {store && (
+        <LanguagePacks
+          store={store}
+          onChange={(way) => {
+            packsChanged();
+            if (way) setAdded(way);
+          }}
+        />
       )}
 
       <section aria-labelledby="learn-heading" className="mt-8 border-t pt-5">

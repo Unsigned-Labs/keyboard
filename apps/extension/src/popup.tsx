@@ -9,7 +9,7 @@ import { ThemeProvider, useTheme } from "@/components/app/ThemeProvider";
 import LanguageSelector from "@/components/LanguageSelector";
 import {
   DEFAULT_SETTINGS,
-  languageNames,
+  nativeLanguageName,
   packIndex,
   typingInputMethods,
   type ExtensionSettings,
@@ -39,7 +39,7 @@ const PopupContent: React.FC = () => {
     });
     Promise.all([typingInputMethods(), packIndex()])
       .then(([ims, index]) => {
-        setLanguages(ims.map((im) => ({ id: im.id, ...languageNames(im) })));
+        setLanguages(ims.map((im) => ({ id: im.id, name: im.name, nativeName: nativeLanguageName(im) })));
         setSelectedId((id) =>
           ims.some((im) => im.id === id)
             ? id
@@ -133,6 +133,13 @@ const PopupContent: React.FC = () => {
               selectedLanguage={selectedLanguage}
               onLanguageChange={handleLanguageChange}
             />
+            <button
+              type="button"
+              onClick={() => chrome.runtime.openOptionsPage()}
+              className="mt-2 text-xs underline underline-offset-4 text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white"
+            >
+              Add or remove languages
+            </button>
           </div>
 
           <div className="space-y-2.5 border-t border-neutral-200 dark:border-neutral-800 pt-3 text-sm">

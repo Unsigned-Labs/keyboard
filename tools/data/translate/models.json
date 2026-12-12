@@ -54,7 +54,7 @@
         {
           "id": "in.unsigned.translate.indictrans2.en-indic",
           "version": "1.0.0",
-          "name": "English to Hindi, Bangla, Assamese (IndicTrans2, 215 MB)",
+          "name": "English to Hindi, Bengali, Assamese (IndicTrans2, 215 MB)",
           "source_languages": [
             "en"
           ],
@@ -62,6 +62,12 @@
             "hi",
             "bn",
             "as"
+          ],
+          "preview_directions": [
+            {
+              "source": "en",
+              "target": "as"
+            }
           ],
           "evaluation": "EVAL_EN_INDIC"
         }
@@ -117,7 +123,7 @@
         {
           "id": "in.unsigned.translate.indictrans2.indic-en",
           "version": "1.0.0",
-          "name": "Hindi, Bangla, Assamese to English (IndicTrans2, 215 MB)",
+          "name": "Hindi, Bengali, Assamese to English (IndicTrans2, 215 MB)",
           "source_languages": [
             "hi",
             "bn",

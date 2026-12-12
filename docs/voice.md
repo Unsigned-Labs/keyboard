@@ -139,7 +139,7 @@ capped at 1.0 per utterance.
 
 The published packs therefore offer **English only**. Hindi needs at least `small`, which is
 over the 192 MiB limit, slow (~15 s per utterance on the host) and still poor. Whisper up to
-`small` does **not** produce usable Bangla or Assamese; it writes them in Devanagari. Assamese
+`small` does **not** produce usable Bengali or Assamese; it writes them in Devanagari. Assamese
 support cannot be inferred from the language tag. A better Indic model (MIT/Apache-licensed,
 GGML-convertible) can be published as a pack with those languages without code changes.
 
@@ -169,4 +169,4 @@ not live-microphone acceptance.
 Streaming partial results (one window of ≤30 s, inserted when final); recordings longer than
 30 s; a speech/VAD model (end-pointing is energy-based: steady loud noise keeps recording until
 Stop or 30 s); live-microphone acceptance on a phone; ARM/phone latency; registry deployment and
-signing; web/Linux voice UI; usable as/bn/hi models.
+signing; web/Linux voice UI; usable Indian-language speech models.

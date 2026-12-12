@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the loose spellings and optional signs of the Assamese, Bangla and Hindi schemes.
+"""Write the loose spellings and optional signs of the Assamese, Bengali and Hindi schemes.
 
     export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
     tools/build-scheme-spellings.py as --downloads ~/scheme-downloads
@@ -28,7 +28,7 @@ from packfiles import default_packs, pinned, update_pack  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data" / "schemes"
 SCRIPT = {"as": "Bengali", "bn": "Bengali", "hi": "Devanagari"}
-NAME = {"as": "Assamese", "bn": "Bangla", "hi": "Hindi"}
+NAME = {"as": "Assamese", "bn": "Bengali", "hi": "Hindi"}
 CATEGORIES = ("consonants", "vowels", "vowel_marks", "special_char")
 RULE = re.compile(r"^\s*([^#;]*?)\s*→\s*([^;]*?)\s*;")
 VARIABLE = re.compile(r"^\s*\$(\w+)\s*=\s*([^;]*?)\s*;")

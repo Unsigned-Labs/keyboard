@@ -1,0 +1,104 @@
+name: Build Browser Extension Release
+
+# Builds and attaches extension-chrome.zip, extension-firefox.zip and SHA256SUMS-extension.txt
+# when a browser extension release (tag extension-v*) is published, or by hand.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach assets to (e.g. extension-v1.1.0); leave blank to upload as workflow artifact only"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-extension-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'extension-v'))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Resolve release tag and version
+        id: meta
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          ver=$(node -p 'require("./apps/extension/package.json").version')
+          for manifest in apps/extension/src/manifest.chrome.json apps/extension/src/manifest.firefox.json; do
+            if [ "$(node -p "require('./$manifest').version")" != "$ver" ]; then
+              echo "::error::$manifest doesn't have version $ver (run tools/bump-version.sh extension $ver)"
+              exit 1
+            fi
+          done
+          if [ -n "$tag" ] && [ "$tag" != "extension-v$ver" ]; then
+            echo "::error::$tag doesn't match apps/extension/package.json version $ver"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch pack sources
+        env:
+          URL: ${{ vars.UNSIGNED_PACK_SOURCES_URL }}
+          SHA256: ${{ vars.UNSIGNED_PACK_SOURCES_SHA256 }}
+        run: |
+          dir=$(tools/fetch-pack-sources.sh "$URL" "$SHA256" "$RUNNER_TEMP/pack-sources")
+          echo "UNSIGNED_PACK_SOURCES=$dir" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
+
+      - name: Build WASM bindings
+        working-directory: bindings/wasm
+        run: wasm-pack build --target web --out-dir pkg
+
+      - name: Test and package Chrome and Firefox extensions
+        working-directory: apps/extension
+        run: npm ci && npm test && npm run package
+
+      - name: Collect release assets and checksums
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          cp apps/extension/package/extension-chrome.zip apps/extension/package/extension-firefox.zip "$RUNNER_TEMP/release-assets/"
+          (cd "$RUNNER_TEMP/release-assets" && sha256sum * > SHA256SUMS-extension.txt)
+          ls -lh "$RUNNER_TEMP/release-assets"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-release-${{ steps.meta.outputs.version }}
+          path: ${{ runner.temp }}/release-assets/*
+          if-no-files-found: error
+
+      - name: Attach assets to GitHub Release
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          gh release upload "$TAG" "$RUNNER_TEMP"/release-assets/* --clobber

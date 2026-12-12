@@ -11,7 +11,7 @@ pub const UNSIGNED_REGISTRY_PUBKEY: &str =
 /// NIP-78 Application-Specific Data event kind used for signed registry catalog manifests.
 pub const REGISTRY_EVENT_KIND: u32 = 30078;
 
-/// Parameterized replaceable `d` tag identifying Unsigned Keyboard's static pack catalog.
+/// Parameterized replaceable `d` tag identifying Keyboard by Unsigned's static pack catalog.
 pub const REGISTRY_EVENT_D_TAG: &str = "unsigned-keyboard-registry-catalog";
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

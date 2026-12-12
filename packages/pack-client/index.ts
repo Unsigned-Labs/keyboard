@@ -117,12 +117,9 @@ export function resolvePackClosure(index: PackIndex, targetIds: string[]): PackI
 export function indexEntryInputStyle(index: PackIndex, entry: PackIndexEntry): InputStyle | null {
   if (entry.kind !== "input_method") return null;
   const byId = new Map<string, PackIndexEntry>(index.packs.map((p) => [p.id, p]));
-  const hasTranslit = (entry.requires ?? []).some((dep) => {
-    const target = byId.get(dep.id);
-    return target?.kind === "transliteration" || dep.id.includes(".transliteration.");
-  });
-  if (hasTranslit || entry.id.endsWith(".phonetic")) return "phonetic";
-  if (entry.script?.toLowerCase() === "latn" || entry.id.endsWith(".latin")) return "latin";
+  const hasTranslit = (entry.requires ?? []).some((dep) => byId.get(dep.id)?.kind === "transliteration");
+  if (hasTranslit) return "phonetic";
+  if (entry.script?.toLowerCase() === "latn") return "latin";
   return null;
 }
 
@@ -208,43 +205,16 @@ export function addLearnedPair(
   return true;
 }
 
-/** The language's own name and its English name (with style suffix), from CLDR via Intl. */
-export function languageNames(
-  entry: Pick<PackIndexEntry, "id" | "name" | "language">
-): { name: string; nativeName: string } {
-  const suffix = entry.id.endsWith(".phonetic")
-    ? " (Phonetic)"
-    : entry.id.endsWith(".latin")
-      ? " (Latin)"
-      : "";
-  if (!entry.language) return { name: `${entry.name}${suffix}`, nativeName: entry.name };
-  try {
-    const baseName = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language) ?? entry.name;
-    const native = new Intl.DisplayNames([entry.language], { type: "language" }).of(entry.language);
-    return {
-      name: `${baseName}${suffix}`,
-      nativeName: native && native !== baseName ? native : entry.name,
-    };
-  } catch {
-    return { name: `${entry.name}${suffix}`, nativeName: entry.name };
-  }
-}
-
-/** "অসমীয়া · Assamese (Phonetic)" / "অসমীয়া · Assamese (Latin)" / "English". */
-export function languageLabel(entry: Pick<PackIndexEntry, "id" | "name" | "language">): string {
-  if (!entry.language) return entry.name;
-  const suffix = entry.id.endsWith(".phonetic")
-    ? " (Phonetic)"
-    : entry.id.endsWith(".latin")
-      ? " (Latin)"
-      : "";
+/** The language's name in its own language, from CLDR via Intl; "" when it reads the same in English. */
+export function nativeLanguageName(entry: Pick<PackIndexEntry, "language">): string {
+  if (!entry.language) return "";
   try {
     const native = new Intl.DisplayNames([entry.language], { type: "language" }).of(entry.language);
     const english = new Intl.DisplayNames(["en"], { type: "language" }).of(entry.language);
-    const own = native && native !== english ? native : entry.name;
-    const base = english && own !== english ? `${own} · ${english}` : own;
-    return `${base}${suffix}`;
+    return native && native !== english ? native : "";
   } catch {
-    return `${entry.name}${suffix}`;
+    return "";
   }
 }
+
+export * from "./registry";

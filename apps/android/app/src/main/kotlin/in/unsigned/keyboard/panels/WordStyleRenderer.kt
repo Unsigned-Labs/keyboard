@@ -15,7 +15,7 @@ import java.io.FileOutputStream
 
 /**
  * Renders styled text offline onto a crisp PNG bitmap using Android's Canvas + StaticLayout
- * (preserving native HarfBuzz shaping for Assamese, Bangla, Hindi, and Latin scripts).
+ * (preserving native HarfBuzz shaping for Assamese, Bengali, Hindi, and Latin scripts).
  */
 internal object WordStyleRenderer {
     private const val CARD_MAX_WIDTH = 640

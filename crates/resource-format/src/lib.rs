@@ -1,4 +1,4 @@
-//! Pack format for Unsigned Keyboard (format version 2).
+//! Pack format for Keyboard by Unsigned (format version 2).
 //!
 //! A pack is one ZIP file: a small `pack.json` manifest (our format) plus payload files in their
 //! upstream formats. The manifest names the pack (reverse-DNS `id`, SemVer `version`), says what
@@ -22,6 +22,7 @@
 //! This crate reads and validates packs (and writes them, for tools), so every platform accepts
 //! and rejects exactly the same files.
 
+pub mod catalog;
 pub mod combined;
 pub mod container;
 pub mod content;
@@ -51,7 +52,7 @@ pub use layout::{
 };
 pub use speech::{SpeechOptions, WhisperHeader};
 pub use theme::{Appearance, Theme, ThemeOptions};
-pub use translation::{Ct2Header, TranslationOptions};
+pub use translation::{Ct2Header, TranslationDirection, TranslationOptions};
 
 pub const FORMAT_VERSION: u32 = 2;
 pub const MANIFEST: &str = "pack.json";
@@ -175,7 +176,23 @@ pub struct InputMethod {
     /// Terminal_Punctuation characters (`. , ? ! : ; । ॥`…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autospace_after: Option<Vec<String>>,
+    /// What typing with this style looks like: `input` typed gives `output`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub example: Option<Example>,
 }
+
+/// A short typing sample. Styles with a transliteration scheme give the Latin `input` and the
+/// scheme's `output`; direct styles give only the `output` their keys produce.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Example {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
+    pub output: String,
+}
+
+pub const MAX_DESCRIPTION_CHARS: usize = 200;
+pub const MAX_EXAMPLE_CHARS: usize = 64;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -185,6 +202,9 @@ pub struct Manifest {
     pub kind: ResourceKind,
     pub version: String,
     pub name: String,
+    /// One plain sentence saying what the pack does for the person using it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// BCP 47 language tag. Absent for language-neutral packs (QWERTY, themes, emoji).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
@@ -271,6 +291,18 @@ fn non_empty(value: &str, path: &str) -> Result<(), ValidationError> {
     }
 }
 
+/// One line of 1..=`max` characters without surrounding whitespace.
+fn single_line(value: &str, max: usize, path: &str) -> Result<(), ValidationError> {
+    let count = value.chars().count();
+    if count == 0 || count > max {
+        return Err(ValidationError::new(path, format!("must have 1 to {max} characters")));
+    }
+    if value.trim() != value || value.contains(['\n', '\r']) {
+        return Err(ValidationError::new(path, "must be one line without surrounding spaces"));
+    }
+    Ok(())
+}
+
 impl Manifest {
     pub fn parse(bytes: &[u8]) -> Result<Self, ValidationError> {
         let manifest: Self = serde_json::from_slice(bytes).map_err(|e| ValidationError::new(MANIFEST, format!("{e}")))?;
@@ -288,6 +320,9 @@ impl Manifest {
         validate_id(&self.id, "id")?;
         validate_version(&self.version, "version")?;
         non_empty(&self.name, "name")?;
+        if let Some(description) = &self.description {
+            single_line(description, MAX_DESCRIPTION_CHARS, "description")?;
+        }
         validate_license(&self.license, "license")?;
         match self.kind.supported_abi() {
             None => {
@@ -466,6 +501,25 @@ impl Manifest {
                     format!("input_method.autospace_after[{i}]"),
                     "must be one punctuation character",
                 ));
+            }
+        }
+        if let Some(example) = &method.example {
+            single_line(&example.output, MAX_EXAMPLE_CHARS, "input_method.example.output")?;
+            match (&example.input, &method.transliteration) {
+                (Some(input), Some(_)) => single_line(input, MAX_EXAMPLE_CHARS, "input_method.example.input")?,
+                (None, Some(_)) => {
+                    return Err(ValidationError::new(
+                        "input_method.example.input",
+                        "a style with a transliteration shows what to type",
+                    ))
+                }
+                (Some(_), None) => {
+                    return Err(ValidationError::new(
+                        "input_method.example.input",
+                        "belongs to styles with a transliteration only; direct styles give the output",
+                    ))
+                }
+                (None, None) => {}
             }
         }
         Ok(())
@@ -785,19 +839,30 @@ impl Pack {
 
     /// Ids this pack needs, required ones first.
     pub fn dependencies(&self) -> Vec<&str> {
-        let mut ids: Vec<&Requirement> = self.manifest.requires.iter().collect();
+        self.manifest.dependencies()
+    }
+
+    pub fn info(&self) -> PackInfo {
+        self.manifest.info()
+    }
+}
+
+impl Manifest {
+    /// Ids this pack needs, required ones first.
+    pub fn dependencies(&self) -> Vec<&str> {
+        let mut ids: Vec<&Requirement> = self.requires.iter().collect();
         ids.sort_by_key(|r| r.optional);
         ids.into_iter().map(|r| r.id.as_str()).collect()
     }
 
     pub fn info(&self) -> PackInfo {
         PackInfo {
-            id: self.manifest.id.clone(),
-            kind: self.manifest.kind,
-            version: self.manifest.version.clone(),
-            name: self.manifest.name.clone(),
-            language: self.manifest.language.clone(),
-            script: self.manifest.script.clone(),
+            id: self.id.clone(),
+            kind: self.kind,
+            version: self.version.clone(),
+            name: self.name.clone(),
+            language: self.language.clone(),
+            script: self.script.clone(),
             dependencies: self.dependencies().into_iter().map(String::from).collect(),
         }
     }

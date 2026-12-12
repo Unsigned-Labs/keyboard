@@ -1,13 +1,15 @@
 package `in`.unsigned.keyboard.settings
 
+import android.content.Context
+import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import java.util.Locale
 
 internal data class StyleDisplay(
     val method: InputMethodInfo,
     val styleName: String,
-    val example: String,
-    val fullLabel: String,
+    /** The manifest's typing example, `input → output` or the output alone. */
+    val example: String?,
 )
 
 internal data class LanguageGroup(
@@ -19,49 +21,52 @@ internal data class LanguageGroup(
 
 /** Pure formatting & grouping of installed typing styles for Home and Languages screens. */
 internal object LanguageDisplay {
-    private val preferredOrder = listOf("en", "hi", "as", "bn")
+    fun normalizeCode(languageTag: String?): String? =
+        languageTag?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-')?.takeIf { it.isNotEmpty() }
 
-    fun groupMethods(methods: List<InputMethodInfo>, displayLocale: Locale = Locale.ENGLISH): List<LanguageGroup> {
-        val grouped = methods.groupBy { it.language?.lowercase(Locale.ROOT)?.substringBefore('-') ?: "other" }
-        val sortedKeys = grouped.keys.sortedWith(
-            compareBy<String>({ preferredOrder.indexOf(it).let { idx -> if (idx >= 0) idx else Int.MAX_VALUE } }, { it }),
-        )
-        return sortedKeys.map { code ->
-            val items = grouped.getValue(code).sortedWith(compareBy(::styleSortRank, { it.name }))
-            val displayName = languageDisplayName(code, items.first(), displayLocale)
-            val nativeName = nativeLanguageName(code)
-            val baseStyles = items.map { method ->
-                val base = baseStyleName(code, method, nativeName)
-                method to base
-            }
-            val duplicateNames = baseStyles.groupingBy { it.second }.eachCount()
-            val styles = baseStyles.map { (method, base) ->
-                val styleName = if ((duplicateNames[base] ?: 0) > 1) "$base (${method.name})" else base
-                val example = styleExample(code, method)
-                StyleDisplay(
-                    method = method,
-                    styleName = styleName,
-                    example = example,
-                    fullLabel = "$displayName · $styleName",
-                )
-            }
-            LanguageGroup(code, displayName, nativeName, styles)
+    fun displayNameForCode(code: String, displayLocale: Locale = Locale.ENGLISH): String {
+        val normalized = normalizeCode(code) ?: return code
+        OnboardingState.languageForCode(normalized)?.let { return it.englishName }
+        val localized = Locale.forLanguageTag(normalized).getDisplayLanguage(displayLocale)
+        return localized.takeIf { it.isNotBlank() && !it.equals(normalized, ignoreCase = true) } ?: code
+    }
+
+    /** The script a BCP 47 tag names explicitly (`hi-Latn` gives `Latn`); null when it keeps the language's usual one. */
+    fun explicitScript(languageTags: Collection<String>): String? =
+        languageTags.firstNotNullOfOrNull { tag -> Locale.forLanguageTag(tag).script.takeIf { it.isNotEmpty() } }
+
+    fun nativeNameForCode(code: String): String {
+        val normalized = normalizeCode(code) ?: return ""
+        OnboardingState.languageForCode(normalized)?.let { return it.nativeName }
+        return Locale.forLanguageTag(normalized).let { loc ->
+            val native = loc.getDisplayLanguage(loc)
+            if (native.equals(loc.getDisplayLanguage(Locale.ENGLISH), ignoreCase = true)) "" else native
         }
     }
 
-    fun currentStyleLabel(methods: List<InputMethodInfo>, current: InputMethodInfo?, displayLocale: Locale = Locale.ENGLISH): String {
-        val groups = groupMethods(methods, displayLocale)
-        val found = groups.asSequence().flatMap { it.styles.asSequence() }.firstOrNull { it.method.id == current?.id }
-        return found?.fullLabel ?: current?.name ?: "English · English letters"
+    fun groupMethods(methods: List<InputMethodInfo>, displayLocale: Locale = Locale.ENGLISH): List<LanguageGroup> {
+        val grouped = methods.groupBy { normalizeCode(it.language) ?: "other" }
+        val named = grouped.map { (code, group) ->
+            val items = group.sortedWith(compareBy(::styleSortRank, { it.name }))
+            Triple(code, items, languageDisplayName(code, items.first(), displayLocale))
+        }.sortedWith(compareBy({ it.third.lowercase(Locale.ROOT) }, { it.first }))
+        return named.map { (code, items, displayName) ->
+            val styles = items.map { method ->
+                StyleDisplay(
+                    method = method,
+                    styleName = method.name,
+                    example = method.example,
+                )
+            }
+            LanguageGroup(code, displayName, nativeNameForCode(code), styles)
+        }
     }
 
-    fun homeLanguagesSummary(methods: List<InputMethodInfo>, displayLocale: Locale = Locale.ENGLISH): String {
+    /** The first four language names, then "+N" for the rest. */
+    fun homeLanguageNames(methods: List<InputMethodInfo>, displayLocale: Locale = Locale.ENGLISH): String {
         val groups = groupMethods(methods, displayLocale)
         val names = groups.map { it.displayName }.take(4).joinToString(", ")
-        val suffix = if (groups.size > 4) " +${groups.size - 4}" else ""
-        val count = methods.size
-        val unit = if (count == 1) "style" else "styles"
-        return "$names$suffix · $count $unit"
+        return if (groups.size > 4) "$names +${groups.size - 4}" else names
     }
 
     private fun styleSortRank(method: InputMethodInfo): Int = when {
@@ -71,45 +76,21 @@ internal object LanguageDisplay {
         else -> 3 // Native keys
     }
 
-    private fun languageDisplayName(code: String, sample: InputMethodInfo, displayLocale: Locale): String = when (code) {
-        "en" -> "English"
-        "hi" -> "Hindi"
-        "as" -> "Assamese"
-        "bn" -> "Bengali"
-        else -> sample.language?.let { Locale.forLanguageTag(it).getDisplayLanguage(displayLocale) }
-            ?.takeIf { it.isNotBlank() } ?: sample.name
+    private fun languageDisplayName(code: String, sample: InputMethodInfo, displayLocale: Locale): String {
+        OnboardingState.languageForCode(code)?.let { return it.englishName }
+        return sample.language?.let { Locale.forLanguageTag(it).getDisplayLanguage(displayLocale) }
+            ?.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) } ?: sample.name
     }
+}
 
-    private fun nativeLanguageName(code: String): String = when (code) {
-        "en" -> ""
-        "hi" -> "हिन्दी"
-        "as" -> "অসমীয়া"
-        "bn" -> "বাংলা"
-        else -> Locale.forLanguageTag(code).let { loc ->
-            val native = loc.getDisplayLanguage(loc)
-            if (native.equals(loc.getDisplayLanguage(Locale.ENGLISH), ignoreCase = true)) "" else native
-        }
+/** "Emoji search in Hindi", naming the script when the pack's language tag sets one: "(English letters)". */
+internal fun emojiSearchTitle(context: Context, languageName: String, languageTags: Collection<String>): String {
+    val script = LanguageDisplay.explicitScript(languageTags)
+        ?: return context.getString(R.string.setup_emoji_search_title, languageName)
+    val scriptName = if (script == "Latn") {
+        context.getString(R.string.setup_script_latin)
+    } else {
+        Locale.Builder().setScript(script).build().getDisplayScript(context.resources.configuration.locales[0])
     }
-
-    private fun baseStyleName(code: String, method: InputMethodInfo, nativeName: String): String = when {
-        method.fallback -> "Basic English"
-        code == "en" && !method.direct && method.transliterationId == null -> "English letters"
-        method.transliterationId != null -> "Phonetic"
-        method.direct -> if (nativeName.isNotEmpty()) "$nativeName keys" else "Native keys"
-        else -> "Romanized"
-    }
-
-    private fun styleExample(code: String, method: InputMethodInfo): String = when {
-        code == "en" -> "Hello, how are you?"
-        code == "hi" && method.direct -> "क ख ग घ"
-        code == "hi" && method.transliterationId != null -> "namaste → नमस्ते"
-        code == "hi" -> "aap kaise ho"
-        code == "as" && method.direct -> "ক খ গ ঘ"
-        code == "as" && method.transliterationId != null -> "nomoskar → নমস্কাৰ"
-        code == "as" -> "apuni kene ase"
-        code == "bn" && method.direct -> "ক খ গ ঘ"
-        code == "bn" && method.transliterationId != null -> "nomoshkar → নমস্কার"
-        code == "bn" -> "tumi kemon acho"
-        else -> method.name
-    }
+    return context.getString(R.string.setup_emoji_search_title_script, languageName, scriptName)
 }

@@ -8,9 +8,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.translate.LanguagePair
-import `in`.unsigned.keyboard.translate.TRANSLATE_LANGUAGES
+import `in`.unsigned.keyboard.translate.TranslateOffer
 import `in`.unsigned.keyboard.translate.translateLanguageName
-import `in`.unsigned.keyboard.translate.translateTargetName
 
 /**
  * Explicit selected-text action bar above the keys: previews proposed changes (offline IndicTrans2
@@ -39,7 +38,8 @@ internal class SelectionActionBar(
     }
 
     private var mode = SelectionActionMode.TRANSLATE
-    private var pair = LanguagePair("en", "hi")
+    private var offer = TranslateOffer.NONE
+    private var pair: LanguagePair? = null
     private var pickerState: LanguagePickerState = LanguagePickerState.Closed
     private var originalText = ""
     private var proposedText = ""
@@ -51,16 +51,15 @@ internal class SelectionActionBar(
 
     private val sourceBtn = ui.text("", 13f) { pickLanguage(true) }.apply { background = ui.pressable(12, ui.colors.keyNormal) }
     private val targetBtn = ui.text("", 13f) { pickLanguage(false) }.apply { background = ui.pressable(12, ui.colors.keyNormal) }
+    private val swapBtn = ui.icon(R.drawable.ic_kb_swap, context.getString(R.string.translate_swap)) { pair?.let { choose(it.swapped()) } }
     private val langRow = LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(sourceBtn, LayoutParams(0, ui.dp(32f), 1f).apply { marginStart = ui.dp(8f) })
-        addView(ui.icon(R.drawable.ic_kb_swap, context.getString(R.string.translate_swap)) {
-            setPair(pair.swapped(), notify = true)
-        }, LayoutParams(ui.dp(44f), ui.dp(32f)))
+        addView(swapBtn, LayoutParams(ui.dp(44f), ui.dp(32f)))
         addView(targetBtn, LayoutParams(0, ui.dp(32f), 1f).apply { marginEnd = ui.dp(8f) })
     }
-    private val langChoices = LinearLayout(context).apply { orientation = HORIZONTAL; visibility = GONE }
+    private val langChoices = ChipRow(context, ui, 13f).apply { visibility = GONE }
 
     private val caseRow = LinearLayout(context).apply {
         orientation = HORIZONTAL
@@ -154,21 +153,34 @@ internal class SelectionActionBar(
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
-    fun open(text: String, initialPair: LanguagePair, incognito: Boolean) {
+    /** [initialPair] is null when no translation model is installed. */
+    fun open(text: String, offer: TranslateOffer, initialPair: LanguagePair?, incognito: Boolean) {
         originalText = text
         proposedText = ""
         incognitoMode = incognito
-        setPair(initialPair, notify = false)
+        this.offer = offer
+        show(initialPair)
         switchMode(SelectionActionMode.TRANSLATE)
     }
 
-    fun setPair(next: LanguagePair, notify: Boolean = false) {
+    private fun choose(next: LanguagePair) {
+        val chosen = offer.choose(next) ?: return
+        show(chosen)
+        listener.onSelectionTranslatePair(chosen)
+    }
+
+    private fun show(next: LanguagePair?) {
         pair = next
         pickerState = LanguagePickerState.Closed
         langChoices.visibility = GONE
-        sourceBtn.text = translateLanguageName(pair.source)
-        targetBtn.text = translateTargetName(pair.source, pair.target)
-        if (notify) listener.onSelectionTranslatePair(pair)
+        sourceBtn.visibility = if (next == null) INVISIBLE else VISIBLE
+        targetBtn.visibility = sourceBtn.visibility
+        swapBtn.visibility = if (next != null && offer.offers(next.swapped())) VISIBLE else INVISIBLE
+        if (next == null) return
+        sourceBtn.text = translateLanguageName(next.source)
+        sourceBtn.contentDescription = context.getString(R.string.translate_from, sourceBtn.text)
+        targetBtn.text = offer.targetName(next.source, next.target)
+        targetBtn.contentDescription = context.getString(R.string.translate_to, targetBtn.text)
     }
 
     fun showTranslationStatus(message: String, needsModels: Boolean = false) {
@@ -208,8 +220,13 @@ internal class SelectionActionBar(
                 replaceBtn.visibility = VISIBLE
                 insertBtn.visibility = VISIBLE
                 saveBtn.visibility = GONE
-                showTranslationStatus(context.getString(R.string.translate_working))
-                listener.onSelectionTranslatePair(pair)
+                val pair = pair
+                if (pair == null) {
+                    showTranslationStatus(context.getString(R.string.translate_needs_model), needsModels = true)
+                } else {
+                    showTranslationStatus(context.getString(R.string.translate_working))
+                    listener.onSelectionTranslatePair(pair)
+                }
             }
             SelectionActionMode.CASE -> {
                 replaceBtn.visibility = VISIBLE
@@ -242,6 +259,7 @@ internal class SelectionActionBar(
     }
 
     private fun pickLanguage(sourceSide: Boolean) {
+        val pair = pair ?: return
         val targetState = if (sourceSide) LanguagePickerState.PickingSource else LanguagePickerState.PickingTarget
         if (pickerState == targetState) {
             pickerState = LanguagePickerState.Closed
@@ -249,16 +267,6 @@ internal class SelectionActionBar(
             return
         }
         pickerState = targetState
-        langChoices.removeAllViews()
-        for (language in TRANSLATE_LANGUAGES) {
-            val chosen = language == (if (sourceSide) pair.source else pair.target)
-            val name = if (sourceSide) translateLanguageName(language) else translateTargetName(pair.source, language)
-            langChoices.addView(ui.text(name, 13f) {
-                setPair(if (sourceSide) pair.withSource(language) else pair.withTarget(language), notify = true)
-            }.apply {
-                background = ui.pressable(12, if (chosen) ui.colors.keyFunctional else ui.colors.keyNormal)
-            }, LayoutParams(0, ui.dp(32f), 1f).apply { setMargins(ui.dp(4f), ui.dp(2f), ui.dp(4f), ui.dp(2f)) })
-        }
-        langChoices.visibility = VISIBLE
+        langChoices.show(languageChips(context, offer, pair, sourceSide, ::choose))
     }
 }

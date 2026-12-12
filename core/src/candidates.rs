@@ -25,6 +25,8 @@ pub enum CandidateKind {
     Completion,
     /// The input as typed, for Latin-script words.
     Latin,
+    /// The word as typed with a style's own letters on the keys, not in its word list.
+    Typed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -454,7 +456,7 @@ mod scheme_rule_tests {
     use super::*;
     use crate::Transliterator;
 
-    /// A toy Devanagari scheme where `v` is भ (like the Bangla-derived Hindi scheme) and व is `w`.
+    /// A toy Devanagari scheme where `v` is भ (like the Bengali-derived Hindi scheme) and व is `w`.
     fn toy(loose: &[(&str, &[&str])], optional_signs: &[&str]) -> TransliterationSchema {
         let map = |pairs: &[(&str, &[&str])]| -> HashMap<String, Vec<String>> {
             pairs.iter().map(|(k, v)| (k.to_string(), v.iter().map(|s| s.to_string()).collect())).collect()

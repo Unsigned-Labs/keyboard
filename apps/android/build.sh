@@ -1,20 +1,12 @@
 #!/bin/bash
 
 set -e
+cd "$(dirname "$0")"
 
-echo "Building Unsigned Keyboard for Android..."
+echo "Building Keyboard by Unsigned for Android..."
 echo ""
 
-# Build native libraries first
-echo "Step 1: Building native libraries..."
-cd ../../bindings/android
-chmod +x build.sh
-./build.sh
-cd -
-
-# Build APK
-echo ""
-echo "Step 2: Building Android APK..."
+# Gradle builds the Rust engine too (bindings/android/build.sh) whenever its sources change.
 if [ ! -f "gradlew" ]; then
     echo "Gradle wrapper not found. Please run from Android Studio or install Gradle."
     exit 1

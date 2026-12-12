@@ -66,7 +66,7 @@
   .site-primary:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .2em; }
   .site-primary:focus-visible { outline-color: #000; }
   .site-mono { font-family: 'Geist Mono', ui-monospace, monospace; }
-  .native-text { font-family: 'Noto Sans Bengali', 'Noto Sans Devanagari', 'Nirmala UI', Vrinda, Mangal, system-ui, sans-serif; }
+  .native-text { font-family: 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Gujarati', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', 'Nirmala UI', Vrinda, Mangal, system-ui, sans-serif; }
 
 
   @media (max-width: 39rem) {

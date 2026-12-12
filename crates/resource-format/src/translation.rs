@@ -55,6 +55,18 @@ pub struct TranslationOptions {
     /// BCP 47 languages it is offered to translate into. Every source/target pair of different
     /// languages is offered, so list only evaluated directions.
     pub target_languages: Vec<String>,
+    /// Offered directions published as a preview: measured clearly weaker and awaiting review.
+    /// They stay available and apps label them; empty when every direction is final.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preview_directions: Vec<TranslationDirection>,
+}
+
+/// One translation direction, e.g. `{"source": "en", "target": "as"}`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(deny_unknown_fields)]
+pub struct TranslationDirection {
+    pub source: String,
+    pub target: String,
 }
 
 impl TranslationOptions {
@@ -81,8 +93,19 @@ impl TranslationOptions {
                 }
             }
         }
-        if self.directions().is_empty() {
+        let directions = self.directions();
+        if directions.is_empty() {
             return Err(ValidationError::new("translation", "needs at least one direction between different languages"));
+        }
+        let mut seen = HashSet::new();
+        for (i, preview) in self.preview_directions.iter().enumerate() {
+            let path = format!("translation.preview_directions[{i}]");
+            if !directions.iter().any(|(s, t)| *s == preview.source && *t == preview.target) {
+                return Err(ValidationError::new(path, "must be a direction this pack offers (its source and target languages)"));
+            }
+            if !seen.insert(preview) {
+                return Err(ValidationError::new(path, "is listed twice"));
+            }
         }
         Ok(())
     }

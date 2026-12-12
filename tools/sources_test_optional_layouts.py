@@ -74,7 +74,12 @@ class OptionalLayoutTests(unittest.TestCase):
             self.assertTrue({'layout.xml', 'source.mim', 'COPYING', 'PROVENANCE.md'} <= paths)
             method = json.loads((EXTRAS / f'in.unsigned.input.{layout}' / 'pack.json').read_text())
             self.assertEqual(method['input_method']['layout'], pack_id)
-            self.assertEqual(method['requires'], [{'id': pack_id, 'version': '^1.0.0'}])
+            # The layout, and the word list of the language's bundled native style, as optional.
+            words = f"in.unsigned.dictionary.{layout.split('.')[0]}"
+            self.assertEqual(method['input_method']['dictionary'], words)
+            self.assertEqual(method['requires'], [{'id': pack_id, 'version': '^1.0.0'},
+                                                  {'id': words, 'version': '^1.0.0', 'optional': True}])
+            self.assertTrue((DEFAULT / words).exists())
 
 
 if __name__ == '__main__':

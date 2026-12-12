@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="unsigned_spell_checker">Unsigned Keyboard spell checker</string>
+    <string name="unsigned_spell_checker">Keyboard by Unsigned spell checker</string>
     <string name="spell_checker_english">English</string>
-    <string name="spell_checker_assamese">Assamese (no spelling marks)</string>
     <string name="keyboard_incognito">Incognito</string>
     <string name="keyboard_incognito_enable">Turn on incognito</string>
     <string name="keyboard_incognito_disable">Turn off incognito</string>
@@ -41,6 +40,7 @@
     <string name="translate_hint">Type in %1$s</string>
     <string name="translate_input">%1$s text: %2$s</string>
     <string name="translate_get_models">Get models</string>
+    <string name="translate_needs_model">Translation needs a downloaded model</string>
     <string name="translate_loading">Loading the model…</string>
     <string name="translate_working">Translating on this device…</string>
     <string name="translate_ready">Translated on this device · %1$s</string>

@@ -47,7 +47,7 @@ public final class EngineSmoke {
         engine.reset();
         for (int i = 0; i < entries.length(); i++) {
             JSONObject entry = entries.getJSONObject(i);
-            engine.addBundled(Files.readAllBytes(packs.resolve(entry.getString("file"))), entry.getBoolean("removable"));
+            engine.addBundled(entry.toString(), Files.readAllBytes(packs.resolve(entry.getString("file"))));
         }
         engine.rebuild();
         equal(entries.length(), new JSONArray(engine.listPacks()).length());

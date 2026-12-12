@@ -73,11 +73,12 @@ import `in`.unsigned.keyboard.panels.VoicePanel
 import `in`.unsigned.keyboard.translate.LanguagePair
 import `in`.unsigned.keyboard.translate.PREF_TRANSLATE_PAIR
 import `in`.unsigned.keyboard.translate.TRANSLATE_MAX_CHARS
+import `in`.unsigned.keyboard.translate.TranslateOffer
 import `in`.unsigned.keyboard.translate.TranslateSession
 import `in`.unsigned.keyboard.translate.TranslateTarget
+import `in`.unsigned.keyboard.translate.TranslationModels
 import `in`.unsigned.keyboard.translate.previousTranslationLength
 import `in`.unsigned.keyboard.translate.translateBlockedReason
-import `in`.unsigned.keyboard.translate.translateDirectionLabel
 import `in`.unsigned.keyboard.voice.DEFAULT_SILENCE_MS
 import `in`.unsigned.keyboard.voice.PREF_VOICE_LANGUAGE
 import `in`.unsigned.keyboard.voice.PREF_VOICE_SILENCE_MS
@@ -1326,7 +1327,8 @@ class UnsignedKeyboardService : InputMethodService() {
     // panel's previous translation in the field while it is still right before the cursor.
     private var translateBar: TranslateBar? = null
     private var translateSession: TranslateSession? = null
-    private var translatePair = LanguagePair("en", "hi")
+    private var translateOffer = TranslateOffer.NONE
+    private var translatePair: LanguagePair? = null
     private var translateInserted = ""
     private var translateTargetField: TranslateTarget? = null
     private val translateHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -1378,8 +1380,8 @@ class UnsignedKeyboardService : InputMethodService() {
                     // Only the field the panel was opened in, in the same input session.
                     if (!inputSession || state.target != translateTarget() || state.target != translateTargetField || translateBlocked() != null) return
                     replaceTranslation(state.text)
-                    val pair = translateDirectionLabel(translatePair.source, translatePair.target)
-                    bar.showStatus(if (state.text.isEmpty()) "" else getString(R.string.translate_ready, pair))
+                    val pair = translatePair?.let(translateOffer::label)
+                    bar.showStatus(if (state.text.isEmpty() || pair == null) "" else getString(R.string.translate_ready, pair))
                 }
             }
         }
@@ -1447,10 +1449,10 @@ class UnsignedKeyboardService : InputMethodService() {
         resetWordContext()
         pendingUndo = null
         selectionSnapshot = SelectionSnapshot(selected, selectionStart, selectionEnd)
-        translatePair = LanguagePair.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
+        loadTranslatePair()
         translateTargetField = translateTarget()
         startSearch(SEARCH_SELECTION)
-        selectionActionBar?.open(selected, translatePair, incognito)
+        selectionActionBar?.open(selected, translateOffer, translatePair, incognito)
     }
 
     private fun endSelectionActions() {
@@ -1474,16 +1476,23 @@ class UnsignedKeyboardService : InputMethodService() {
         pendingUndo = null
         val blocked = translateBlocked()
         translateWords.clear()
-        translatePair = LanguagePair.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
+        loadTranslatePair()
         startSearch(SEARCH_TRANSLATE)
         val bar = translateBar ?: return
-        bar.setPair(translatePair)
+        bar.setPair(translateOffer, translatePair)
         translateInserted = ""
         translateTargetField = translateTarget()
         if (blocked != null) { bar.showStatus(blocked); return }
+        if (translatePair == null) { bar.showStatus(getString(R.string.translate_needs_model), needsModels = true); return }
         if (translateSession == null) translateSession = TranslateSession(applicationContext, translateListener)
         // Load the model while the user starts typing.
         requestTranslation()
+    }
+
+    /** The directions installed models offer, and the pair to open with (remembered, else from the typing style's language). */
+    private fun loadTranslatePair() {
+        translateOffer = TranslateOffer.of(TranslationModels.installed(this))
+        translatePair = translateOffer.initial(prefs.getString(PREF_TRANSLATE_PAIR, null), inputMethod?.language)
     }
 
     private fun updateTranslate() {
@@ -1496,7 +1505,8 @@ class UnsignedKeyboardService : InputMethodService() {
     private fun requestTranslation() {
         if (searchTarget != SEARCH_TRANSLATE || translateBlocked() != null) return
         val target = translateTargetField ?: return
-        translateSession?.request(target, searchQuery, translatePair)
+        val pair = translatePair ?: return
+        translateSession?.request(target, searchQuery, pair)
     }
 
     /** Swap the panel's previous translation for [text]; never touches text the user moved away from. */
@@ -1623,7 +1633,6 @@ class UnsignedKeyboardService : InputMethodService() {
         }
         lastSpaceAt = 0
         if (editorLayout == null && layout?.hasTransforms == true && layout?.input == LayoutInput.DIRECT) {
-            finishComposing()
             punctuationTyped = false
             transformDirect(ic, text, false)
             return
@@ -1650,20 +1659,29 @@ class UnsignedKeyboardService : InputMethodService() {
             return
         }
 
+        val current = layout
+        val keyText = if (afterConsonant != null && current != null && current.input == LayoutInput.DIRECT &&
+            ic.getTextBeforeCursor(1, 0)?.toString().orEmpty().let { it.isNotEmpty() && it in current.consonants }) afterConsonant else text
+        if (letterSuggestions && isLetterWord(composing.toString() + keyText)) {
+            composing.append(keyText)
+            showComposing(ic)
+            if (previousWord != null) updateWordCursor(ic)
+            return
+        }
+
         punctuationTyped = endsWord(text)
         if (punctuationTyped) resetWordContext()
         if (punctuationTyped) capitalizeEndedWord(ic)
         finishComposing()
-        val current = layout
-        if (afterConsonant != null && current != null && current.input == LayoutInput.DIRECT) {
-            val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-            if (before.isNotEmpty() && before in current.consonants) {
-                commitDirect(ic, afterConsonant)
-                return
-            }
-        }
-        commitDirect(ic, text)
+        commitDirect(ic, keyText)
     }
+
+    /** A style with its own letters on the keys composes the word being typed when it has words to suggest. */
+    private val letterSuggestions get() = suggestionsEnabled && layout?.input == LayoutInput.DIRECT &&
+        inputMethod?.let { it.transliterationId == null && !it.latinSuggestions && (it.dictionaryId != null || personalWords.isNotEmpty()) } == true
+
+    /** Whether [word] is made of the style's letters and marks, so it can stay the word being typed. */
+    private fun isLetterWord(word: String) = inputMethod?.personalWordScope?.let { learnedKey(it, word) } != null
 
     private fun commitDirect(ic: InputConnection, text: String) {
         if (!ic.commitText(text, 1)) { resetWordContext(); return }
@@ -1686,6 +1704,25 @@ class UnsignedKeyboardService : InputMethodService() {
         val edit = runCatching { JSONObject(Engine.directEdit(current.id, before, directContext, text, backspace)) }.getOrElse { resetDirectContext(); return }
         val deleted = edit.getInt("delete_utf16")
         val inserted = edit.getString("text")
+        val word = composing.toString()
+        if (letterSuggestions && deleted <= word.length) {
+            val joined = word.dropLast(deleted) + inserted
+            if (joined.isEmpty() || isLetterWord(joined)) {
+                composing.setLength(0)
+                composing.append(joined)
+                if (joined.isEmpty()) {
+                    ic.setComposingText("", 1)
+                    ic.finishComposingText()
+                    setCandidates(emptyList())
+                } else showComposing(ic)
+                directContext = edit.getString("context")
+                directCursor = ic.snapshot()?.takeIf { it.start == it.end }?.start ?: -1
+                if (directCursor < 0) resetDirectContext()
+                if (previousWord != null) updateWordCursor(ic)
+                return
+            }
+        }
+        finishComposing()
         ic.beginBatchEdit()
         val success = try {
             (deleted == 0 || ic.deleteSurroundingText(deleted, 0)) && ic.commitText(inserted, 1)
@@ -1737,7 +1774,8 @@ class UnsignedKeyboardService : InputMethodService() {
             return
         }
         if (composing.isNotEmpty()) {
-            composing.deleteCharAt(composing.length - 1)
+            val length = if (letterSuggestions) Engine.backspaceLength(composing.toString(), true).coerceIn(1, composing.length) else 1
+            composing.setLength(composing.length - length)
             if (composing.isEmpty()) {
                 ic.setComposingText("", 1)
                 ic.finishComposingText()
@@ -1838,12 +1876,13 @@ class UnsignedKeyboardService : InputMethodService() {
         swipeSelected = 0
     }
 
-    /** Phonetic input shows its best transliteration. English stays verbatim until a tap. */
+    /** Phonetic input shows its best transliteration. English and letters from the keys stay verbatim until a tap. */
     private fun showComposing(ic: InputConnection) {
         val im = inputMethod ?: return
         val typed = composing.toString()
         val scopedWords = im.personalWordScope
-        val learned = if (learningEnabled && scopedWords != null && english) {
+        val verbatim = english || im.transliterationId == null
+        val learned = if (learningEnabled && scopedWords != null && verbatim) {
             runCatching { learnedWords().words(scopedWords) }.getOrDefault(emptyList())
         } else emptyList()
         val list = when {
@@ -1851,6 +1890,10 @@ class UnsignedKeyboardService : InputMethodService() {
             english -> mergePersonalCandidates(
                 JSONArray(Engine.latinCompose(im.id, typed, CANDIDATE_LIMIT)).let { json -> (0 until json.length()).map(json::getString) },
                 englishPersonalCandidates(typed, personalWords + learned), CANDIDATE_LIMIT, ignoreCase = true
+            )
+            verbatim -> mergePersonalCandidates(
+                JSONArray(Engine.candidates(im.id, typed, CANDIDATE_LIMIT)).let { json -> (0 until json.length()).map { json.getJSONObject(it).getString("text") } },
+                englishPersonalCandidates(typed, personalWords + learned), CANDIDATE_LIMIT
             )
             else -> {
                 val json = JSONArray(Engine.candidates(im.id, typed, CANDIDATE_LIMIT))
@@ -1865,7 +1908,7 @@ class UnsignedKeyboardService : InputMethodService() {
         val memoryEntries = if (suggestionsEnabled) LanguageMemory.decode(prefs.getString(PREF_LANGUAGE_MEMORY, null)) else emptyList()
         val memoryMatches = if (suggestionsEnabled) LanguageMemory.matches(memoryEntries, scopedWords, typed, 2) else emptyList()
         val allowed = (memoryMatches + list).distinct().filterNot { blocked(im, it) }
-        val shown = if (english) typed else (allowed.firstOrNull()
+        val shown = if (verbatim) typed else (allowed.firstOrNull()
             ?: im.transliterationId?.let { Engine.transliterate(it, typed) }
             ?: typed)
         val secondary = secondaryMethod?.takeIf { suggestionsEnabled && typed.length in 2..24 }

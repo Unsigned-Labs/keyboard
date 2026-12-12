@@ -28,8 +28,8 @@ android {
         applicationId "in.unsigned.keyboard"
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName "1.3.0"
+        versionCode 6
+        versionName "1.4.0"
         buildConfigField 'String', 'REGISTRY_TEST_URL', '""'
         externalNativeBuild {
             cmake {
@@ -103,6 +103,7 @@ android {
             jniLibs.srcDirs = ['src/main/jniLibs']
             assets.srcDirs += "$buildDir/generated/packAssets"
             res.srcDirs += "$buildDir/generated/subtypeResources"
+            java.srcDirs += "$buildDir/generated/indianLanguages"
         }
     }
 }
@@ -134,7 +135,50 @@ def generateSubtypes = tasks.register('generateSubtypes', Exec) {
     commandLine 'python3', 'tools/generate-android-subtypes.py',
         "$buildDir/generated/packAssets/packs", "$buildDir/generated/subtypeResources"
 }
-tasks.named('preBuild') { dependsOn generateSubtypes }
+// The Indian languages onboarding offers: tools/data/indian/languages.json entries with a typing style.
+def generateIndianLanguages = tasks.register('generateIndianLanguages', Exec) {
+    workingDir "${rootDir}/../.."
+    inputs.file "${rootDir}/../../tools/data/indian/languages.json"
+    inputs.file "${rootDir}/../../tools/generate-android-languages.py"
+    outputs.dir "$buildDir/generated/indianLanguages"
+    environment 'PYTHONDONTWRITEBYTECODE', '1'
+    commandLine 'python3', 'tools/generate-android-languages.py', "$buildDir/generated/indianLanguages"
+}
+// The Rust engine (libtransliterator.so) for every ABI, rebuilt from source whenever the engine,
+// the pack format or the JNI bindings change, so an APK never ships an engine older than its packs.
+def repoRoot = "${rootDir}/../.."
+def jniAbis = android.defaultConfig.ndk.abiFilters.toList().sort()
+def engineSources = { task ->
+    task.inputs.files fileTree("$repoRoot/core/src"), fileTree("$repoRoot/bindings/android/src")
+    task.inputs.files fileTree("$repoRoot/crates") { include '*/src/**', '*/data/**', '*/Cargo.toml', '*/Cargo.lock'; exclude '*/target/**' }
+    task.inputs.files "$repoRoot/core/Cargo.toml", "$repoRoot/core/Cargo.lock",
+        "$repoRoot/bindings/android/Cargo.toml", "$repoRoot/bindings/android/Cargo.lock"
+}
+def buildJniLibs = tasks.register('buildJniLibs', Exec) {
+    workingDir "$repoRoot/bindings/android"
+    inputs.property 'abis', jniAbis
+    engineSources(it)
+    inputs.files "$repoRoot/bindings/android/build.sh"
+    outputs.files jniAbis.collect { "src/main/jniLibs/$it/libtransliterator.so" }
+    environment 'ANDROID_ABIS', jniAbis.join(' ')
+    doFirst { environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath }
+    commandLine './build.sh'
+}
+// JVM unit tests call the same engine through the same JNI library, built for the host.
+def hostJniDir = "$repoRoot/bindings/android/target/debug"
+def buildHostJni = tasks.register('buildHostJni', Exec) {
+    workingDir "$repoRoot/bindings/android"
+    engineSources(it)
+    outputs.file "$hostJniDir/libtransliterator.so"
+    environment 'CARGO_TARGET_DIR', "$repoRoot/bindings/android/target"
+    commandLine 'cargo', 'build', '--quiet'
+}
+tasks.withType(Test).configureEach {
+    dependsOn buildHostJni
+    systemProperty 'java.library.path', hostJniDir
+}
+tasks.named('preBuild') { dependsOn generateSubtypes, generateIndianLanguages, buildJniLibs }
+tasks.matching { it.name ==~ /merge\w*JniLibFolders/ }.configureEach { dependsOn buildJniLibs }
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'

@@ -37,6 +37,48 @@ class RegistryCatalogTest(unittest.TestCase):
             self.assertEqual(self.run_builder(out, *sorted((p.parent for p in FIXTURES.glob("*/pack.json")), reverse=True)).returncode, 0)
             self.assertEqual((out / "catalog.json").read_bytes(), first)
 
+    def test_entries_describe_typing_styles_and_word_list_add_ons(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            addon = Path(tmp) / "org.example.dictionary.toy.extra"
+            shutil.copytree(FIXTURES / "org.example.dictionary.toy", addon)
+            manifest = json.loads((addon / "pack.json").read_text())
+            manifest.update(id=addon.name, name="Toy extra words (fixture)", description="Adds toy words to suggestions (fixture).",
+                            requires=[{"id": "org.example.dictionary.toy", "version": "^1.0.0"}])
+            manifest["dictionary"]["extends"] = "org.example.dictionary.toy"
+            (addon / "pack.json").write_text(json.dumps(manifest))
+            out = Path(tmp) / "out"
+            result = self.run_builder(out, FIXTURES, addon)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            entries = {p["id"]: p for p in json.loads((out / "catalog.json").read_bytes())["packs"]}
+            toy = entries["org.example.input.toy"]
+            self.assertEqual((toy["script"], toy["description"]), ("Deva", "Type Latin letters and get toy Devanagari (fixture)."))
+            self.assertEqual(toy["input_method"], {"layout": "org.example.layout.letters", "transliteration": "org.example.transliteration.toy",
+                                                   "dictionary": "org.example.dictionary.toy", "example": {"input": "kaman", "output": "कमन"}})
+            self.assertEqual(entries["org.example.input.roman"]["input_method"], {
+                "layout": "org.example.layout.letters", "dictionary": "org.example.dictionary.roman",
+                "secondary_dictionaries": ["org.example.dictionary.latin"], "example": {"output": "kaman madi"}})
+            self.assertEqual(entries[addon.name]["dictionary"], {"extends": "org.example.dictionary.toy"})
+            self.assertNotIn("dictionary", entries["org.example.dictionary.toy"])
+            theme = entries["org.example.theme.light"]
+            self.assertFalse({"description", "script", "input_method", "dictionary"} & set(theme))
+
+    def test_an_example_the_scheme_does_not_type_is_refused(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            packs = Path(tmp) / "packs"
+            shutil.copytree(FIXTURES, packs)
+            manifest = json.loads((packs / "org.example.input.toy/pack.json").read_text())
+            manifest["input_method"]["example"]["output"] = "कमना"
+            (packs / "org.example.input.toy/pack.json").write_text(json.dumps(manifest))
+            result = self.run_builder(Path(tmp) / "out", packs)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('typing "kaman" and Space commits "कमन"', result.stderr)
+            self.assertFalse((Path(tmp) / "out/catalog.json").exists())
+            check = subprocess.run([str(PACKTOOL), "check", str(packs)], capture_output=True, text=True)
+            self.assertNotEqual(check.returncode, 0)
+            self.assertIn('not "कमना"', check.stderr)
+
     def theme(self, root, version="1.0.0"):
         import shutil
         target = Path(root) / version

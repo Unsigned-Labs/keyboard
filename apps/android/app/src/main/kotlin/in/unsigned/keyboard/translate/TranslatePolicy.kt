@@ -1,34 +1,26 @@
 package `in`.unsigned.keyboard.translate
 
 import android.text.InputType
+import `in`.unsigned.keyboard.settings.LanguageDisplay
+import java.util.Locale
 
-/** Languages the translate panel offers, in menu order (those IndicTrans2 processing supports). */
-internal val TRANSLATE_LANGUAGES = listOf("en", "hi", "bn", "as")
 internal const val PREF_TRANSLATE_PAIR = "translate_pair"
 /** Longest text the panel takes (characters); mirrors core translation::MAX_INPUT_CHARS. */
 internal const val TRANSLATE_MAX_CHARS = 2000
 
-internal fun translateLanguageName(tag: String) = when (tag) {
-    "en" -> "English"
-    "hi" -> "Hindi"
-    "bn" -> "Bangla"
-    "as" -> "Assamese"
-    else -> tag
-}
+/** A language's name from the generated language data. */
+internal fun translateLanguageName(tag: String) = LanguageDisplay.displayNameForCode(tag)
 
 /**
- * Directions published as a preview: measured clearly weaker (docs/translate.md, FLORES-200) and
- * awaiting native-speaker review. They stay available, labelled in the picker and the status.
+ * [target]'s name as a translation target. A [preview] direction (its model manifest's
+ * `translation.preview_directions`: measured clearly weaker, awaiting review) says so.
  */
-internal fun isPreviewDirection(source: String, target: String) = source == "en" && target == "as"
-
-/** [target]'s name as offered when translating from [source]: preview directions say so. */
-internal fun translateTargetName(source: String, target: String) =
-    if (isPreviewDirection(source, target)) "${translateLanguageName(target)} (preview)" else translateLanguageName(target)
+internal fun translateTargetName(target: String, preview: Boolean) =
+    if (preview) "${translateLanguageName(target)} (preview)" else translateLanguageName(target)
 
 /** A direction's label, e.g. "English → Assamese (preview)". */
-internal fun translateDirectionLabel(source: String, target: String) =
-    "${translateLanguageName(source)} → ${translateTargetName(source, target)}"
+internal fun translateDirectionLabel(pair: LanguagePair, preview: Boolean) =
+    "${translateLanguageName(pair.source)} → ${translateTargetName(pair.target, preview)}"
 
 /** Why the translate panel can't write into an editor, or null when it may. Incognito is allowed: nothing is learned. */
 internal fun translateBlockedReason(inputType: Int): String? {
@@ -52,24 +44,68 @@ internal data class LanguagePair(val source: String, val target: String) {
     fun serialize() = "$source>$target"
 
     companion object {
-        /**
-         * The saved pair if valid; otherwise translate from the typing style's language when it is
-         * an Indian language (into English), else from English into Hindi.
-         */
-        fun initial(saved: String?, typingLanguage: String?): LanguagePair {
-            val parts = saved?.split('>')
-            if (parts != null && parts.size == 2 && parts[0] != parts[1] && parts.all { it in TRANSLATE_LANGUAGES }) {
-                return LanguagePair(parts[0], parts[1])
-            }
-            val typing = typingLanguage?.substringBefore('-')?.lowercase()
-            return if (typing != null && typing != "en" && typing in TRANSLATE_LANGUAGES) LanguagePair(typing, "en")
-            else LanguagePair("en", "hi")
+        /** A pair written by [serialize], or null for anything else. */
+        fun parse(saved: String?): LanguagePair? {
+            val parts = saved?.split('>') ?: return null
+            return if (parts.size == 2 && parts.all { it.isNotEmpty() } && parts[0] != parts[1]) LanguagePair(parts[0], parts[1]) else null
         }
     }
 
     /** Choosing a language for one side; picking the other side's language swaps them. */
     fun withSource(language: String) = if (language == target) swapped() else copy(source = language)
     fun withTarget(language: String) = if (language == source) swapped() else copy(target = language)
+}
+
+/**
+ * The directions the installed translation models offer, read from each manifest's source and
+ * target languages, and which of them are previews. Languages are listed alphabetically by name.
+ */
+internal class TranslateOffer(directions: Collection<LanguagePair>, previews: Collection<LanguagePair> = emptyList()) {
+    private val byName = compareBy<String>({ translateLanguageName(it).lowercase(Locale.ROOT) }, { it })
+    val directions: Set<LanguagePair> = directions.filter { it.source != it.target }.toSet()
+    private val previews: Set<LanguagePair> = previews.filter { it in this.directions }.toSet()
+    val sources: List<String> = this.directions.map { it.source }.distinct().sortedWith(byName)
+
+    fun isEmpty() = directions.isEmpty()
+    fun offers(pair: LanguagePair) = pair in directions
+    fun isPreview(pair: LanguagePair) = pair in previews
+    fun targets(source: String): List<String> = directions.filter { it.source == source }.map { it.target }.sortedWith(byName)
+
+    /** [target]'s name when translating from [source], marked when that direction is a preview. */
+    fun targetName(source: String, target: String) = translateTargetName(target, isPreview(LanguagePair(source, target)))
+    fun label(pair: LanguagePair) = translateDirectionLabel(pair, isPreview(pair))
+
+    /** [pair] when offered, else its source into the first target offered for it, else [first]. Null without models. */
+    fun choose(pair: LanguagePair): LanguagePair? = if (offers(pair)) pair else firstFrom(pair.source) ?: first()
+
+    /**
+     * The pair the bars open with: the remembered pair while a model offers it, else from the
+     * typing style's language when a model translates from it, else [first].
+     */
+    fun initial(saved: String?, typingLanguage: String?): LanguagePair? =
+        LanguagePair.parse(saved)?.takeIf(::offers)
+            ?: LanguageDisplay.normalizeCode(typingLanguage)?.let(::firstFrom)
+            ?: first()
+
+    /** The first source's first direction. */
+    fun first(): LanguagePair? = sources.firstNotNullOfOrNull(::firstFrom)
+
+    /** From [source] into its first target by name; a preview direction only when it is the only one. */
+    private fun firstFrom(source: String): LanguagePair? {
+        val pairs = targets(source).map { LanguagePair(source, it) }
+        return pairs.firstOrNull { !isPreview(it) } ?: pairs.firstOrNull()
+    }
+
+    companion object {
+        val NONE = TranslateOffer(emptyList())
+
+        /** A direction is a preview when the model that serves it (the first offering it, as TranslationModels.forDirection) says so. */
+        fun of(models: List<TranslationModel>): TranslateOffer {
+            val directions = models.flatMap { it.directions() }.distinct()
+            val previews = directions.filter { pair -> models.first { it.offers(pair.source, pair.target) }.isPreview(pair) }
+            return TranslateOffer(directions, previews)
+        }
+    }
 }
 
 /**

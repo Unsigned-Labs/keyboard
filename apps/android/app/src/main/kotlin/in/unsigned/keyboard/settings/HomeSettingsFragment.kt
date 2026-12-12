@@ -1,6 +1,7 @@
 package `in`.unsigned.keyboard.settings
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -16,7 +17,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -29,6 +29,7 @@ import androidx.preference.PreferenceManager
 import `in`.unsigned.keyboard.PREF_INCOGNITO
 import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.SettingsActivity
+import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 
 /** Home screen matching design-reference.html Screen 1 ("Home"). */
@@ -37,6 +38,18 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
     private var scrollView: ScrollView? = null
     private var rootContent: LinearLayout? = null
     private var tryText: String = ""
+    private var typingInLabel: TextView? = null
+    private var quickTiles: LinearLayout? = null
+    private val onPrefChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == LanguageSettings.PREF_CURRENT || key == LanguageSettings.PREF_ENABLED || key == null) {
+            updateTypingIn()
+        }
+        if (key == null || QUICK_TOGGLES.any { it.first == key }) {
+            val context = context
+            val row = quickTiles
+            if (context != null && row != null) fillQuickTiles(row, SettingsPalette.of(context))
+        }
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         tryText = savedInstanceState?.getString("try_text").orEmpty()
@@ -57,6 +70,22 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        prefs.registerOnSharedPreferenceChangeListener(onPrefChanged)
+    }
+
+    override fun onStop() {
+        prefs.unregisterOnSharedPreferenceChangeListener(onPrefChanged)
+        super.onStop()
+    }
+
+    override fun onDestroyView() {
+        typingInLabel = null
+        quickTiles = null
+        super.onDestroyView()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("try_text", tryText)
         super.onSaveInstanceState(outState)
@@ -74,13 +103,12 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
 
         PackRepository.ensureLoaded(context)
         val available = PackRepository.typingMethods()
-        val enabled = LanguageSettings.enabled(available, prefs.getStringSet(LanguageSettings.PREF_ENABLED, null))
-        val current = LanguageSettings.current(
-            enabled,
-            prefs.getString(LanguageSettings.PREF_CURRENT, null) ?: PackRepository.defaultInputMethod(),
+        val langSummary = resources.getQuantityString(
+            R.plurals.ui_home_languages_summary,
+            available.size,
+            LanguageDisplay.homeLanguageNames(available, resources.configuration.locales[0]),
+            available.size,
         )
-        val styleLabel = LanguageDisplay.currentStyleLabel(available, current, resources.configuration.locales[0])
-        val langSummary = LanguageDisplay.homeLanguagesSummary(available, resources.configuration.locales[0])
 
         val imeManager = context.getSystemService(InputMethodManager::class.java)
         val isEnabled = imeManager.enabledInputMethodList.any { it.packageName == context.packageName }
@@ -273,16 +301,9 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
                 isClickable = true
                 isFocusable = true
                 addView(createIconView(context, R.drawable.ic_ui_globe, 18, palette.invertedBg))
-                val prefix = getString(R.string.ui_typing_in_prefix) + " "
-                val styled = SpannableStringBuilder(prefix).apply {
-                    setSpan(ForegroundColorSpan(palette.inkMuted), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    val start = length
-                    append(styleLabel)
-                    setSpan(ForegroundColorSpan(palette.invertedBg), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
                 addView(TextView(context).apply {
-                    text = styled
+                    typingInLabel = this
+                    text = typingInText(palette, available)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                         marginStart = context.dp(10)
@@ -310,24 +331,24 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { setMargins(context.dp(16), context.dp(16), context.dp(16), 0) }
         }
-        val quickItems = listOf(
-            Triple(PREF_INCOGNITO, getString(R.string.ui_quick_incognito), false),
-            Triple("swipe_typing", getString(R.string.ui_quick_swipe), true),
-            Triple("sound", getString(R.string.ui_quick_sound), true),
-        )
-        quickItems.forEachIndexed { idx, (prefKey, label, defaultVal) ->
-            val on = prefs.getBoolean(prefKey, defaultVal)
-            quickRow.addView(quickTile(palette, label, on) {
-                prefs.edit().putBoolean(prefKey, !on).apply()
-                render()
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx > 0) marginStart = context.dp(8)
-            })
-        }
+        quickTiles = quickRow
+        fillQuickTiles(quickRow, palette)
         content.addView(quickRow)
 
+        // Add Indian languages onboarding re-entry card
+        content.addSettingsSection(palette, topMarginDp = 16) {
+            customRow(homeNavRow(
+                palette,
+                R.drawable.ic_ui_globe,
+                getString(R.string.onboarding_add_languages_button),
+                getString(R.string.onboarding_home_card_desc),
+            ) {
+                activity?.showOnboarding()
+            })
+        }
+
         // 7-row Grouped Settings Nav Card
-        content.addSettingsSection(palette, topMarginDp = 24) {
+        content.addSettingsSection(palette, topMarginDp = 16) {
             customRow(homeNavRow(palette, R.drawable.ic_ui_globe, getString(R.string.ui_nav_languages), langSummary) {
                 activity?.showLanguages()
             })
@@ -352,6 +373,42 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
         }
     }
 
+    private fun fillQuickTiles(row: LinearLayout, palette: SettingsPalette) {
+        row.removeAllViews()
+        QUICK_TOGGLES.forEachIndexed { idx, (prefKey, labelRes, defaultVal) ->
+            val on = prefs.getBoolean(prefKey, defaultVal)
+            row.addView(quickTile(palette, getString(labelRes), on) {
+                prefs.edit().putBoolean(prefKey, !on).apply()
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx > 0) marginStart = row.context.dp(8)
+            })
+        }
+    }
+
+    private fun updateTypingIn() {
+        val context = context ?: return
+        val label = typingInLabel ?: return
+        PackRepository.ensureLoaded(context)
+        label.text = typingInText(SettingsPalette.of(context), PackRepository.typingMethods())
+    }
+
+    private fun typingInText(palette: SettingsPalette, available: List<InputMethodInfo>): CharSequence {
+        val enabled = LanguageSettings.enabled(available, prefs.getStringSet(LanguageSettings.PREF_ENABLED, null))
+        val current = LanguageSettings.current(
+            enabled,
+            prefs.getString(LanguageSettings.PREF_CURRENT, null) ?: PackRepository.defaultInputMethod(),
+        )
+        val styleLabel = current?.name.orEmpty()
+        val prefix = getString(R.string.ui_typing_in_prefix) + " "
+        return SpannableStringBuilder(prefix).apply {
+            setSpan(ForegroundColorSpan(palette.inkMuted), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val start = length
+            append(styleLabel)
+            setSpan(ForegroundColorSpan(palette.invertedBg), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
     private fun quickTile(
         palette: SettingsPalette,
         label: String,
@@ -373,28 +430,23 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
             )
             isClickable = true
             isFocusable = true
-            addView(TextView(context).apply {
+            val labelView = TextView(context).apply {
                 text = label
                 setTextColor(fg)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
                 setLineSpacing(0f, 1.15f)
-            })
+            }
+            addView(labelView)
             addView(View(context), LinearLayout.LayoutParams(0, context.dp(10), 1f))
             addView(TextView(context).apply {
                 text = getString(if (on) R.string.ui_state_on else R.string.ui_state_off)
                 setTextColor(fg)
                 alpha = 0.75f
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
-            accessibilityDelegate = object : View.AccessibilityDelegate() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = "android.widget.Switch"
-                    info.isCheckable = true
-                    info.isChecked = on
-                }
-            }
+            actAsCheckable("android.widget.Switch", { label }, { on }, labelView = labelView)
             setOnClickListener { onClick() }
         }
     }
@@ -448,5 +500,14 @@ class HomeSettingsFragment : Fragment(), RefreshableSettings {
             addView(createIconView(context, R.drawable.ic_ui_chevron_right, 18, palette.inkMuted))
             setOnClickListener { onClick() }
         }
+    }
+
+    private companion object {
+        /** Home's quick switches: preference key, label and default. */
+        val QUICK_TOGGLES = listOf(
+            Triple(PREF_INCOGNITO, R.string.ui_quick_incognito, false),
+            Triple("swipe_typing", R.string.ui_quick_swipe, true),
+            Triple("sound", R.string.ui_quick_sound, true),
+        )
     }
 }

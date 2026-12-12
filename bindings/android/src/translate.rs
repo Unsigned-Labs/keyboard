@@ -78,6 +78,7 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_translationPack(
                     "license": pack.manifest.license, "attribution": pack.manifest.attribution,
                     "format": options.format, "preprocessing": options.preprocessing,
                     "source_languages": options.source_languages, "target_languages": options.target_languages,
+                    "preview_directions": options.preview_directions,
                     "regions": regions, "sha256": pack.sha256, "size": pack.size,
                 })
                 .to_string())

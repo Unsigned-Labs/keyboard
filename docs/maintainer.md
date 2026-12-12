@@ -10,8 +10,9 @@ Minimal reference for signing, NIP-46 bunker setup, static R2 registry publishin
 
 | Workflow | Trigger | Purpose | Required GitHub Secrets |
 |---|---|---|---|
-| `build-android.yml` | Tag `android-v*` or manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
-| `release-assets.yml` | GitHub Release published (`linux-v*`) or manual (`tag`) | Builds & attaches Linux `.run` / `.deb` / `.rpm` / `.tar.gz`, Chrome/Firefox ZIPs, and SHA-256 sums | *(none; uses `GITHUB_TOKEN`)* |
+| `build-android.yml` | Manual (`mode: debug\|release`) | Builds **unsigned** release APK from static R2 packs | *(none)* |
+| `release-assets.yml` | GitHub Release published (`linux-v*`) or manual (`tag`) | Builds & attaches Linux `.run` / `.deb` / `.rpm` / `.tar.gz` and `SHA256SUMS-linux.txt` | *(none; uses `GITHUB_TOKEN`)* |
+| `release-extension.yml` | GitHub Release published (`extension-v*`) or manual (`tag`) | Builds & attaches `extension-chrome.zip`, `extension-firefox.zip` and `SHA256SUMS-extension.txt` | *(none; uses `GITHUB_TOKEN`)* |
 | `zapstore.yml` | GitHub Release published (`android-v*`) or manual (`dry_run`) | Publishes signed release APK (`keyboard-<ver>-release.apk`) to Zapstore via patched `zsp` | `ZSP_BUNKER_URL`, `ZSP_BUNKER_CLIENT_KEY` |
 | `nip34.yml` | Push to `main` or manual (`action`, `dry_run`) | Publishes NIP-34 kind `30618` repo state (or `30617` announcement) to Nostr relays | `NIP34_BUNKER_URL`, `NIP34_BUNKER_CLIENT_KEY` |
 | `nextjs.yml` | Push to `main` or manual | Builds WASM + Next.js static export and deploys to GitHub Pages | *(none)* |
@@ -99,12 +100,36 @@ Android and Linux clients verify `/catalog.json` against `/catalog.json.sig` (No
    wrangler r2 object put "<R2_BUCKET>/catalog.json" --file=./catalog.json --content-type=application/json --remote
    wrangler r2 object put "<R2_BUCKET>/catalog.json.sig" --file=./catalog.json.sig --content-type=application/json --remote
    ```
+5. The website and the browser extension read the registry from the browser. The extension asks for
+   the registry host as a permission; the website needs a CORS rule on the bucket allowing `GET` from
+   `https://keyboard.unsigned.in` (one-time, in the R2 bucket settings).
+
+### Test a local registry on a device or emulator
+
+To try a registry before publishing, serve it locally and build a debug APK that reads it. One
+command builds the registry from the pack sources (or copies an existing one with
+`--from <registry-dir>`), prints the Gradle and adb commands, and serves it on `127.0.0.1:8765`.
+The debug build reads that `catalog.json` without a signature and checks each pack's size and
+SHA-256; release builds always require the Unsigned Labs signature. Details are in
+[registry.md](registry.md#test-a-local-registry-on-a-device-or-emulator):
+
+```sh
+UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources tools/local-registry.sh
+```
+
+The web app's development server (`NEXT_PUBLIC_REGISTRY_TEST_URL=http://127.0.0.1:8765 pnpm dev`)
+and a development build of the extension (`NODE_ENV=development REGISTRY_TEST_URL=http://127.0.0.1:8765 npm run build`)
+read it the same way. `pnpm build` and the release builds ignore both variables.
 
 ---
 
-## 4. Cutting a Release (`android-vX.Y.Z` / `linux-vX.Y.Z`)
+## 4. Cutting a Release (`android-vX.Y.Z` / `linux-vX.Y.Z` / `extension-vX.Y.Z`)
 
-Android and Linux are versioned and released independently from the same repository using prefixed tags (`android-vX.Y.Z` and `linux-vX.Y.Z`). Legacy lockstep tags (`v1.1.0`, `v1.2.0`) remain in git history.
+Android, Linux and the browser extension are versioned and released independently from the same repository using prefixed tags (`android-vX.Y.Z`, `linux-vX.Y.Z` and `extension-vX.Y.Z`). Each release carries only its own product. The website deploys on merge. Legacy lockstep tags (`v1.1.0`, `v1.2.0`) remain in git history.
+
+### Before a release whose packs changed
+
+CI builds the apps with the default packs on the registry, so when the pack format or the packs changed, first publish the signed registry built from the pack sources being released (section 3: build, sign, verify, upload objects then `catalog.json` + `catalog.json.sig`).
 
 ### Android release (`android-vX.Y.Z`)
 
@@ -114,7 +139,7 @@ Android and Linux are versioned and released independently from the same reposit
    ```sh
    gh workflow run build-android.yml --repo Unsigned-Labs/keyboard --ref main -f mode=release
    ```
-   Download the workflow artifact (`unsigned-keyboard-<ver>-release-unsigned.apk` + `.sha256`) and verify with `sha256sum -c`.
+   Download the workflow artifact (`unsigned-keyboard-<ver>-release-unsigned.apk` + `.sha256`) and verify with `sha256sum -c`. Note the commit the run built (`gh run view <run-id> --json headSha`): the release tags that commit, and this is the only build of the release.
 3. **Sign APK locally** (keystore stays on your machine):
    ```sh
    tools/sign-release-apk.sh \
@@ -126,29 +151,42 @@ Android and Linux are versioned and released independently from the same reposit
    ```sh
    gh release create android-v<ver> \
      keyboard-<ver>-release.apk keyboard-<ver>-release.apk.sha256 \
-     --repo Unsigned-Labs/keyboard --title "Android v<ver>" --generate-notes
+     --target <headSha> --repo Unsigned-Labs/keyboard --title "Android v<ver>" --generate-notes
    ```
 5. **Confirm automation**:
    - `zapstore.yml` matches `android-v*` (per `zapstore.yaml`), verifies `keyboard-<ver>-release.apk` against the C1 proof, and publishes to Zapstore via Signet.
-   - `release-assets.yml` skips `android-v*` releases.
+   - `release-assets.yml` skips `android-v*` releases, and the new tag starts no build.
 
-### Linux & Browser release (`linux-vX.Y.Z`)
+### Linux release (`linux-vX.Y.Z`)
 
-1. **Bump version**: Run `tools/bump-version.sh linux <ver>` (updates `apps/linux/Cargo.toml`, `ibus-engine-unsigned.py`, `unsigned.xml`, `package.sh`, `build-installer.sh`, and `nfpm.yaml`), add a `## [linux-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
+1. **Bump version**: Run `tools/bump-version.sh linux <ver>` (sets `apps/linux/Cargo.toml`, the version every Linux package reads, plus `gui/Cargo.toml`, `ibus-engine-unsigned.py` and `unsigned.xml`; it stops with an error if a file has no version to set), add a `## [linux-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
 2. **Publish GitHub Release**:
    ```sh
    gh release create linux-v<ver> \
      --repo Unsigned-Labs/keyboard --title "Linux v<ver>" --generate-notes
    ```
 3. **Confirm automation**:
-   - `release-assets.yml` builds and attaches `unsigned-keyboard-linux-x86_64.run`, `.deb`, `.rpm`, `.tar.gz`, `extension-chrome.zip`, `extension-firefox.zip`, and `SHA256SUMS-desktop-and-browser.txt`.
-   - `zapstore.yml` skips `linux-v*` releases.
+   - `release-assets.yml` checks the tag against `apps/linux/Cargo.toml`, then builds and attaches `unsigned-keyboard-linux-x86_64.run`, `.deb`, `.rpm`, `.tar.gz` and `SHA256SUMS-linux.txt`.
+   - `zapstore.yml` and `release-extension.yml` skip `linux-v*` releases.
+
+### Browser extension release (`extension-vX.Y.Z`)
+
+1. **Bump version**: Run `tools/bump-version.sh extension <ver>` (sets `apps/extension/package.json`, its lockfile and both manifests, `src/manifest.chrome.json` and `src/manifest.firefox.json`), add a `## [extension-vX.Y.Z]` entry in `CHANGELOG.md`, and merge to `main`.
+2. **Publish GitHub Release**:
+   ```sh
+   gh release create extension-v<ver> \
+     --repo Unsigned-Labs/keyboard --title "Browser extension v<ver>" --generate-notes
+   ```
+3. **Confirm automation**:
+   - `release-extension.yml` checks the tag against the package and manifest versions, runs the extension tests, then builds and attaches `extension-chrome.zip`, `extension-firefox.zip` and `SHA256SUMS-extension.txt`.
+   - The website's browser download page links the newest `extension-v*` release.
+   - `zapstore.yml` and `release-assets.yml` skip `extension-v*` releases.
 
 ---
 
 ## 5. NIP-34 Repository Announcement & State
 
-GitHub remains the Git host. `nip34.yml` automatically publishes kind `30618` (`HEAD`, `refs/heads/main`, peeled `refs/tags/v*`, `refs/tags/android-v*`, `refs/tags/linux-v*`) on every push to `main` to the org's NIP-65 write relays (`wss://relay.unsigned.in`, `wss://relay.damus.io`, `wss://nos.lol`).
+GitHub remains the Git host. `nip34.yml` automatically publishes kind `30618` (`HEAD`, `refs/heads/main`, peeled `refs/tags/v*`, `refs/tags/android-v*`, `refs/tags/linux-v*`, `refs/tags/extension-v*`) on every push to `main` to the org's NIP-65 write relays (`wss://relay.unsigned.in`, `wss://relay.damus.io`, `wss://nos.lol`).
 
 To publish or update the kind `30617` repository announcement (one-time, or when metadata/relays change):
 

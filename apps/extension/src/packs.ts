@@ -1,12 +1,15 @@
 import {
-  languageNames,
+  indexedDbPackStorage,
+  nativeLanguageName,
+  registrySource,
+  type PackStorage,
   type Candidate,
   type InputStyle,
   type PackIndex,
   type PackIndexEntry,
 } from "@unsigned/pack-client";
 
-export { languageNames, type Candidate, type InputStyle, type PackIndex, type PackIndexEntry };
+export { nativeLanguageName, type Candidate, type InputStyle, type PackIndex, type PackIndexEntry };
 
 export interface ExtensionSettings {
   isEnabled: boolean;
@@ -25,6 +28,37 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
 /** chrome.storage.local key of the core's state.json (removed and switched-off packs). */
 export const STATE_KEY = "packState";
 export const LEARNED_KEY = "learnedPairs";
+/** chrome.storage.local key of `{allowed, minCreatedAt}` for the registry. */
+export const REGISTRY_KEY = "registry";
+
+/** Packs added from the registry, kept in the extension's IndexedDB. */
+export const packStorage: PackStorage = indexedDbPackStorage();
+
+declare const __REGISTRY_TEST_URL__: string;
+declare const __PRODUCTION__: boolean;
+
+/** Development builds (`NODE_ENV=development REGISTRY_TEST_URL=…`) may read a local test registry. */
+export const REGISTRY_SOURCE = registrySource(__REGISTRY_TEST_URL__ || undefined, __PRODUCTION__);
+
+export interface RegistrySettings {
+  /** Downloads from the registry are allowed. Off until the person allows them. */
+  allowed: boolean;
+  /** Signing time of the newest verified catalog, so an older one is refused. */
+  minCreatedAt: number;
+}
+
+export function registrySettings(): Promise<RegistrySettings> {
+  return new Promise((resolve) =>
+    chrome.storage.local.get(REGISTRY_KEY, (data) => {
+      const saved = (data[REGISTRY_KEY] ?? {}) as Partial<RegistrySettings>;
+      resolve({ allowed: saved.allowed === true, minCreatedAt: Number(saved.minCreatedAt) || 0 });
+    })
+  );
+}
+
+export function saveRegistrySettings(settings: RegistrySettings): Promise<void> {
+  return new Promise((resolve) => chrome.storage.local.set({ [REGISTRY_KEY]: settings }, () => resolve()));
+}
 
 let indexPromise: Promise<PackIndex> | null = null;
 

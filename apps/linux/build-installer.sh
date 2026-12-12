@@ -3,7 +3,7 @@
 # Users download ONE file, mark it executable (chmod +x), and run it with sudo.
 set -euo pipefail
 
-VERSION="${VERSION:-1.2.0}"
+VERSION="${VERSION:-$(sed -nE 's/^version = "([^"]+)"/\1/p' "$(dirname "$0")/Cargo.toml" | head -n1)}"
 ARCH="${ARCH:-$(uname -m)}"
 OUT_DIR="package"
 PAYLOAD_TAR="${OUT_DIR}/unsigned-keyboard-linux-${VERSION}.tar.gz"
@@ -14,7 +14,7 @@ VERSION="$VERSION" ./package.sh
 
 cat > "$INSTALLER" << 'HEADER'
 #!/usr/bin/env bash
-# Unsigned Keyboard — Universal Linux Installer
+# Keyboard by Unsigned — Universal Linux Installer
 # Installs system-wide when run with sudo (recommended for Fcitx5/IBus), or per-user without sudo.
 # When launched from a graphical file manager without a terminal, re-launches inside one.
 set -euo pipefail
@@ -51,7 +51,7 @@ finish() {
 trap finish EXIT
 
 echo "============================================"
-echo "  Unsigned Keyboard — Universal Installer"
+echo "  Keyboard by Unsigned — Universal Installer"
 echo "============================================"
 echo ""
 
@@ -88,7 +88,7 @@ else
 fi
 
 if [ "${1:-}" = "--uninstall" ]; then
-  echo "Removing Unsigned Keyboard..."
+  echo "Removing Keyboard by Unsigned..."
   rm -f "$BIN_DIR/ibus-engine-unsigned" "$BIN_DIR/unsigned-keyboard" "$BIN_DIR/unsigned-keyboard-gui"
   rm -f "$DESKTOP_DIR/unsigned-keyboard.desktop"
   rm -f "$LIBEXEC_DIR/ibus-engine-unsigned.py" "$LIBEXEC_DIR/libunsigned-fcitx5.so"
@@ -98,7 +98,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   else
     rm -f "$FCITX5_USER_LIB" "$ENV_D_CONF" "${CONFIG_HOME}/hypr/unsigned-keyboard.conf"
     if [ -f "${CONFIG_HOME}/hypr/hyprland.conf" ]; then
-      sed -i '/# Unsigned Keyboard/d; /unsigned-keyboard\.conf/d' "${CONFIG_HOME}/hypr/hyprland.conf" 2>/dev/null || true
+      sed -i '/# Keyboard by Unsigned/d; /unsigned-keyboard\.conf/d' "${CONFIG_HOME}/hypr/hyprland.conf" 2>/dev/null || true
     fi
   fi
   rm -rf "$PACKS_DIR"
@@ -181,7 +181,7 @@ if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
 fi
 
 echo ""
-echo "Done! Launch \`unsigned-keyboard-gui\` (or 'Unsigned Keyboard' in your app launcher) to configure, or run \`unsigned-keyboard registry list\`."
+echo "Done! Launch \`unsigned-keyboard-gui\` (or 'Keyboard by Unsigned' in your app launcher) to configure, or run \`unsigned-keyboard registry list\`."
 exit 0
 __ARCHIVE_BELOW__
 HEADER

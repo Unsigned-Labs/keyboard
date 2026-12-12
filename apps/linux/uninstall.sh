@@ -8,7 +8,7 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
-echo "Uninstalling Unsigned Keyboard Input Method..."
+echo "Uninstalling Keyboard by Unsigned Input Method..."
 
 # Remove binaries, GUI, desktop entry, wrappers, and addons
 rm -f /usr/local/bin/ibus-engine-unsigned

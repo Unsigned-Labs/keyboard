@@ -59,10 +59,12 @@ class RegistryCatalogSourcesTest(unittest.TestCase):
             previous = (out / "catalog.json").read_bytes()
             process = subprocess.Popen([str(PACKTOOL), "registry", str(out), str(DEFAULT), str(EXTRAS)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             try:
-                deadline = time.monotonic() + 60
+                # The builder runs every typing example through the engine before staging.
+                deadline = time.monotonic() + 300
                 while not (out / ".build-lock").exists():
                     if process.poll() is not None or time.monotonic() > deadline:
                         self.fail("builder never reached staging before commit")
+                    time.sleep(0.01)
                 os.kill(process.pid, signal.SIGSTOP)
                 self.assertEqual((out / "catalog.json").read_bytes(), previous)
                 process.kill()

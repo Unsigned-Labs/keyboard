@@ -1,5 +1,5 @@
 {
-  "description": "Pinned inputs of tools/build-romanized-dictionary.py (romanized Assamese, Bangla and Hindi word lists). Nothing here is committed data: the generator downloads these files (or takes local copies), checks size and SHA-256, and writes the packs into $UNSIGNED_PACK_SOURCES. The native-script dictionary packs it also reads are recorded by hash in each pack's PROVENANCE.md.",
+  "description": "Pinned inputs of tools/build-romanized-dictionary.py (romanized Assamese, Bengali and Hindi word lists). Nothing here is committed data: the generator downloads these files (or takes local copies), checks size and SHA-256, and writes the packs into $UNSIGNED_PACK_SOURCES. The native-script dictionary packs it also reads are recorded by hash in each pack's PROVENANCE.md.",
   "aksharantar": {
     "name": "AI4Bharat Aksharantar",
     "repository": "https://huggingface.co/datasets/ai4bharat/Aksharantar",

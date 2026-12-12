@@ -1,8 +1,10 @@
 import init, { PackStore } from "@unsigned/transliterator-wasm";
 import {
+  addedInputMethods,
   addLearnedPair,
   getLearnedPairs,
   indexTypingInputMethods,
+  loadStoredPacks,
   resolvePackClosure,
   type LearnedMap,
 } from "@unsigned/pack-client";
@@ -11,6 +13,7 @@ import {
   LEARNED_KEY,
   STATE_KEY,
   packIndex,
+  packStorage,
   savedState,
   type Candidate,
   type ExtensionSettings,
@@ -26,7 +29,14 @@ function getStore(): Promise<PackStore> {
   if (!storePromise) {
     storePromise = init({
       module_or_path: chrome.runtime.getURL("transliterator_wasm_bg.wasm"),
-    }).then(() => new PackStore());
+    }).then(async () => {
+      const store = new PackStore();
+      await loadBundled(store, await loadStoredPacks(store, packStorage));
+      lastState = await savedState();
+      store.setState(lastState);
+      store.rebuild();
+      return store;
+    });
     storePromise.catch((err) => {
       console.error("Failed to initialize WASM module:", err);
       storePromise = null;
@@ -38,10 +48,18 @@ function getStore(): Promise<PackStore> {
   return storePromise;
 }
 
-/** Lazy-load only the requested input method and its transitive `requires` closure. */
-async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
-  const [store, index] = await Promise.all([getStore(), packIndex()]);
-  const closure = resolvePackClosure(index, [inputMethodId]);
+/** Forget the store, so the next use loads the bundled and added packs again. */
+function packsChanged() {
+  storePromise = null;
+  loadedPacks.clear();
+  inflightPacks.clear();
+  lastState = null;
+}
+
+/** Load bundled packs `ids` with the bundled packs they need. Returns whether any was new. */
+async function loadBundled(store: PackStore, ids: string[]): Promise<boolean> {
+  const index = await packIndex();
+  const closure = resolvePackClosure(index, ids);
   let addedAny = false;
 
   await Promise.all(
@@ -53,7 +71,7 @@ async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
           const response = await fetch(chrome.runtime.getURL(`packs/${entry.file}`));
           if (!response.ok) throw new Error(`Pack fetch failed: ${entry.id}`);
           const bytes = new Uint8Array(await response.arrayBuffer());
-          store.addBundled(bytes, entry.removable);
+          store.addBundled(JSON.stringify(entry), bytes);
           loadedPacks.add(entry.id);
           addedAny = true;
         })();
@@ -63,13 +81,21 @@ async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
       await pending;
     })
   );
+  return addedAny;
+}
 
+/** Lazy-load only the requested input method and its transitive `requires` closure. */
+async function ensurePackLoaded(inputMethodId: string): Promise<PackStore> {
+  const store = await getStore();
+  const addedAny = await loadBundled(store, [inputMethodId]);
   const state = await savedState();
   if (addedAny || state !== lastState) {
     store.setState(state);
     store.rebuild();
     lastState = state;
   }
+  const info = JSON.parse(store.list()).find((p: { id: string }) => p.id === inputMethodId);
+  if (!info?.active) throw new Error(info?.problem ?? `Unavailable input method: ${inputMethodId}`);
   return store;
 }
 
@@ -81,8 +107,8 @@ function methodStyle(store: PackStore, id: string): InputStyle {
 }
 
 async function inputMethods() {
-  const [index, state] = await Promise.all([packIndex(), savedState()]);
-  return indexTypingInputMethods(index, state);
+  const [index, state, store] = await Promise.all([packIndex(), savedState(), getStore()]);
+  return [...indexTypingInputMethods(index, state), ...addedInputMethods(store)];
 }
 
 async function getSettings(): Promise<ExtensionSettings> {
@@ -183,7 +209,10 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
-  if (request.action === "inputMethods") {
+  if (request.action === "packsChanged") {
+    packsChanged();
+    sendResponse({ ok: true });
+  } else if (request.action === "inputMethods") {
     inputMethods()
       .then((methods) => sendResponse({ inputMethods: methods }))
       .catch((error) => sendResponse({ error: String(error) }));

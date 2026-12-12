@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch default packs from the static Unsigned Keyboard pack registry into a local
+"""Fetch default packs from the static Keyboard by Unsigned pack registry into a local
 UNSIGNED_PACK_SOURCES layout (default/ + extras/).
 
 Uses only the Python 3 standard library. Verifies exact byte size and SHA-256 of every

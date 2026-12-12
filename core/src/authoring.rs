@@ -295,7 +295,7 @@ mod tests {
 #[cfg(all(test, feature = "pack-sources"))]
 mod source_tests {
     use super::*;
-    use crate::testing::pack;
+    use crate::testing::{index_entry_json, pack};
     use crate::Engine;
 
     fn assamese_draft() -> Draft {
@@ -340,7 +340,8 @@ mod source_tests {
         assert_eq!(reopened.dictionary.as_ref().unwrap().words["নদ"], 10);
 
         let mut engine = Engine::new();
-        engine.add_bundled(pack("in.unsigned.layout.qwerty"), false).unwrap();
+        let qwerty = pack("in.unsigned.layout.qwerty");
+        engine.add_bundled_entry(&index_entry_json(&qwerty, false), qwerty).unwrap();
         let plan: serde_json::Value = serde_json::from_str(&engine.plan_import(&bytes).unwrap()).unwrap();
         assert_eq!(plan["packs"].as_array().unwrap().len(), 4);
         engine.import(&bytes, false).unwrap();

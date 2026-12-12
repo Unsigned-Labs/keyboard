@@ -2,7 +2,8 @@
 //! transliteration misses found in the 2026-11-29 feature-gap check, and what the default bundle
 //! must do without the optional share-alike packs.
 
-use transliterator::format::container::write_zip;
+use transliterator::format::container::{peek_manifest, write_zip};
+use transliterator::format::index::IndexEntry;
 use transliterator::format::{Manifest, MANIFEST};
 use transliterator::{PackManager, PackStore};
 
@@ -18,12 +19,20 @@ fn zip_dir(dir: &std::path::Path) -> Vec<u8> {
 
 /// Every default pack in `$UNSIGNED_PACK_SOURCES` through the same loader the apps use.
 fn bundled_store() -> PackStore {
+    store_with_extras(&[])
+}
+
+/// The default packs plus the named optional packs from `$UNSIGNED_PACK_SOURCES/extras`.
+fn store_with_extras(extras: &[&str]) -> PackStore {
     let root = transliterator::format::sources::default_packs().unwrap_or_else(|e| panic!("{e}"));
+    let extras_root = transliterator::format::sources::extra_packs().unwrap_or_else(|e| panic!("{e}"));
+    let mut dirs: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().map(|entry| entry.path()).collect();
+    dirs.extend(extras.iter().map(|id| extras_root.join(id)));
     let mut manager = PackManager::new();
-    for entry in std::fs::read_dir(&root).unwrap().flatten() {
-        if entry.path().join(MANIFEST).is_file() {
-            manager.add_bundled(zip_dir(&entry.path()), true).unwrap();
-        }
+    for dir in dirs.into_iter().filter(|dir| dir.join(MANIFEST).is_file()) {
+        let bytes = zip_dir(&dir);
+        let manifest = peek_manifest(&bytes).unwrap();
+        manager.add_bundled_entry(&IndexEntry::new(&manifest, format!("{}.zip", manifest.id), 0, String::new(), true), bytes);
     }
     manager.build_store()
 }
@@ -42,6 +51,27 @@ fn native_key_styles_use_the_bundled_next_word_pairs() {
         ("in.unsigned.input.hi.native", "के", vec!["लिए", "साथ", "बाद"]),
     ] {
         assert_eq!(store.next_words(method, previous, &[], 3), expected, "{method}");
+    }
+}
+
+#[test]
+fn native_key_styles_complete_the_word_being_typed() {
+    let store = store_with_extras(&[
+        "in.unsigned.input.syl.native",
+        "in.unsigned.layout.syl.native",
+        "in.unsigned.dictionary.syl",
+        "in.unsigned.input.ta.inscript",
+        "in.unsigned.layout.ta.inscript",
+        "in.unsigned.dictionary.ta",
+    ]);
+    for (method, typed, completion) in [
+        ("in.unsigned.input.hi.native", "नमस्", "नमस्ते"),
+        ("in.unsigned.input.syl.native", "ꠍꠤꠟ", "ꠍꠤꠟꠐꠤ"),
+        ("in.unsigned.input.ta.inscript", "நா", "நான்"),
+    ] {
+        let candidates: Vec<_> = store.candidates(method, typed, 8).into_iter().map(|c| c.text).collect();
+        assert_eq!(candidates.first().map(String::as_str), Some(typed), "{method}: Space keeps what was typed");
+        assert!(candidates.iter().any(|c| c == completion), "{method} {typed}: {candidates:?}");
     }
 }
 

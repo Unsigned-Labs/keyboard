@@ -1,12 +1,14 @@
 # Static pack registry (Cloudflare R2)
 
 The pack registry is **purely static files** hosted at `https://registry.keyboard.unsigned.in`
-(Cloudflare R2 or any static HTTPS host — no backend server required). No deployment or credential
-handling is performed by these build tools. Signing, publisher identity and distribution security
-policy are deferred. SHA-256/size checks detect corruption, **not authentic authorship**. Speech
-models (`speech_to_text`) and translation models (`translation`) are served as standard packs
-([voice.md](voice.md), [translate.md](translate.md)). GIF/sticker proxies, provider credentials,
-accounts, uploads, telemetry and a CMS are not implemented.
+(Cloudflare R2 or any static HTTPS host — no backend server required). It distributes installable
+Indian language packs (layouts, phonetic schemes, dictionaries, and input methods), optional themes
+and layouts, speech models (`speech_to_text`, [voice.md](voice.md)), and translation models
+(`translation`, [translate.md](translate.md)). On Android, the APK includes English out of the box
+and users select and install Indian language packs from this registry during onboarding or in
+Settings. `catalog.json` is signed via Nostr kind `30078` (BIP-340 Schnorr) and verified on-device
+(see [Signed Catalog](#signed-catalog-catalogjsonsig)); pack payloads are checked against size and
+SHA-256.
 
 ## Architecture
 
@@ -75,7 +77,18 @@ conflicting version selections, missing requirements, unsafe names/symlinks, unk
 bad hashes and malformed contents. It does not re-hash invalid input to make it valid.
 
 The index contains id, version, name, kind, languages, original dependency ranges, a pinned
-`install` closure, ZIP size/SHA-256, SPDX licence and original attribution. Source licences
+`install` closure, ZIP size/SHA-256, SPDX licence and original attribution. Clients build their
+pickers from these optional fields, each omitted when the manifest has none:
+
+| field | from the manifest | example |
+|---|---|---|
+| `description` | `description` | `"Type how it sounds in English letters. You get Hindi script."` |
+| `script` | `script` (ISO 15924) | `"Deva"` |
+| `input_method` | input-method packs: `layout`, `transliteration`, `dictionary`, `secondary_dictionaries`, `example` | `{"layout": "in.unsigned.layout.qwerty", "transliteration": "in.unsigned.transliteration.hi", "dictionary": "in.unsigned.dictionary.hi", "example": {"input": "namaste", "output": "नमस्ते"}}` |
+| `dictionary` | word lists that extend another: `{"extends": <id>}` | `{"extends": "in.unsigned.dictionary.hi.latin"}` |
+
+A typing style's word lists, scheme and layout are therefore named in the catalog itself, and an
+add-on word list says which list it adds to. `schema_version` is 1. Source licences
 are not replaced by the app's MIT licence. The pack sources' `default/` supplies bundled inventory;
 `extras/` supplies non-default optional themes/native layouts (including their redistribution notices).
 Adding them to this catalog does **not** add them to any default platform assets.
@@ -114,6 +127,10 @@ curl http://127.0.0.1:8765/v1/packs/in.unsigned.theme.plum
 curl 'http://127.0.0.1:8765/v1/updates/in.unsigned.theme.plum?version=1.0.0'
 curl -H 'Content-Type: application/json' -d '{"resources":[{"id":"in.unsigned.theme.plum","version":"1.0.0"},{"id":"org.example.unknown","version":"1.0.0"}]}' http://127.0.0.1:8765/v1/updates
 ```
+
+To try a local registry in the Android app, use `tools/local-registry.sh`
+([Test a local registry on a device or emulator](#test-a-local-registry-on-a-device-or-emulator)):
+it builds and serves the static catalog the app reads.
 
 ## HTTP contract
 
@@ -157,6 +174,12 @@ replacement. Enable/disable and protected-base policies remain in the existing p
 Removal uses the same core dependency rules. Removed bundled packs are restored in Language
 resources; downloading unchanged bytes is not a restore operation.
 
+The core decides from the catalog, as it does for Linux, the web app and the extension: the
+`Catalog` in `crates/resource-format` (through the JNI binding) picks the newest stable version,
+the install closure, the updates and how a language's packs are offered. The app splits the
+planned downloads into bundles of at most 32 MiB, streams model packs to their own storage and
+restores a removed bundled pack offline when the plan names its installed version.
+
 HTTP is **developer-only** and loopback-only. A Gradle property embeds the test origin only
 in the debug build. Release ignores it and uses the HTTPS default. No Intent, runtime
 preference or production cleartext bypass exists. The debug network-security exception
@@ -171,6 +194,8 @@ cd apps/android
 ./gradlew -PregistryTestUrl=http://127.0.0.1:8765 :app:assembleDebug
 ```
 
+That debug build reads the local registry's `catalog.json` without a signature (see
+[Test a local registry on a device or emulator](#test-a-local-registry-on-a-device-or-emulator)).
 The UI shows the actual origin. Use a disposable QA user, verify installed APK SHA-256 and
 selected IME, and restore prior APK/settings/user0 and remove the reverse mapping after QA.
 Do not contact the eventual public host to pretend local QA is a deployed service.
@@ -196,7 +221,7 @@ shared engine or IME service.
 cargo test --manifest-path crates/packtool/Cargo.toml
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tools.test_registry_catalog -v
 PYTHONDONTWRITEBYTECODE=1 .venv-registry/bin/python -m unittest discover -s registry -v
-cd apps/android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+cd apps/android && ./gradlew :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebug :app:lintDebug
 ```
 
 The catalog integration suite runs the actual Rust binary, standard source packs, malformed
@@ -232,3 +257,39 @@ cargo run --manifest-path crates/packtool/Cargo.toml -- \
 ```
 
 Then upload both `catalog.json` and `catalog.json.sig` to your R2 bucket.
+
+## Test a local registry on a device or emulator
+
+A debug build made with `-PregistryTestUrl=<origin>` reads that local registry: it fetches
+`/catalog.json` and the pack ZIPs, never `/catalog.json.sig`, and does no signature or
+anti-rollback check. Each pack ZIP is still checked against the size and SHA-256 in the catalog
+before it is installed. Onboarding shows `Local test registry <origin> · not verified (debug
+build)` and the Pack registry page shows `Local test registry: catalog not verified (debug
+build)`. Release builds always read `https://registry.keyboard.unsigned.in` and require the
+Unsigned Labs signature: `REGISTRY_TEST_URL` is set only in the debug build type and read only
+when `BuildConfig.DEBUG` is true (`registry/RegistrySource.kt`; `:app:testReleaseUnitTest` checks
+the release `BuildConfig`).
+
+`tools/local-registry.sh` builds the registry with a release `packtool` from
+`$UNSIGNED_PACK_SOURCES/default` and `/extras` into `~/.cache/unsigned-keyboard/local-registry`
+(`--out <dir>` to change), or copies `catalog.json` and `objects/` from `--from <registry-dir>`.
+It prints the build and install commands and serves the directory on `127.0.0.1:8765`
+(`--port <port>`; `--no-serve` stops after building). It needs python3, and cargo when building
+from pack sources.
+
+```sh
+UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources tools/local-registry.sh
+tools/local-registry.sh --from /path/to/keyboard-registry   # an already built registry
+```
+
+In a second terminal, with the emulator or USB device connected:
+
+```sh
+adb reverse tcp:8765 tcp:8765
+cd apps/android
+./gradlew -PregistryTestUrl=http://127.0.0.1:8765 :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Then use onboarding or Settings → Language resources → Pack registry. Afterwards: stop the
+server, run `adb reverse --remove tcp:8765`, and rebuild the debug APK without the property.

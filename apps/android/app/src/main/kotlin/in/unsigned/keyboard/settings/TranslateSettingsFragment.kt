@@ -40,7 +40,7 @@ class TranslateSettingsFragment : PreferenceFragmentCompat() {
             preferenceScreen.addPreference(row("No translation model installed", "Models are not included in the app. Download them from the pack registry (explicit opt-in)."))
         }
         for (model in models) {
-            val directions = model.sourceLanguages.flatMap { s -> model.targetLanguages.filter { it != s }.map { t -> translateDirectionLabel(s, t) } }
+            val directions = model.directions().map { translateDirectionLabel(it, model.isPreview(it)) }
             preferenceScreen.addPreference(row("${model.name} ${model.version}", "${directions.joinToString()}\n${model.license} · ${model.file.length() / (1024 * 1024)} MiB") {
                 MaterialAlertDialogBuilder(context).setTitle(model.name)
                     .setMessage("${model.id} ${model.version}\n${directions.joinToString("\n")}\nSHA-256: ${model.sha256}\n\nLicence: ${model.license}\n${model.attribution}")

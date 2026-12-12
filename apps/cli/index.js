@@ -22,6 +22,9 @@ const store = new PackStore();
 loadPacks(store, args.packs, (file, error) => {
   console.error(chalk.red(`Skipped ${file}: ${error.message}`));
 });
+for (const pack of JSON.parse(store.list()).filter((p) => p.problem)) {
+  console.error(chalk.red(`Can't use ${pack.name} (${pack.id}): ${pack.problem}`));
+}
 const languages = inputMethods(store).map((im) => ({ name: im.name, value: im.id }));
 
 // Clear screen
@@ -32,7 +35,7 @@ function clearScreen() {
 // Print header
 function printHeader() {
   console.log(chalk.bold.cyan('\n╔════════════════════════════════════════════════╗'));
-  console.log(chalk.bold.cyan('║') + chalk.bold.white('       Unsigned Keyboard CLI         ') + chalk.bold.cyan('║'));
+  console.log(chalk.bold.cyan('║') + chalk.bold.white('       Keyboard by Unsigned CLI         ') + chalk.bold.cyan('║'));
   console.log(chalk.bold.cyan('╚════════════════════════════════════════════════╝\n'));
 }
 
@@ -106,7 +109,7 @@ async function startTyping(selectedLang) {
     ]);
 
     if (action === 'exit') {
-      console.log(chalk.green('\n👋 Thanks for using Unsigned Keyboard!\n'));
+      console.log(chalk.green('\n👋 Thanks for using Keyboard by Unsigned!\n'));
       process.exit(0);
     } else if (action === 'change') {
       await selectLanguage();

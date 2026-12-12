@@ -1,7 +1,7 @@
 {
   "name": "@unsigned/keyboard-cli",
   "version": "1.0.0",
-  "description": "CLI tool for transliteration typing practice",
+  "description": "CLI tool for Indian-language transliteration and typing practice",
   "main": "index.js",
   "bin": {
     "unsigned-keyboard": "./index.js"
@@ -15,9 +15,9 @@
     "transliteration",
     "typing",
     "cli",
-    "hindi",
-    "assamese",
-    "bangla"
+    "indian-languages",
+    "indic",
+    "keyboard"
   ],
   "author": "Unsigned Labs",
   "license": "MIT",

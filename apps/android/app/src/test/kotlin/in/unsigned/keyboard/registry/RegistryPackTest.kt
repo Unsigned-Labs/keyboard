@@ -43,10 +43,7 @@ class RegistryPackTest {
         assertThrows(IllegalArgumentException::class.java) { RegistryPack.parse(metadata().put("kind", "speech_to_text").put("size", 223613544L)) }
     }
 
-    @Test fun local_semver_comparison_latest_stable_and_update_checks() {
-        assertTrue(RegistryPack.compareSemver("1.10.0", "1.9.0") > 0)
-        assertTrue(RegistryPack.compareSemver("1.0.0", "1.0.0-rc.1") > 0)
-        assertEquals(0, RegistryPack.compareSemver("1.0.0+build1", "1.0.0+build2"))
+    @Test fun the_core_offers_the_newest_stable_version_and_reports_updates() {
         val catalogJson = JSONObject()
             .put("schema_version", 1)
             .put("packs", JSONArray(listOf(
@@ -55,27 +52,25 @@ class RegistryPackTest {
                 metadata("org.example.theme", "2.0.0-alpha.1"),
                 metadata("org.example.other", "1.0.0")
             ))).toString()
-        val all = RegistryPack.parseCatalog(catalogJson)
-        val latest = RegistryPack.latestStable(all)
-        assertEquals(listOf("org.example.other" to "1.0.0", "org.example.theme" to "1.10.0"), latest.map { it.id to it.version })
+        val catalog = RegistryCatalog.parse(catalogJson)
+        assertEquals(listOf("org.example.other" to "1.0.0", "org.example.theme" to "1.10.0"), catalog.latest.map { it.id to it.version })
 
-        val updates = RegistryPack.checkUpdates(
+        val updates = catalog.updates(
             listOf(
-                "org.example.theme" to "1.9.0",
-                "org.example.other" to "1.0.0",
-                "org.example.other" to "2.0.0",
-                "org.example.missing" to "1.0.0"
-            ),
-            all
+                RegistryCatalog.Installed("org.example.theme", "1.9.0"),
+                RegistryCatalog.Installed("org.example.other", "1.0.0"),
+                RegistryCatalog.Installed("org.example.missing", "1.0.0"),
+            )
         )
-        assertEquals(
-            listOf(
-                RegistryPack.UpdateStatus.UPDATE_AVAILABLE,
-                RegistryPack.UpdateStatus.CURRENT,
-                RegistryPack.UpdateStatus.NEWER_INSTALLED,
-                RegistryPack.UpdateStatus.NOT_FOUND
-            ),
-            updates.map { it.status }
-        )
+        assertEquals(listOf(RegistryCatalog.Update("org.example.theme", "1.9.0", "1.10.0")), updates)
+        assertEquals(listOf("org.example.theme" to "1.10.0"), catalog.installPlan(listOf("org.example.theme"), emptyList()).map { it.id to it.version })
+    }
+
+    @Test fun the_core_refuses_an_invalid_catalog() {
+        val duplicate = JSONObject().put("schema_version", 1)
+            .put("packs", JSONArray(listOf(metadata(), metadata()))).toString()
+        assertThrows(IllegalArgumentException::class.java) { RegistryCatalog.parse(duplicate) }
+        val future = JSONObject().put("schema_version", 2).put("packs", JSONArray(listOf(metadata()))).toString()
+        assertThrows(IllegalArgumentException::class.java) { RegistryCatalog.parse(future) }
     }
 }

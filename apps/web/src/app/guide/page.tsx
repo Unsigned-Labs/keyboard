@@ -2,8 +2,8 @@ import Link from "next/link";
 
 const styles = [
   { id: "phonetic", title: "Phonetic", platform: "Web, Extension, Linux, and Android" },
-  { id: "native", title: "Native", platform: "Android" },
-  { id: "latin", title: "Latin", platform: "Web, Extension, Linux, and Android" },
+  { id: "native", title: "Letters", platform: "Android" },
+  { id: "latin", title: "English letters", platform: "Web, Extension, Linux, and Android" },
 ] as const;
 
 const languages = [
@@ -22,7 +22,7 @@ const languages = [
     latinExample: "bhaxa",
   },
   {
-    id: "bangla", name: "Bangla", tag: "bn", nativeName: "বাংলা",
+    id: "bangla", name: "Bengali", tag: "bn", nativeName: "বাংলা",
     phonetic: <>
       Type <code>bangla</code> for <span lang="bn" className="native-text">বাংলা</span> or <code>ami</code> for{" "}
       <span lang="bn" className="native-text">আমি</span>.
@@ -54,13 +54,14 @@ export default function TypingGuide() {
     <article className="site-width site-page leading-relaxed">
       <h1 className="site-title">Typing Guide</h1>
       <p className="mt-4">
-        Phonetic input turns Latin keystrokes into Assamese, Bangla, or Hindi script. Native input puts
-        the script on the keys. Latin input keeps your Latin letters with Romanized suggestions and next-word prediction.
+        Phonetic styles turn English letters into Indian scripts. Letters styles put
+        the script directly on the keys. English letters styles keep English letters with Romanized suggestions and next-word prediction.
       </p>
       <p className="mt-3">
-        The browser demo, browser extension, and Linux IBus engine support phonetic, Romanized Latin, and English styles
-        with optional autocorrect, next-word predictions, and private on-device learning. The Android app adds native layouts,
-        swipe typing, offline voice input, and offline translation.
+        Every app includes English and adds Indian languages from the signed pack registry: the browser demo and extension under
+        <strong> Languages</strong>, the Linux engine (Fcitx5 and IBus) with <code>unsigned-keyboard registry install</code>, and the
+        Android app during onboarding or in Settings. All of them type with optional autocorrect, next-word predictions and private
+        on-device learning; Android adds swipe typing, offline voice input and offline translation.
       </p>
 
       <nav aria-labelledby="contents" className="my-7 border-y py-4 text-sm">
@@ -86,7 +87,9 @@ export default function TypingGuide() {
       <section>
         <h2 className="site-heading">Switch typing styles</h2>
         <p className="mt-2">
-          In the browser demo, choose a language and style from the <strong>Language</strong> menu. On Android, tap the globe key
+          In the browser demo, add languages under <strong>Languages</strong>, then choose a style from the <strong>Language</strong> menu.
+          On Android, install Indian language
+          packs during onboarding or in <strong>Settings → Packs</strong>, then tap the globe key
           (it shows the current style’s label) to cycle through enabled styles, or hold it to pick one.
           Choose which styles appear in <strong>Settings → Languages</strong>.
         </p>
@@ -94,6 +97,9 @@ export default function TypingGuide() {
           <Link href="/try" prefetch={false} className="site-link inline-flex min-h-8 items-center">Try in browser</Link>
           <Link href="/studio" prefetch={false} className="site-link inline-flex min-h-8 items-center">Pack Studio</Link>
           <Link href="/download/android" prefetch={false} className="site-link inline-flex min-h-8 items-center">Android setup instructions</Link>
+        </p>
+        <p className="mt-4 text-sm text-muted-foreground">
+          The examples below show phonetic, native and Romanized Latin typing in Assamese, Bengali and Hindi once they are added, and English; every Indian language follows the same styles.
         </p>
       </section>
 

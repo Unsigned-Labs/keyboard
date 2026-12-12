@@ -8,7 +8,8 @@ object Engine {
 
     external fun validateRestore(packs: Array<ByteArray>, state: String): String
     external fun reset()
-    external fun addBundled(bytes: ByteArray, removable: Boolean): String
+    /** [entry] is the pack's index.json entry; a pack file that can't be read is listed with its problem. */
+    external fun addBundled(entry: String, bytes: ByteArray): String
     external fun addImported(bytes: ByteArray): String
     external fun setState(json: String)
     external fun state(): String
@@ -42,6 +43,13 @@ object Engine {
     external fun listPacks(): String
 
     external fun packJson(id: String): String?
+
+    /** Registry catalog (`catalog.json`) decisions; ids and `{id, version}` lists are JSON arrays. */
+    external fun catalogLatest(catalog: String): String
+    external fun catalogInstallPlan(catalog: String, ids: String, installed: String): String
+    external fun catalogUpdates(catalog: String, installed: String): String
+    external fun catalogLanguageSetup(catalog: String, codes: String, installed: String): String
+    external fun languageSetupChoice(setup: String, chosen: String, moreWords: Boolean): String
 
 
     external fun transliterate(transliterationId: String, input: String): String

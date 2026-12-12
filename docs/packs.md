@@ -16,6 +16,7 @@ A pack is a **ZIP with `pack.json` and data files**. The same Rust loader valida
 | `input_method` | manifest only | A typing style combining a layout, optional transliteration and dictionary |
 | `kaomoji` | `kaomoji.json` | Categories of kaomoji |
 | `speech_to_text` | `model.bin` | whisper.cpp GGML speech model, stored uncompressed; see [voice.md](voice.md) |
+| `translation` | `model.bin`, `config.json`, `source_vocabulary.json`, `target_vocabulary.json`, `source.spm`, `target.spm` | CTranslate2 model directory and SentencePiece models, stored uncompressed; see [translate.md](translate.md) |
 
 UI labels, translations of settings, rendering and typing behaviour belong in platform code. Content belongs in packs. Speech models are packs too, but up to 192 MiB, stream-verified on disk and kept out of the typing pack store ([voice.md](voice.md)).
 
@@ -30,6 +31,7 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
   "kind": "input_method",
   "version": "1.0.0",
   "name": "English",
+  "description": "English with word suggestions and autocorrect.",
   "language": "en",
   "script": "Latn",
   "license": "MIT",
@@ -46,7 +48,8 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
     "dictionary": "in.unsigned.dictionary.en",
     "capitalized_words": ["I"],
     "full_stop": ".",
-    "autospace_after": [".", ",", "?", "!", ":", ";"]
+    "autospace_after": [".", ",", "?", "!", ":", ";"],
+    "example": {"output": "hello, how are you?"}
   }
 }
 ```
@@ -58,6 +61,32 @@ Example manifest-only English input method (use your own reverse-DNS IDs for pub
 - `engine.abi`: currently 1 for implemented kinds. Unsupported ABIs/kinds are refused.
 - `files`: each payload's `path`, lowercase SHA-256 and byte `size`. `packtool hash` refreshes existing entries. Every referenced payload must be listed; paths must be relative, without `..`, absolute paths or backslashes.
 - `name` is a display string, not a map. Unknown manifest fields are rejected.
+- `description` (optional, any kind): one plain sentence saying what the pack does for the person using it, such as "Type how it sounds in English letters. You get Hindi script." or "Adds words from Hindi Wikipedia to word suggestions." 1–200 characters, one line, no surrounding spaces. Apps show it in pack lists and the registry catalog carries it.
+- `translation` (translation packs only): `format` (`ctranslate2`), `preprocessing` (`indictrans2`), `source_languages` and `target_languages` (1–50 unique bare BCP 47 language subtags each; every source/target pair of different languages is offered). Optional `preview_directions`, such as `[{"source": "en", "target": "as"}]`, lists offered directions published as a preview (measured clearly weaker, awaiting review): apps keep them available, label them "(preview)" and open on another direction when one exists. Each must be a direction the pack offers, listed once. See [translate.md](translate.md).
+- `input_method.example` (optional): a short typing sample, `{"input", "output"}`, each 1–64 characters on one line. A style with a `transliteration` gives the Latin `input` the way people naturally write it, in plain lowercase letters (`namaskar`, `pranam`), and the `output` the keyboard commits when each word is ended with Space: the top word suggestion, ranked with the style's own word list (`dictionary`). `packtool check` and `packtool registry` verify it with the engine's own ranking (`PackStore::convert`), with the style's word list among the packs checked, so the example shows exactly what typing it on the keyboard gives. A style without a transliteration gives only the `output` its keys produce; the checks accept letters of the manifest `script` (Unicode Script property), spaces, punctuation and joiners.
+- `name` of an `input_method` (and its `input_method.name`, the same text): see [Typing style names](#typing-style-names).
+
+### Typing style names
+
+Every typing style is named `<Language> · <Way>`, in English: apps show the language's own name next to it, so the style name says only how you type.
+
+- `<Language>` is the English language name, as in `tools/data/indian/languages.json` (`English` for English).
+- `<Way>` is one of these, so the same way of typing has the same name in every language:
+
+  | Way | You type with |
+  |---|---|
+  | Phonetic | English letters, and get the language's own script (the style has a `transliteration`) |
+  | Letters | the language's own letters on the keys |
+  | English letters | English letters, and the text stays in English letters (`script` `Latn`) |
+  | InScript | the Indian standard layout |
+  | Compact | the language's letters on bigger keys, fewer to a row |
+  | Probhat, Jatiyo, Unijoy | the Bengali layouts of those names |
+  | Traditional | the traditional Nepali layout |
+
+- A language written in more than one script adds the script after the way: `Kashmiri · Phonetic (Devanagari)`, `Manipuri · InScript (Bengali)`. English-letter styles name only the language: `Manipuri · English letters`.
+- The layout a style types with is named after it: `Hindi · InScript layout`. Language-neutral layouts (QWERTY, number pads) keep their plain names.
+
+Examples: `Hindi · Phonetic`, `Hindi · Letters`, `Hindi · English letters`, `Bengali · Jatiyo`, `Tamil · InScript`, `Sylheti · Letters`, `English · Letters`. The builders take names from `tools/style_names.py`, which holds the list of ways; `tools/sources_test_style_names.py` checks every style and layout in the pack sources against it. A new well-known layout name joins the list there and in this table.
 
 ## Where packs live
 
@@ -65,10 +94,10 @@ Pack sources are **not in this repository** (and models never are). They live in
 
 ```text
 <pack sources>/
-  default/            packs every app build bundles (was packs/ in this repo)
+  default/            base pack sources indexed by catalog.json (Android and Linux bundle English and core packs; Indian language packs are installable from the registry)
     catalog.json      which of them are unremovable; per platform the default method and excluded kinds
     in.unsigned.*/    one directory per pack id: pack.json + payload files
-  extras/             optional packs no default build includes (was extras/packs/)
+  extras/             optional packs (themes, additional native layouts, Wikipedia dictionaries) served via the registry
     in.unsigned.*/
 ```
 
@@ -81,6 +110,10 @@ export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
 Android (Gradle `copyPacks`), the web app (`scripts/copy-assets.mjs` in `pnpm dev`/`build`/`test`), the extension build, `apps/linux/build.sh`, the CLI's `npm run packs` and the N-API test all call `packtool build`, which bundles `$UNSIGNED_PACK_SOURCES/default` as its `catalog.json` says. The data generators (`tools/build-dictionary.py`, `build-english-dictionary.py`, `build-romanized-dictionary.py`, `build-emoji-data.py`, `build-optional-layouts.py`, `build-bangla-layouts.py`) write into the same directory. When the variable is unset, or the directory has no `default/catalog.json`, every one of them stops with the same message naming `UNSIGNED_PACK_SOURCES`. Android Studio needs the variable in its own environment (or start it from a shell that has it).
 
 Builds that cannot see a local directory (CI) use a reproducible archive of it: `tools/archive-pack-sources.sh <pack sources> <out.tar.gz>` prints its SHA-256; put the file at a URL of your choice and `tools/fetch-pack-sources.sh <url> <sha256> <dir>` downloads, verifies and unpacks it. The workflows read that URL and hash from the repository variables `UNSIGNED_PACK_SOURCES_URL` and `UNSIGNED_PACK_SOURCES_SHA256` (the Android workflow also takes them as inputs); without them they stop at "Fetch pack sources". No hosting location is configured yet.
+
+### Versions
+
+Every pack's version is recorded in one place, `tools/data/pack-versions.json` (`default` for packs not listed). The generators and `packfiles.update_pack` write it into each `pack.json` they produce, and hand-authored manifests carry it too; `sources_test_pack_versions.py` checks that every pack in the pack sources matches. When a pack's content changes after it was released in an app or published to a registry, raise its entry (a patch version for data fixes) together with the change, so installed copies are offered the update. `requires` ranges change only when a dependant needs the newer content (`^1.0.0` already accepts `1.0.1`). Translation and voice models keep their own versions in their `models.json`.
 
 ### Tests
 
@@ -144,7 +177,7 @@ The supplement cannot introduce a word, pair or flag: each count must be positiv
 
 ### Spelling variants (romanized word lists)
 
-A Latin word list for a language usually written in another script (romanized Assamese, Bangla, Hindi) has several accepted spellings per word: `kemon`/`kemun`, `accha`/`achha`, `khobor`/`khabar`. Optional manifest metadata `dictionary.spelling_key` says which spellings are the same word. There is no standard for this, so it is our own small format, written in the manifest:
+A Latin word list for an Indian language written in Latin letters (for example, romanized Assamese, Bengali, or Hindi) has several accepted spellings per word: `kemon`/`kemun`, `accha`/`achha`, `khobor`/`khabar`. Optional manifest metadata `dictionary.spelling_key` says which spellings are the same word. There is no standard for this, so it is our own small format, written in the manifest:
 
 ```json
 "dictionary": {
@@ -174,7 +207,7 @@ While both are in use (same language and script), the engine treats the extendin
 
 ### Secondary word lists
 
-People mix languages that share a script: English words in romanized Hindi chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.
+People mix languages that share a script, such as English words in romanized Indian-language chat. An input method may name such lists in `input_method.secondary_dictionaries` (at most 4; each also in `requires` with `optional: true`, same script as the method, any language). Their words are accepted as typed and never autocorrected, and they complete after the method's own words when the strip has room and the typed text is not a word of the method's own list. Next-word pairs and learning stay with the method's own language.
 
 ## Themes, emoji and other content
 
@@ -190,7 +223,7 @@ Transliteration schemes retain consonants, vowels, vowel marks, special characte
 - `loose`: more spellings for an output the scheme already has (any category, or a `special_combinations` output). Dictionary-ranked candidates read them in the output's own category at the same cost as a case or doubled-letter slip, so the scheme's own spelling wins between equally common words; the exact transliteration (no dictionary, or the typed reading) never uses them.
 - `optional_signs`: `special_char` outputs people leave out (the chandrabindu). A candidate reading may add one after a written vowel or vowel sign (not the inherent vowel) where a listed word has it, at half the cost of a slip, so `pao` finds পাওঁ when that spelling is clearly more common than পাও. Signs not listed here are only typed with their own spelling.
 
-A loose spelling is not loosened further (no case or doubled-letter slip on top), and a loose spelling of a vowel letter only stands for the letter (word start, after a vowel); after a consonant only the vowel signs' own loose spellings apply. The bundled Assamese, Bangla and Hindi schemes get both fields from `tools/build-scheme-spellings.py`: the plain-letter form of CLDR's transliteration of each output to Latin (pinned CLDR release, `tools/data/schemes/sources.json`; `ś` → `s`, `v` for व), plus the pronunciation spellings, left-out signs and exclusions in `tools/data/schemes/spellings.json`, each with its reason (`sh` for Bangla স, `kkh` for ক্ষ, no CLDR `a` for the inherent vowel).
+A loose spelling is not loosened further (no case or doubled-letter slip on top), and a loose spelling of a vowel letter only stands for the letter (word start, after a vowel); after a consonant only the vowel signs' own loose spellings apply. Phonetic transliteration schemes (such as Assamese, Bengali, and Hindi) get both fields from `tools/build-scheme-spellings.py`: the plain-letter form of CLDR's transliteration of each output to Latin (pinned CLDR release, `tools/data/schemes/sources.json`; `ś` → `s`, `v` for व), plus the pronunciation spellings, left-out signs and exclusions in `tools/data/schemes/spellings.json`, each with its reason (`sh` for Bengali স, `kkh` for ক্ষ, no CLDR `a` for the inherent vowel).
 
 The shared offline [swipe decoder](swipe.md) also derives bounded Latin readings from these same installed schemes and dictionaries; authors do not maintain separate gesture dictionaries or hardcoded word paths. Kaomoji categories have stable IDs and item arrays. Consult the bundled packs and `crates/resource-format` tests for the supported schema.
 
@@ -210,9 +243,9 @@ Optional authored themes live in the pack sources' `extras/`, outside every defa
 
 ### Optional native touch layouts
 
-The pack sources' `extras/` also contains separately importable Assamese/Bangla/Hindi InScript and Bangla Probhat touch adaptations of pinned, LGPL-2.1-or-later m17n source maps, each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. [native-layouts.md](native-layouts.md) specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
+The pack sources' `extras/` directory also contains separately importable optional native touch layouts — including Assamese, Bengali, and Hindi InScript and Bengali Probhat adaptations of pinned, LGPL-2.1-or-later m17n source maps — each with its matching input-method pack. Sources, full licence and adaptation notes are hashed payloads in each layout ZIP; the app's MIT licence does not relicense them. [native-layouts.md](native-layouts.md) specifies positional/Shift/AltGr behaviour and the deliberate desktop-to-touch differences. Original MIT Hindi compact uses an explicitly specified eight-column arrangement, not a claimed standard; its own `PROVENANCE.md` lists every row. Each of these methods suggests from the word list its language's bundled native method names (`input_method.dictionary`, required as optional), so InScript, Probhat, Jatiyo, Unijoy and Compact get the same word suggestions as Letters. None enter default catalogs or default builds. Import each layout together with its method in an outer ZIP.
 
-Modern Bangla Jatiyo and Unijoy are separate optional layout+method pairs in `extras/`. [bangla-deadkeys.md](bangla-deadkeys.md) supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
+Modern Bengali Jatiyo and Unijoy are separate optional layout+method pairs in `extras/`. [bangla-deadkeys.md](bangla-deadkeys.md) supersedes the historical runtime-blocker section in the original five-layout conversion notes: exact pinned LGPL-2.1-or-later m17n sources, full licences, complete dead-key replacements, non-dead AltGr virama, nil-state fallbacks, touch differences and `tools/build-bangla-layouts.py` regeneration are included. No obsolete Jatiyo draft or proprietary map is substituted. `Engine::direct_edit`, JNI `directEdit`, and WASM/Node `PackStore.directEdit` expose identical UTF-16 suffix edits plus opaque, caller-owned context. Reset context on caret/selection/editor/style change, Space/Enter, paste/panels and failed writes; never persist it. Android uses the shared runtime for native typing and internal search; the existing Linux phonetic-only IBus UI is not expanded. Binding/runtime parity does not assert native-browser typing verification.
 
 ## Android hardware input and subtypes
 
@@ -233,6 +266,8 @@ strict validation limits, replacement semantics and rollback/startup recovery.
 ## Installed state and removal
 
 The core distinguishes bundled/imported origin, enabled/disabled, removed, active and dependency problems. Disabled packs stay on disk but do not participate. Removing a bundled language pack records its ID so it can be restored; removing an imported override reveals a bundled copy when applicable. Removing a required dependency is refused. Disabling it requires a UI warning that dependent styles may become unavailable. Optional dictionaries can be removed without removing their typing styles. Unremovable QWERTY, symbols/editor pads, light/dark themes, emoji catalogue and CLDR digits cannot be disabled or removed.
+
+Every app loads its bundled packs the same way: it reads the platform's `index.json` from `packtool build` and hands each pack file to the core together with its index entry (`add_bundled_entry` in Rust, `addBundled(entry, bytes)` in the Android, wasm and Node bindings). A file the core can't read (damaged, or written for a newer pack format) is listed from its entry as inactive with its problem, and the other packs still load. Pack lists show that problem: Android settings, `ibus-engine-unsigned packs list` and the Linux settings app, and the CLI at start; the web app and the extension report it when that input method is chosen.
 
 Android stores pack ZIPs and `state.json` under app-private `files/packs`. Linux installs bundled files under `/usr/share/unsigned-keyboard/packs`; user ZIPs are under `$XDG_DATA_HOME/unsigned-keyboard/packs` (default `~/.local/share/...`) and state is in the parent directory. `UNSIGNED_KEYBOARD_PACKS` overrides Linux bundled search directories. The CLI also accepts explicit pack directories. Web/extension retain disabled/removed state in local storage; their import UI is deferred.
 

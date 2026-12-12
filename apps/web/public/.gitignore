@@ -2,6 +2,8 @@
 transliterator_wasm*
 # Built by packtool from $UNSIGNED_PACK_SOURCES during build
 packs/
+# Generated from tools/data/indian/languages.json during build
+languages.json
 # Downloads copied from the other apps' build outputs during build (scripts/copy-assets.mjs)
 unsigned-keyboard.apk
 extension-chrome.zip

@@ -16,6 +16,7 @@ fn manifest(kind: ResourceKind) -> Manifest {
         kind,
         version: "1.0.0".into(),
         name: "Test".into(),
+        description: None,
         language: None,
         script: None,
         license: "MIT".into(),
@@ -226,6 +227,7 @@ fn input_methods_list_their_parts_as_requirements() {
         capitalized_words: vec![],
         full_stop: Some("।".into()),
         autospace_after: None,
+        example: None,
     });
     let requirement = |id: &str, optional| Requirement { id: id.into(), version: "^1.0.0".into(), optional };
     m.requires = vec![requirement("in.unsigned.layout.qwerty", false), requirement("in.unsigned.transliteration.as", false)];
@@ -254,6 +256,7 @@ fn secondary_word_lists_are_optional_requirements_listed_once() {
         capitalized_words: vec![],
         full_stop: None,
         autospace_after: None,
+        example: None,
     });
     m.requires = vec![requirement("org.example.layout.letters", false), requirement("org.example.dictionary.roman", true)];
     assert!(m.validate().unwrap_err().to_string().contains("org.example.dictionary.latin must also be listed"));
@@ -267,6 +270,55 @@ fn secondary_word_lists_are_optional_requirements_listed_once() {
     let method = m.input_method.as_mut().unwrap();
     method.secondary_dictionaries.push("org.example.dictionary.roman".into());
     assert_eq!(m.validate().unwrap_err().to_string(), "input_method.secondary_dictionaries[1]: lists a word list twice");
+}
+
+#[test]
+fn descriptions_are_one_short_line() {
+    assert_eq!(check(|m| m.description = Some("Bengali letters right on the keys.".into())), "");
+    for bad in ["", " Leading space.", "Two\nlines.", &"x".repeat(201)] {
+        assert!(check(|m| m.description = Some(bad.into())).starts_with("description:"), "{bad:?}");
+    }
+    assert_eq!(check(|m| m.description = Some("x".repeat(200))), "");
+}
+
+#[test]
+fn examples_show_the_input_only_for_transliterating_styles() {
+    let requirement = |id: &str, optional| Requirement { id: id.into(), version: "^1.0.0".into(), optional };
+    let mut m = manifest(ResourceKind::InputMethod);
+    m.language = Some("hi".into());
+    m.script = Some("Deva".into());
+    m.requires = vec![requirement("org.example.layout.letters", false), requirement("org.example.transliteration.hi", false)];
+    m.input_method = Some(InputMethod {
+        name: "Hindi".into(),
+        short_label: None,
+        layout: "org.example.layout.letters".into(),
+        transliteration: Some("org.example.transliteration.hi".into()),
+        dictionary: None,
+        secondary_dictionaries: vec![],
+        capitalized_words: vec![],
+        full_stop: None,
+        autospace_after: None,
+        example: Some(Example { input: Some("namaste".into()), output: "नमस्ते".into() }),
+    });
+    m.validate().unwrap();
+    let method = m.input_method.as_mut().unwrap();
+    method.example = Some(Example { input: None, output: "नमस्ते".into() });
+    assert!(m.validate().unwrap_err().to_string().starts_with("input_method.example.input: a style with a transliteration"));
+    let method = m.input_method.as_mut().unwrap();
+    method.example = Some(Example { input: Some("x".repeat(65)), output: "नमस्ते".into() });
+    assert!(m.validate().unwrap_err().to_string().contains("1 to 64 characters"));
+    let method = m.input_method.as_mut().unwrap();
+    method.transliteration = None;
+    m.requires.pop();
+    method.example = Some(Example { input: Some("namaste".into()), output: "नमस्ते".into() });
+    assert!(m.validate().unwrap_err().to_string().contains("belongs to styles with a transliteration only"));
+    m.input_method.as_mut().unwrap().example = Some(Example { input: None, output: "नमस्ते".into() });
+    m.validate().unwrap();
+    m.input_method.as_mut().unwrap().example = Some(Example { input: None, output: String::new() });
+    assert!(m.validate().unwrap_err().to_string().starts_with("input_method.example.output"));
+    let json = serde_json::to_value(&m.input_method).unwrap();
+    assert!(serde_json::from_value::<InputMethod>(serde_json::json!({"name": "x", "layout": "a.b", "example": {"output": "y", "extra": 1}})).is_err());
+    assert_eq!(json["example"], serde_json::json!({"output": ""}));
 }
 
 #[test]
@@ -409,6 +461,7 @@ fn translation_manifest(files: &[(String, Vec<u8>)], targets: &[&str]) -> Manife
         preprocessing: "indictrans2".into(),
         source_languages: vec!["en".into()],
         target_languages: targets.iter().map(|s| s.to_string()).collect(),
+        preview_directions: Vec::new(),
     });
     m.files = files.iter().map(|(path, data)| PackFile { path: path.clone(), sha256: container::sha256_hex(data), size: data.len() as u64 }).collect();
     m
@@ -426,7 +479,8 @@ fn translation_zip(m: &Manifest, files: &[(String, Vec<u8>)], stored: &[&str], e
 #[test]
 fn translation_packs_are_verified_in_place_and_locate_every_engine_file() {
     let files = translation_files(&[]);
-    let m = translation_manifest(&files, &["hi", "as"]);
+    let mut m = translation_manifest(&files, &["hi", "as"]);
+    m.translation.as_mut().unwrap().preview_directions = vec![TranslationDirection { source: "en".into(), target: "as".into() }];
     let bytes = translation_zip(&m, &files, &translation::ENGINE_FILES, None);
     let pack = translation::open_translation_pack(std::io::Cursor::new(&bytes)).unwrap();
     for (name, data) in files.iter().filter(|(n, _)| n != "LICENSE") {
@@ -436,6 +490,7 @@ fn translation_packs_are_verified_in_place_and_locate_every_engine_file() {
     assert_eq!(pack.regions.len(), 6);
     assert_eq!(pack.header, Ct2Header { binary_version: 6, spec: "TransformerSpec".into() });
     assert_eq!(pack.sha256, container::sha256_hex(&bytes));
+    assert_eq!(pack.manifest.translation.as_ref(), m.translation.as_ref(), "the preview directions survive the round trip");
     assert_eq!(pack.manifest.translation.unwrap().directions(), vec![("en".to_string(), "hi".to_string()), ("en".to_string(), "as".to_string())]);
     // The ordinary loader accepts small translation packs too, keeping only the header.
     assert!(matches!(Pack::from_zip(&bytes).unwrap().payload, Payload::Translation(h) if h.binary_version == 6));
@@ -492,6 +547,12 @@ fn translation_manifests_need_supported_bare_languages_a_direction_and_their_sec
     assert_eq!(check(&|m| m.translation.as_mut().unwrap().format = "onnx".into()), "translation.format: must be \"ctranslate2\"");
     assert_eq!(check(&|m| m.translation.as_mut().unwrap().preprocessing = "marian".into()), "translation.preprocessing: must be \"indictrans2\"");
     assert!(check(&|m| m.translation = None).starts_with("translation: the translation section belongs to Translation packs only"));
+    let preview = |source: &str, target: &str| TranslationDirection { source: source.into(), target: target.into() };
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().preview_directions = vec![preview("en", "hi")]), "");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().preview_directions = vec![preview("hi", "en")]),
+        "translation.preview_directions[0]: must be a direction this pack offers (its source and target languages)");
+    assert_eq!(check(&|m| m.translation.as_mut().unwrap().preview_directions = vec![preview("en", "hi"), preview("en", "hi")]),
+        "translation.preview_directions[1]: is listed twice");
     assert_eq!(check(&|m| { m.language = Some("hi".into()); m.script = Some("Deva".into()); }),
         "language: translation packs list languages in the translation section");
 }

@@ -1,4 +1,4 @@
-# Optional modern Bangla Jatiyo and Unijoy touch packs
+# Optional modern Bengali Jatiyo and Unijoy touch packs
 
 These two layouts and their matching input methods live only in `extras/packs`, never
 in any default catalog/assets. Import each layout+method together as an ordinary

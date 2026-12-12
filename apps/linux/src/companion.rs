@@ -6,41 +6,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use transliterator::format::registry_sig::{
     sha256_hex, verify_catalog_signature, UNSIGNED_REGISTRY_PUBKEY,
 };
+use transliterator::format::catalog::Catalog;
+use transliterator::format::container::write_zip;
 use transliterator::format::{speech, translation};
-use transliterator::Engine;
+use transliterator::{Engine, ResourceKind};
 
 pub const DEFAULT_REGISTRY_BASE: &str = "https://registry.keyboard.unsigned.in";
-
-#[derive(Debug, Deserialize)]
-struct RegistryCatalog {
-    schema_version: u32,
-    packs: Vec<RegistryPackEntry>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct RegistryPackEntry {
-    id: String,
-    version: String,
-    kind: String,
-    name: String,
-    #[serde(default)]
-    languages: Vec<String>,
-    size: u64,
-    sha256: String,
-    license: String,
-    #[serde(default)]
-    install: Vec<InstallRef>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct InstallRef {
-    id: String,
-    version: String,
-}
 
 pub fn models_dir(user_root: &Path) -> PathBuf {
     user_root.join("models")
@@ -328,12 +303,12 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     if !env.has_fcitx5 && !env.has_ibus {
         let cmd = fcitx5_install_cmd(&distro_lc).to_string();
         next_steps.push("Install the system keyboard service (Fcitx5) using your system package manager.".into());
-        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Unsigned Keyboard.".into());
+        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Keyboard by Unsigned.".into());
         missing_packages_cmd = Some(cmd);
     } else if is_hyprland && !env.has_fcitx5 {
         let cmd = fcitx5_install_cmd(&distro_lc).to_string();
         next_steps.push("Install Fcitx5 using your system package manager (recommended for your desktop).".into());
-        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Unsigned Keyboard.".into());
+        next_steps.push("Then click 'Set Up Keyboard' to finish enabling Keyboard by Unsigned.".into());
         missing_packages_cmd = Some(cmd);
     } else if prefer_fcitx5 {
         let needs_fcitx_setup = !env.has_fcitx5_addon
@@ -342,7 +317,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
             || (!env.fcitx5_running && !env.ibus_running && (is_hyprland || is_wayland));
         if needs_fcitx_setup {
             can_auto_setup = true;
-            next_steps.push("Click 'Set Up Keyboard' to enable and start Unsigned Keyboard automatically.".into());
+            next_steps.push("Click 'Set Up Keyboard' to enable and start Keyboard by Unsigned automatically.".into());
         }
     } else if env.has_ibus || env.ibus_running {
         if !env.has_py_gi {
@@ -351,7 +326,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
             missing_packages_cmd = Some(cmd);
         } else if !env.has_ibus_component {
             can_auto_setup = true;
-            next_steps.push("Click 'Set Up Keyboard' to register Unsigned Keyboard with IBus automatically.".into());
+            next_steps.push("Click 'Set Up Keyboard' to register Keyboard by Unsigned with IBus automatically.".into());
         }
     }
 
@@ -375,7 +350,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     let (headline, summary) = if ready {
         (
             "Ready to type".to_string(),
-            "Unsigned Keyboard is enabled. Switch languages with Ctrl+Space (or Super+Space), or add your languages in Keyboard Settings.".to_string(),
+            "Keyboard by Unsigned is enabled. Switch languages with Ctrl+Space (or Super+Space), or add your languages in Keyboard Settings.".to_string(),
         )
     } else if has_conflict {
         (
@@ -390,7 +365,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     } else if can_auto_setup {
         (
             "Finish automatic setup".to_string(),
-            "Unsigned Keyboard can configure your desktop and start the keyboard service automatically.".to_string(),
+            "Keyboard by Unsigned can configure your desktop and start the keyboard service automatically.".to_string(),
         )
     } else {
         (
@@ -400,7 +375,7 @@ pub(crate) fn evaluate_doctor(env: &DoctorEnv, packs_count: usize, models_count:
     };
 
     let mut report = String::new();
-    report.push_str("Unsigned Keyboard · Linux Diagnostics\n");
+    report.push_str("Keyboard by Unsigned · Linux Diagnostics\n");
     report.push_str("-------------------------------------\n");
     report.push_str(&format!("Distro:            {}\n", env.distro));
     report.push_str(&format!("Desktop:           {} (session: {})\n", env.desktop, env.session));
@@ -555,7 +530,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
     }
 
     let conf = format!(
-        "[Addon]\nName=Unsigned Keyboard\nComment=Phonetic and Romanized Indian-language input method powered by Unsigned Keyboard\nCategory=InputMethod\nVersion={}\nLibrary=libunsigned-fcitx5\nType=SharedLibrary\nConfigurable=False\nOnDemand=False\n",
+        "[Addon]\nName=Keyboard by Unsigned\nComment=Phonetic and Romanized Indian-language input method powered by Keyboard by Unsigned\nCategory=InputMethod\nVersion={}\nLibrary=libunsigned-fcitx5\nType=SharedLibrary\nConfigurable=False\nOnDemand=False\n",
         env!("CARGO_PKG_VERSION")
     );
     let conf_path = addon_dir.join("unsigned.conf");
@@ -568,7 +543,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
         fs::create_dir_all(&env_dir).map_err(|e| format!("{}: {e}", env_dir.display()))?;
         let env_file = env_dir.join("unsigned-keyboard.conf");
         let env_content = format!(
-            "# Unsigned Keyboard user-local Fcitx5 addon search path (preserves system addons)\nFCITX_ADDON_DIRS={addon_dirs_val}\n"
+            "# Keyboard by Unsigned user-local Fcitx5 addon search path (preserves system addons)\nFCITX_ADDON_DIRS={addon_dirs_val}\n"
         );
         fs::write(&env_file, env_content).map_err(|e| format!("{}: {e}", env_file.display()))?;
         report.push_str(&format!("Configured Fcitx5 addon path: {}\n", env_file.display()));
@@ -581,7 +556,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
             if fs::create_dir_all(&hypr_dir).is_ok() {
                 let dropin = hypr_dir.join("unsigned-keyboard.conf");
                 let dropin_content = format!(
-                    "# Managed by Unsigned Keyboard — safe to delete if you uninstall\nexec-once = fcitx5 -d\nenv = QT_IM_MODULE,fcitx\nenv = XMODIFIERS,@im=fcitx\nenv = SDL_IM_MODULE,fcitx\nenv = FCITX_ADDON_DIRS,{addon_dirs_val}\n"
+                    "# Managed by Keyboard by Unsigned — safe to delete if you uninstall\nexec-once = fcitx5 -d\nenv = QT_IM_MODULE,fcitx\nenv = XMODIFIERS,@im=fcitx\nenv = SDL_IM_MODULE,fcitx\nenv = FCITX_ADDON_DIRS,{addon_dirs_val}\n"
                 );
                 if fs::write(&dropin, dropin_content).is_ok() {
                     report.push_str(&format!("Configured Hyprland autostart: {}\n", dropin.display()));
@@ -591,7 +566,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
                             if !updated.ends_with('\n') && !updated.is_empty() {
                                 updated.push('\n');
                             }
-                            updated.push_str("\n# Unsigned Keyboard\nsource = ~/.config/hypr/unsigned-keyboard.conf\n");
+                            updated.push_str("\n# Keyboard by Unsigned\nsource = ~/.config/hypr/unsigned-keyboard.conf\n");
                             if fs::write(&hypr_main, updated).is_ok() {
                                 report.push_str(&format!("Enabled in {}\n", hypr_main.display()));
                             }
@@ -623,7 +598,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
                 .stdout(Stdio::null())
                 .stderr(Stdio::null());
             if cmd.spawn().is_ok() {
-                report.push_str("Restarted Fcitx5 with Unsigned Keyboard addon path.\n");
+                report.push_str("Restarted Fcitx5 with Keyboard by Unsigned addon path.\n");
             }
         } else if command_exists("fcitx5-remote") {
             let _ = Command::new("fcitx5-remote").arg("-r").status();
@@ -640,7 +615,7 @@ fn configure_fcitx5(is_root: bool, wrapper_dir: &Path, user_root: &Path) -> Resu
             report.push_str("Started Fcitx5 keyboard service.\n");
         }
     }
-    report.push_str("Unsigned Keyboard is ready. Open Keyboard Settings to add Assamese, Bangla, or Hindi, and switch languages with Ctrl+Space.\n");
+    report.push_str("Keyboard by Unsigned is ready. Open Keyboard Settings to add your installed Unsigned languages, and switch languages with Ctrl+Space.\n");
     Ok(report)
 }
 
@@ -657,7 +632,7 @@ fn configure_ibus(is_root: bool, bin_path: &Path, wrapper_dir: &Path, user_root:
     fs::create_dir_all(&component_dir).map_err(|e| format!("{}: {e}", component_dir.display()))?;
     let py = wrapper_dir.join("ibus-engine-unsigned.py");
     let xml = format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<component>\n    <name>in.unsigned.IBus.Unsigned</name>\n    <description>Unsigned Keyboard Input Method Engine</description>\n    <exec>{} --ibus</exec>\n    <version>{}</version>\n    <author>Unsigned Labs</author>\n    <license>MIT</license>\n    <homepage>https://keyboard.unsigned.in</homepage>\n    <textdomain>ibus-unsigned</textdomain>\n    <engines exec=\"{} --ibus-xml\" />\n</component>\n",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<component>\n    <name>in.unsigned.IBus.Unsigned</name>\n    <description>Keyboard by Unsigned Input Method Engine</description>\n    <exec>{} --ibus</exec>\n    <version>{}</version>\n    <author>Unsigned Labs</author>\n    <license>MIT</license>\n    <homepage>https://keyboard.unsigned.in</homepage>\n    <textdomain>ibus-unsigned</textdomain>\n    <engines exec=\"{} --ibus-xml\" />\n</component>\n",
         py.display(),
         env!("CARGO_PKG_VERSION"),
         bin_path.display()
@@ -776,20 +751,28 @@ fn fetch_verified_catalog(
     origin: &str,
     expected_pubkey: &str,
     user_root: &Path,
-) -> Result<(RegistryCatalog, u64), String> {
+) -> Result<(Catalog, u64), String> {
     let base = origin.trim_end_matches('/');
     let catalog_bytes = curl_bytes(&format!("{base}/catalog.json"))?;
     let sig_bytes = curl_bytes(&format!("{base}/catalog.json.sig"))?;
     let sig_json = String::from_utf8(sig_bytes).map_err(|_| "catalog.json.sig is not UTF-8")?;
     let min_ts = read_min_verified_ts(user_root);
     let verified = verify_catalog_signature(&catalog_bytes, &sig_json, expected_pubkey, min_ts)?;
-    let catalog: RegistryCatalog =
-        serde_json::from_slice(&catalog_bytes).map_err(|e| format!("invalid catalog.json: {e}"))?;
-    if catalog.schema_version != 1 {
-        return Err(format!("unsupported catalog schema_version {}", catalog.schema_version));
-    }
+    let catalog = Catalog::parse(&catalog_bytes)?;
     write_min_verified_ts(user_root, verified.created_at);
     Ok((catalog, verified.created_at))
+}
+
+fn kind_name(kind: ResourceKind) -> String {
+    serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default()
+}
+
+/// Imports the downloaded packs as one set, so a way to type is checked together with the packs
+/// it needs, in any order. Returns the ids to save.
+fn import_together(engine: &mut Engine, packs: &[(String, Vec<u8>)]) -> Result<Vec<String>, String> {
+    let files: Vec<(String, Vec<u8>)> = packs.iter().map(|(id, bytes)| (format!("{id}.zip"), bytes.clone())).collect();
+    let set = write_zip(&files).map_err(|e| e.to_string())?;
+    Ok(serde_json::from_str(&engine.import(&set, true)?).unwrap())
 }
 
 pub fn registry_command(
@@ -827,12 +810,14 @@ pub fn registry_command(
     match positional.as_slice() {
         ["list"] => {
             let (catalog, created_at) = fetch_verified_catalog(&origin, &pubkey, user_root)?;
+            let latest = catalog.latest();
             let mut out = format!(
                 "Verified Nostr kind 30078 catalog (created_at={created_at}, packs={}):\n",
-                catalog.packs.len()
+                latest.len()
             );
-            for p in &catalog.packs {
-                if kind_filter.as_deref().is_some_and(|k| k != p.kind) {
+            for p in latest {
+                let kind = kind_name(p.kind);
+                if kind_filter.as_deref().is_some_and(|k| k != kind) {
                     continue;
                 }
                 let langs = if p.languages.is_empty() {
@@ -842,7 +827,7 @@ pub fn registry_command(
                 };
                 out.push_str(&format!(
                     "{}\t{}\t{}\t{}\t{}B\t{}\t{}\n",
-                    p.id, p.version, p.kind, langs, p.size, p.license, p.name
+                    p.id, p.version, kind, langs, p.size, p.license, p.name
                 ));
             }
             Ok(out)
@@ -850,15 +835,12 @@ pub fn registry_command(
         ["install", target_id] => {
             let (catalog, _) = fetch_verified_catalog(&origin, &pubkey, user_root)?;
             let pack = catalog
-                .packs
-                .iter()
-                .find(|p| p.id == *target_id)
+                .latest_of(target_id)
                 .ok_or_else(|| format!("pack '{target_id}' not found in verified catalog"))?;
 
             let base = origin.trim_end_matches('/');
-            let is_model = pack.kind == "speech_to_text" || pack.kind == "translation";
-            if is_model {
-                let target_dir = models_dir(user_root).join(&pack.kind);
+            if matches!(pack.kind, ResourceKind::SpeechToText | ResourceKind::Translation) {
+                let target_dir = models_dir(user_root).join(kind_name(pack.kind));
                 fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
                 let tmp = target_dir.join(format!("{}.part", pack.id));
                 let dest = target_dir.join(format!("{}.zip", pack.id));
@@ -875,7 +857,7 @@ pub fn registry_command(
                 }
                 // Validate model format with unsigned-resource-format before committing.
                 let f = fs::File::open(&tmp).map_err(|e| e.to_string())?;
-                if pack.kind == "speech_to_text" {
+                if pack.kind == ResourceKind::SpeechToText {
                     speech::open_speech_pack(f).map_err(|e| {
                         let _ = fs::remove_file(&tmp);
                         format!("invalid speech model pack: {e}")
@@ -889,7 +871,7 @@ pub fn registry_command(
                 fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
                 return Ok(format!(
                     "Installed verified {} model {} {} ({} bytes) -> {}\n",
-                    pack.kind,
+                    kind_name(pack.kind),
                     pack.id,
                     pack.version,
                     pack.size,
@@ -897,29 +879,23 @@ pub fn registry_command(
                 ));
             }
 
-            // Typing/layout/dictionary/theme pack: install all entries listed in `install` closure.
-            let to_fetch: Vec<&RegistryPackEntry> = if pack.install.is_empty() {
-                vec![pack]
-            } else {
-                pack.install
-                    .iter()
-                    .filter_map(|r| catalog.packs.iter().find(|p| p.id == r.id && p.version == r.version))
-                    .collect()
-            };
-            let packs_dir = user_root.join("packs");
-            fs::create_dir_all(&packs_dir).map_err(|e| e.to_string())?;
-            let mut installed_ids = Vec::new();
+            // Typing/layout/dictionary/theme pack: install it with every pack in its `install` closure.
+            let to_fetch = catalog.install_plan(&[target_id], &[])?;
+            let mut downloaded = Vec::new();
             for entry in to_fetch {
                 let bytes = curl_bytes(&format!("{base}/objects/{}.zip", entry.sha256))?;
                 if bytes.len() as u64 != entry.size || sha256_hex(&bytes) != entry.sha256 {
                     return Err(format!("integrity mismatch for {}", entry.id));
                 }
-                let ids: Vec<String> = serde_json::from_str(&engine.import(&bytes, true)?).unwrap();
-                for id in ids {
-                    if let Some(saved) = engine.imported_bytes(&id) {
-                        fs::write(packs_dir.join(format!("{id}.zip")), saved).map_err(|e| e.to_string())?;
-                        installed_ids.push(id);
-                    }
+                downloaded.push((entry.id.clone(), bytes));
+            }
+            let packs_dir = user_root.join("packs");
+            fs::create_dir_all(&packs_dir).map_err(|e| e.to_string())?;
+            let mut installed_ids = Vec::new();
+            for id in import_together(engine, &downloaded)? {
+                if let Some(saved) = engine.imported_bytes(&id) {
+                    fs::write(packs_dir.join(format!("{id}.zip")), saved).map_err(|e| e.to_string())?;
+                    installed_ids.push(id);
                 }
             }
             Ok(format!("Installed verified packs: {}\n", installed_ids.join(", ")))
@@ -1171,6 +1147,69 @@ mod tests {
         }
     }
 
+    fn fixture_pack(id: &str) -> (String, Vec<u8>) {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/packs").join(id);
+        let manifest = fs::read(dir.join("pack.json")).unwrap();
+        let listed: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+        let mut files = vec![("pack.json".to_string(), manifest)];
+        for file in listed["files"].as_array().into_iter().flatten() {
+            let path = file["path"].as_str().unwrap();
+            files.push((path.to_string(), fs::read(dir.join(path)).unwrap()));
+        }
+        (id.to_string(), write_zip(&files).unwrap())
+    }
+
+    #[test]
+    fn installs_a_way_to_type_before_the_packs_it_needs() {
+        let mut engine = Engine::new();
+        let packs: Vec<(String, Vec<u8>)> = [
+            "org.example.input.toy",
+            "org.example.dictionary.toy",
+            "org.example.layout.letters",
+            "org.example.transliteration.toy",
+        ]
+        .into_iter()
+        .map(fixture_pack)
+        .collect();
+        let mut ids = import_together(&mut engine, &packs).unwrap();
+        ids.sort();
+        assert_eq!(
+            ids,
+            [
+                "org.example.dictionary.toy",
+                "org.example.input.toy",
+                "org.example.layout.letters",
+                "org.example.transliteration.toy",
+            ]
+        );
+        assert!(engine.imported_bytes("org.example.input.toy").is_some());
+    }
+
+    #[test]
+    fn installs_the_newest_stable_version_with_its_closure() {
+        let entry = |id: &str, version: &str, install: &[(&str, &str)]| {
+            serde_json::json!({
+                "id": id, "version": version, "kind": "input_method", "name": id,
+                "size": 1, "sha256": "0".repeat(64), "license": "MIT",
+                "install": install.iter().map(|(i, v)| serde_json::json!({"id": i, "version": v})).collect::<Vec<_>>()
+            })
+        };
+        let raw = serde_json::json!({"schema_version": 1, "packs": [
+            entry("org.example.transliteration.toy", "1.0.0", &[("org.example.transliteration.toy", "1.0.0")]),
+            entry("org.example.transliteration.toy", "1.1.0", &[("org.example.transliteration.toy", "1.1.0")]),
+            entry("org.example.input.toy", "1.0.0", &[("org.example.input.toy", "1.0.0"), ("org.example.transliteration.toy", "1.0.0")]),
+            entry("org.example.input.toy", "1.1.0", &[("org.example.input.toy", "1.1.0"), ("org.example.transliteration.toy", "1.1.0")]),
+        ]});
+        let catalog = Catalog::parse(&serde_json::to_vec(&raw).unwrap()).unwrap();
+        let plan: Vec<_> = catalog
+            .install_plan(&["org.example.input.toy"], &[])
+            .unwrap()
+            .iter()
+            .map(|p| format!("{} {}", p.id, p.version))
+            .collect();
+        assert_eq!(plan, ["org.example.input.toy 1.1.0", "org.example.transliteration.toy 1.1.0"]);
+    }
+
     #[test]
     fn doctor_ready_when_fcitx5_configured_and_running() {
         let status = evaluate_doctor(&base_env(), 4, 0);
@@ -1180,7 +1219,7 @@ mod tests {
         assert!(status.missing_packages_cmd.is_none());
         assert!(status.next_steps.is_empty());
         assert_eq!(status.active_framework, "Fcitx5");
-        assert!(status.technical_report.contains("Unsigned Keyboard · Linux Diagnostics"));
+        assert!(status.technical_report.contains("Keyboard by Unsigned · Linux Diagnostics"));
         assert!(status.technical_report.contains("Active packs:      4"));
         assert_no_cli_or_jargon(&status);
     }

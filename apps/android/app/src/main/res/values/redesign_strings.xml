@@ -5,10 +5,10 @@
     <string name="ui_home_search_hint">Search settings, languages, packs</string>
     <string name="ui_status_ready_title">Ready to type</string>
     <string name="ui_status_ready_desc">On, and set as your default keyboard</string>
-    <string name="ui_status_enabled_title">Almost ready</string>
-    <string name="ui_status_enabled_desc">On, tap to switch your default keyboard</string>
+    <string name="ui_status_enabled_title">One step left</string>
+    <string name="ui_status_enabled_desc">Choose Keyboard by Unsigned as your default keyboard</string>
     <string name="ui_status_disabled_title">Set up keyboard</string>
-    <string name="ui_status_disabled_desc">Turn on Unsigned Keyboard in Android settings</string>
+    <string name="ui_status_disabled_desc">Turn on Keyboard by Unsigned in Android settings</string>
     <string name="ui_status_choose_cta">Choose keyboard</string>
     <string name="ui_status_enable_cta">Open Android settings</string>
     <string name="ui_try_it_label">Try it</string>
@@ -35,14 +35,20 @@
     <string name="ui_nav_backup">Backup &amp; about</string>
     <string name="ui_nav_backup_desc">Export, restore, version, notices</string>
 
-    <string name="ui_languages_subtitle">Tap a style to type in it now. Tick Globe key for the styles you want to switch between.</string>
+    <string name="ui_languages_subtitle">Tap a way to type to use it now. Tick Globe key for the ones you want to switch between.</string>
     <string name="ui_globe_key">Globe key</string>
-    <string name="ui_globe_key_aria">Show %1$s %2$s on the globe key</string>
+    <string name="ui_globe_key_aria">Show %1$s on the globe key</string>
     <string name="ui_globe_count">%1$d of %2$d on globe key</string>
-    <string name="ui_globe_last_style">Keep at least one style on the globe key</string>
-    <string name="ui_languages_footer">The globe key cycles through %1$d styles. With a physical keyboard, Shift + Space does the same.</string>
-    <string name="ui_add_language">Add a language</string>
-    <string name="ui_add_language_desc">Get packs for more languages and styles</string>
+    <plurals name="ui_home_languages_summary">
+        <item quantity="one">%1$s · %2$d way to type</item>
+        <item quantity="other">%1$s · %2$d ways to type</item>
+    </plurals>
+    <string name="ui_globe_last_style">Keep at least one way to type on the globe key</string>
+    <string name="ui_languages_more">More</string>
+    <plurals name="ui_languages_footer">
+        <item quantity="one">The globe key has %1$d way to type. With a physical keyboard, Shift + Space switches too.</item>
+        <item quantity="other">The globe key cycles through %1$d ways to type. With a physical keyboard, Shift + Space does the same.</item>
+    </plurals>
     <string name="ui_android_setup">Android keyboard setup</string>
     <string name="ui_android_setup_desc">Turn this keyboard on in Android</string>
 </resources>

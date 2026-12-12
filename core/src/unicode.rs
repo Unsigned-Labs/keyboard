@@ -31,6 +31,11 @@ pub fn is_closing(c: char) -> bool {
     group.contains(category(c)) || CodePointSetData::new::<QuotationMark>().contains(c)
 }
 
+/// General category P (punctuation).
+pub fn is_punctuation(c: char) -> bool {
+    GeneralCategoryGroup::Punctuation.contains(category(c))
+}
+
 /// General category M (combining marks).
 pub fn is_mark(c: char) -> bool {
     GeneralCategoryGroup::Mark.contains(category(c))
@@ -67,6 +72,7 @@ mod tests {
         }
         assert!(!is_opening(')') && !is_closing('('));
         assert!(is_mark('\u{09BC}') && is_mark('\u{0301}') && !is_mark('ক'));
+        assert!(is_punctuation('।') && is_punctuation(',') && is_punctuation('?') && !is_punctuation('ক') && !is_punctuation('1'));
         assert_eq!(script('ক'), script_from_code("Beng").unwrap());
         assert_eq!(script('क'), script_from_code("Deva").unwrap());
         assert_eq!(script_from_code("Bngl"), None);

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Unsigned Keyboard is MIT-licensed. Some bundled data comes from other projects under their own licences.
+Keyboard by Unsigned is MIT-licensed. Some bundled data comes from other projects under their own licences.
 
 Word lists, word pairs and transliteration schemes are packs, not compiled in: each pack carries
 its own `license`, `attribution` and `PROVENANCE.md`. Their

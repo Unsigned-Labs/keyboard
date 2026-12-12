@@ -39,7 +39,7 @@ public final class NativeLayoutSmoke {
         engine.reset();
         for (Object value : new JSONObject(Files.readString(bundles.resolve("index.json"))).getJSONArray("packs")) {
             JSONObject p = (JSONObject)value;
-            engine.addBundled(Files.readAllBytes(bundles.resolve(p.getString("file"))), p.getBoolean("removable"));
+            engine.addBundled(p.toString(), Files.readAllBytes(bundles.resolve(p.getString("file"))));
         }
         engine.rebuild();
         JSONArray cases = new JSONObject(Files.readString(casesFile)).getJSONArray("cases");

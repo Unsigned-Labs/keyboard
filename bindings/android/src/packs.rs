@@ -52,17 +52,19 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_reset(mut env: JNIEnv, _class
     });
 }
 
-/// Add a pack the APK ships (call rebuild after adding). Returns its info as JSON.
+/// Add a pack the APK ships with its index.json entry (call rebuild after adding). Returns its info
+/// as JSON; a pack file that can't be read is listed with its problem.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_addBundled(
     mut env: JNIEnv,
     _class: JClass,
+    entry: JString,
     pack: JByteArray,
-    removable: jboolean,
 ) -> jstring {
     jni_catch(&mut env, std::ptr::null_mut(), |env| {
+        let entry = string(env, &entry);
         let pack = bytes(env, &pack);
-        let result = write_state().engine.add_bundled(pack, removable != 0);
+        let result = write_state().engine.add_bundled_entry(&entry, pack);
         result_string(env, result)
     })
 }
@@ -245,7 +247,7 @@ pub extern "C" fn Java_in_unsigned_keyboard_Engine_importedBytes(
     })
 }
 
-/// A pack in use as JSON (info plus its projection), or null.
+/// An installed pack as JSON (manifest facts with `active`, plus its projection when in use), or null.
 #[no_mangle]
 pub extern "C" fn Java_in_unsigned_keyboard_Engine_packJson(
     mut env: JNIEnv,

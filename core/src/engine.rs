@@ -95,7 +95,7 @@ impl Engine {
         &self.store
     }
 
-    /// Whether `add_bundled`, `add_imported`, or `set_state` has mutated pack selection since the
+    /// Whether `add_bundled_entry`, `add_imported`, or `set_state` has mutated pack selection since the
     /// last [`Self::rebuild`].
     pub fn is_store_dirty(&self) -> bool {
         self.sync == StoreSync::Dirty
@@ -122,14 +122,23 @@ impl Engine {
         self.sync = StoreSync::Clean;
     }
 
-    pub fn add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<String, String> {
-        self.try_add_bundled(bytes, removable).map_err(Into::into)
+    /// Add a pack the app ships with its `index.json` entry (JSON). A pack file that can't be read is
+    /// listed with its problem instead of failing; only an unreadable entry is an error.
+    pub fn add_bundled_entry(&mut self, entry: &str, bytes: Vec<u8>) -> Result<String, String> {
+        self.try_add_bundled_entry(entry, bytes).map_err(Into::into)
     }
 
-    pub fn try_add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<String, EngineError> {
-        let info = self.manager.add_bundled(bytes, removable)?;
+    pub fn try_add_bundled_entry(&mut self, entry: &str, bytes: Vec<u8>) -> Result<String, EngineError> {
+        let entry: crate::format::index::IndexEntry =
+            serde_json::from_str(entry).map_err(|e| EngineError::InvalidJson(format!("index.json entry: {e}")))?;
+        try_to_json(&self.add_bundled_index_entry(&entry, bytes))
+    }
+
+    /// Typed variant of [`Self::add_bundled_entry`] for Rust apps that read `index.json` themselves.
+    pub fn add_bundled_index_entry(&mut self, entry: &crate::format::index::IndexEntry, bytes: Vec<u8>) -> crate::format::PackInfo {
+        let info = self.manager.add_bundled_entry(entry, bytes);
         self.sync = StoreSync::Dirty;
-        try_to_json(&info)
+        info
     }
 
     pub fn add_imported(&mut self, bytes: Vec<u8>) -> Result<String, String> {
@@ -169,6 +178,12 @@ impl Engine {
 
     pub fn dependents(&self, id: &str) -> String {
         to_json(&self.manager.dependents(id))
+    }
+
+    /// [`PackManager::removal_plan`] for a JSON array of pack ids.
+    pub fn removal_plan(&self, ids_json: &str) -> Result<String, String> {
+        let ids: Vec<String> = serde_json::from_str(ids_json).map_err(|e| e.to_string())?;
+        Ok(to_json(&self.manager.removal_plan(&ids)))
     }
 
     pub fn set_disabled(&mut self, id: &str, disabled: bool) -> Result<(), String> {
@@ -230,8 +245,12 @@ impl Engine {
         self.manager.imported_bytes(id).map(<[u8]>::to_vec)
     }
 
+    /// A pack as JSON: the loaded pack with its runtime projection, or for an installed pack that
+    /// is switched off or can't load, its manifest facts with `"active": false`.
     pub fn pack_json(&self, id: &str) -> Option<String> {
-        self.store.pack_json(id)
+        self.store.pack_json(id).or_else(|| {
+            self.manager.installed_manifest(id).map(|m| crate::store::manifest_facts(m, false).to_string())
+        })
     }
 
     pub fn layout(&self, id: &str) -> Option<String> {
@@ -277,13 +296,14 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{fixture, fixture_ids};
+    use crate::testing::{fixture, fixture_ids, index_entry_json};
 
     #[test]
     fn bindings_see_the_same_json_for_themes_removal_and_candidates() {
         let mut engine = Engine::new();
         for id in fixture_ids() {
-            engine.add_bundled(fixture(&id), id != "org.example.layout.letters").unwrap();
+            let bytes = fixture(&id);
+            engine.add_bundled_entry(&index_entry_json(&bytes, id != "org.example.layout.letters"), bytes).unwrap();
         }
         engine.set_state("").unwrap();
         engine.rebuild();
@@ -301,11 +321,75 @@ mod tests {
     }
 
     #[test]
+    fn bundled_entries_list_an_unreadable_file_and_refuse_only_an_unreadable_entry() {
+        let mut engine = Engine::new();
+        let entry = json!({
+            "id": "org.example.kaomoji", "kind": "kaomoji", "version": "1.0.0", "name": "Kaomoji (fixture)",
+            "file": "org.example.kaomoji.zip", "size": 9, "sha256": "", "removable": true
+        });
+        let info: serde_json::Value = serde_json::from_str(&engine.add_bundled_entry(&entry.to_string(), b"not a zip".to_vec()).unwrap()).unwrap();
+        assert_eq!(info["id"], "org.example.kaomoji");
+        assert!(engine.add_bundled_entry("{}", fixture("org.example.kaomoji")).unwrap_err().starts_with("index.json entry:"));
+        engine.rebuild();
+        let list: serde_json::Value = serde_json::from_str(&engine.list()).unwrap();
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["active"], false);
+        assert!(list[0]["problem"].as_str().unwrap().starts_with("not a pack file:"));
+        assert_eq!(engine.kaomoji(), "[]");
+    }
+
+    #[test]
+    fn pack_json_shows_manifest_facts_for_loaded_and_switched_off_packs() {
+        let mut engine = Engine::new();
+        for id in fixture_ids() {
+            let bytes = fixture(&id);
+            engine.add_bundled_entry(&index_entry_json(&bytes, id != "org.example.layout.letters"), bytes).unwrap();
+        }
+        engine.rebuild();
+        let read = |engine: &Engine, id: &str| -> serde_json::Value { serde_json::from_str(&engine.pack_json(id).unwrap()).unwrap() };
+        let toy = read(&engine, "org.example.input.toy");
+        assert_eq!(toy["active"], true);
+        assert_eq!(toy["script"], "Deva");
+        assert_eq!(toy["description"], "Type Latin letters and get toy Devanagari (fixture).");
+        assert_eq!(toy["input_method"]["example"], json!({"input": "kaman", "output": "कमन"}));
+        assert_eq!(toy["input_method"]["transliteration"], "org.example.transliteration.toy");
+        assert_eq!(toy["requires"][2], json!({"id": "org.example.dictionary.toy", "version": "^1.0.0", "optional": true}));
+        let dictionary = read(&engine, "org.example.dictionary.toy");
+        assert!(dictionary["dictionary"]["words"].as_u64().unwrap() > 0);
+        assert!(dictionary["dictionary"].get("extends").is_none());
+        let theme = read(&engine, "org.example.theme.dark");
+        assert!(theme["theme"]["colors"].is_object() && theme.get("description").is_none());
+
+        engine.set_disabled("org.example.input.toy", true).unwrap();
+        let off = read(&engine, "org.example.input.toy");
+        assert_eq!(off["active"], false);
+        assert_eq!(off["input_method"], toy["input_method"]);
+        assert_eq!((&off["description"], &off["requires"], &off["dependencies"]), (&toy["description"], &toy["requires"], &toy["dependencies"]));
+        let mut files = unsigned_resource_format::container::read_zip(&fixture("org.example.dictionary.toy")).unwrap();
+        let mut manifest: unsigned_resource_format::Manifest = serde_json::from_slice(&files.remove("pack.json").unwrap()).unwrap();
+        manifest.id = "org.example.dictionary.toy.extra".into();
+        manifest.requires = vec![unsigned_resource_format::Requirement { id: "org.example.dictionary.toy".into(), version: "^1.0.0".into(), optional: false }];
+        manifest.dictionary.as_mut().unwrap().extends = Some("org.example.dictionary.toy".into());
+        let payload = files.into_iter().collect();
+        engine.add_imported(unsigned_resource_format::container::build_pack(manifest, payload).unwrap().1).unwrap();
+        engine.rebuild();
+        let extra = read(&engine, "org.example.dictionary.toy.extra");
+        assert_eq!((&extra["active"], &extra["dictionary"]["extends"]), (&json!(true), &json!("org.example.dictionary.toy")));
+        assert!(extra["dictionary"]["words"].as_u64().unwrap() > 0);
+        engine.set_disabled("org.example.dictionary.toy.extra", true).unwrap();
+        assert_eq!(read(&engine, "org.example.dictionary.toy.extra")["dictionary"], json!({"extends": "org.example.dictionary.toy"}));
+        engine.remove("org.example.kaomoji").unwrap();
+        assert_eq!(engine.pack_json("org.example.kaomoji"), None, "removed packs are not installed");
+        assert_eq!(engine.pack_json("org.example.unknown"), None);
+    }
+
+    #[test]
     fn engine_tracks_dirty_sync_and_returns_typed_errors() {
         let mut engine = Engine::new();
         assert!(!engine.is_store_dirty());
         for id in fixture_ids() {
-            engine.add_bundled(fixture(&id), id != "org.example.layout.letters").unwrap();
+            let bytes = fixture(&id);
+            engine.add_bundled_entry(&index_entry_json(&bytes, id != "org.example.layout.letters"), bytes).unwrap();
         }
         assert!(engine.is_store_dirty());
         engine.rebuild();
@@ -328,13 +412,14 @@ mod tests {
 #[cfg(all(test, feature = "pack-sources"))]
 mod source_tests {
     use super::*;
-    use crate::testing::{all_ids, pack};
+    use crate::testing::{all_ids, index_entry_json, pack};
 
     #[test]
     fn bindings_see_the_same_json_for_layouts_roles_themes_and_removal() {
         let mut engine = Engine::new();
         for id in all_ids() {
-            engine.add_bundled(pack(&id), id != "in.unsigned.layout.qwerty").unwrap();
+            let bytes = pack(&id);
+            engine.add_bundled_entry(&index_entry_json(&bytes, id != "in.unsigned.layout.qwerty"), bytes).unwrap();
         }
         engine.set_state("").unwrap();
         engine.rebuild();

@@ -2,6 +2,9 @@
 //! the packtool `index.json` and hands their bytes over; all checks and decisions are in the core.
 
 use transliterator::authoring::{build_draft, build_themes, open_draft, Draft, ThemeDraft};
+use transliterator::format::catalog::{Catalog, LanguageSetup, PackRef};
+use transliterator::format::container::write_zip;
+use transliterator::format::registry_sig::{verify_catalog_signature, UNSIGNED_REGISTRY_PUBKEY};
 use transliterator::{TransliterationSchema, Transliterator as RustTransliterator};
 use wasm_bindgen::prelude::*;
 
@@ -49,6 +52,107 @@ pub fn open_draft_packs(bytes: &[u8]) -> Result<String, JsValue> {
 }
 
 /// The pack manager and the packs in use, shared by every input method on the page.
+fn parse<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, JsValue> {
+    serde_json::from_str(json).map_err(error)
+}
+
+fn json(value: &impl serde::Serialize) -> String {
+    serde_json::to_string(value).unwrap_or_default()
+}
+
+/// The registry catalog: which packs to offer for a language, what to download and what to
+/// update. Downloads are imported only after their size and SHA-256 match the catalog.
+#[wasm_bindgen]
+pub struct Registry {
+    catalog: Catalog,
+    created_at: f64,
+    accepted: Vec<(String, Vec<u8>)>,
+}
+
+#[wasm_bindgen]
+impl Registry {
+    /// A catalog signed with the pinned registry key, no older than `min_created_at`.
+    #[wasm_bindgen(js_name = openSigned)]
+    pub fn open_signed(catalog: &[u8], signature: &str, min_created_at: f64) -> Result<Registry, JsValue> {
+        let verified = verify_catalog_signature(catalog, signature, UNSIGNED_REGISTRY_PUBKEY, min_created_at as u64).map_err(error)?;
+        let catalog = Catalog::parse(catalog).map_err(error)?;
+        Ok(Registry { catalog, created_at: verified.created_at as f64, accepted: Vec::new() })
+    }
+
+    /// A catalog from a local test registry, which has no signature.
+    #[wasm_bindgen(js_name = openUnverified)]
+    pub fn open_unverified(catalog: &[u8]) -> Result<Registry, JsValue> {
+        Ok(Registry { catalog: Catalog::parse(catalog).map_err(error)?, created_at: 0.0, accepted: Vec::new() })
+    }
+
+    /// When the verified catalog was signed (0 when unverified), for the next `min_created_at`.
+    #[wasm_bindgen(getter, js_name = createdAt)]
+    pub fn created_at(&self) -> f64 {
+        self.created_at
+    }
+
+    /// A language's ways to type, add-ons and extras for its codes, given the installed `{id, version}`s.
+    #[wasm_bindgen(js_name = languageSetup)]
+    pub fn language_setup(&self, codes_json: &str, installed_json: &str) -> Result<String, JsValue> {
+        Ok(json(&self.setup(codes_json, installed_json)?))
+    }
+
+    /// The state of the language's "More word suggestions" switch for the chosen ways to type.
+    #[wasm_bindgen(js_name = moreWords)]
+    pub fn more_words(&self, codes_json: &str, installed_json: &str, chosen_json: &str) -> Result<String, JsValue> {
+        let chosen: Vec<String> = parse(chosen_json)?;
+        let chosen: Vec<&str> = chosen.iter().map(String::as_str).collect();
+        Ok(json(&self.setup(codes_json, installed_json)?.more_words(&chosen)))
+    }
+
+    /// Pack ids to install for the chosen ways to type and extras, with the add-ons when `more_words`.
+    #[wasm_bindgen(js_name = installIds)]
+    pub fn install_ids(&self, codes_json: &str, installed_json: &str, chosen_json: &str, more_words: bool) -> Result<String, JsValue> {
+        let chosen: Vec<String> = parse(chosen_json)?;
+        let chosen: Vec<&str> = chosen.iter().map(String::as_str).collect();
+        Ok(json(&self.setup(codes_json, installed_json)?.install_ids(&chosen, more_words)))
+    }
+
+    /// The catalog entries to download to install the newest versions of `ids`.
+    #[wasm_bindgen(js_name = installPlan)]
+    pub fn install_plan(&self, ids_json: &str, installed_json: &str) -> Result<String, JsValue> {
+        let ids: Vec<String> = parse(ids_json)?;
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let installed: Vec<PackRef> = parse(installed_json)?;
+        Ok(json(&self.catalog.install_plan(&ids, &installed).map_err(error)?))
+    }
+
+    /// Installed `{id, version}`s with a newer version: `[{id, installed, latest}]`.
+    pub fn updates(&self, installed_json: &str) -> Result<String, JsValue> {
+        let installed: Vec<PackRef> = parse(installed_json)?;
+        Ok(json(&self.catalog.updates(&installed)))
+    }
+
+    /// Keep a downloaded pack for [`Registry::import_into`] once its size and SHA-256 match the catalog.
+    pub fn accept(&mut self, id: &str, version: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+        self.catalog.check_download(id, version, &bytes).map_err(error)?;
+        self.accepted.push((format!("{id}.zip"), bytes));
+        Ok(())
+    }
+
+    /// Import every accepted download into `store` as one set; returns the imported ids.
+    #[wasm_bindgen(js_name = importInto)]
+    pub fn import_into(&mut self, store: &mut PackStore) -> Result<String, JsValue> {
+        let files = std::mem::take(&mut self.accepted);
+        let set = write_zip(&files).map_err(error)?;
+        store.inner.import(&set, true).map_err(error)
+    }
+}
+
+impl Registry {
+    fn setup(&self, codes_json: &str, installed_json: &str) -> Result<LanguageSetup, JsValue> {
+        let codes: Vec<String> = parse(codes_json)?;
+        let codes: Vec<&str> = codes.iter().map(String::as_str).collect();
+        let installed: Vec<PackRef> = parse(installed_json)?;
+        Ok(self.catalog.language_setup(&codes, &installed))
+    }
+}
+
 #[wasm_bindgen]
 pub struct PackStore {
     inner: transliterator::Engine,
@@ -61,10 +165,11 @@ impl PackStore {
         PackStore { inner: transliterator::Engine::new() }
     }
 
-    /// Add a bundled pack ZIP (call `rebuild` after adding). Returns its info as JSON.
+    /// Add a bundled pack ZIP with its `index.json` entry as JSON (call `rebuild` after adding).
+    /// Returns its info as JSON; a pack file that can't be read is listed with its problem.
     #[wasm_bindgen(js_name = addBundled)]
-    pub fn add_bundled(&mut self, bytes: Vec<u8>, removable: bool) -> Result<String, JsValue> {
-        self.inner.add_bundled(bytes, removable).map_err(error)
+    pub fn add_bundled(&mut self, entry: &str, bytes: Vec<u8>) -> Result<String, JsValue> {
+        self.inner.add_bundled_entry(entry, bytes).map_err(error)
     }
 
     #[wasm_bindgen(js_name = addImported)]
@@ -93,6 +198,12 @@ impl PackStore {
 
     pub fn dependents(&self, id: &str) -> String {
         self.inner.dependents(id)
+    }
+
+    /// What removing a JSON array of pack ids takes with it: `{order, blocked_by}`.
+    #[wasm_bindgen(js_name = removalPlan)]
+    pub fn removal_plan(&self, ids_json: &str) -> Result<String, JsValue> {
+        self.inner.removal_plan(ids_json).map_err(error)
     }
 
     #[wasm_bindgen(js_name = setDisabled)]

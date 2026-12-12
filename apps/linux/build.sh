@@ -2,7 +2,7 @@
 
 set -e
 
-echo "Building Unsigned Keyboard Input Method..."
+echo "Building Keyboard by Unsigned Input Method..."
 echo ""
 
 # Build Rust core first

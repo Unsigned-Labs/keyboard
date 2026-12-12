@@ -71,8 +71,7 @@ class TypingSettingsFragment : Fragment(), RefreshableSettings {
             enabled,
             prefs.getString(LanguageSettings.PREF_CURRENT, null) ?: PackRepository.defaultInputMethod(),
         )
-        val labels = LanguageDisplay.groupMethods(available, resources.configuration.locales[0])
-            .flatMap { it.styles }.associate { it.method.id to it.fullLabel }
+        val labels = available.associate { it.id to it.name }
         val secondaryChoices = available.filter {
             it.language != current?.language && !it.direct && (it.transliterationId != null || it.dictionaryId != null)
         }
@@ -185,7 +184,7 @@ class TypingSettingsFragment : Fragment(), RefreshableSettings {
         content.addSettingsSection(palette, title = "Swipe typing") {
             toggleRow(
                 label = "Swipe to type",
-                desc = "Slide across letters and lift. Works in English letters and phonetic styles, not in private fields.",
+                desc = "Slide across letters and lift. Works in English letters and phonetic ways to type, not in private fields.",
                 checked = swipe,
                 tagKey = "swipe_typing",
             ) { next ->
@@ -227,7 +226,7 @@ class TypingSettingsFragment : Fragment(), RefreshableSettings {
         content.addSettingsSection(palette, title = "Your words") {
             navRow(
                 label = "Personal dictionary",
-                desc = "Words to suggest in English and phonetic styles",
+                desc = "Words to suggest in English and phonetic ways to type",
                 tagKey = "personal_dictionary",
             ) { activity?.showPersonalDictionary() }
             navRow(

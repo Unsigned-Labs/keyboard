@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the bundled Assamese, Bangla or Hindi word list (words and word pairs) from licensed text.
+"""Build the bundled Assamese, Bengali or Hindi word list (words and word pairs) from licensed text.
 
     export UNSIGNED_PACK_SOURCES=/path/to/keyboard-pack-sources
     tools/build-corpus-dictionary.py hi --downloads ~/corpus-downloads   # needs: pip install pyarrow
@@ -38,7 +38,7 @@ import romanized  # noqa: E402
 from packfiles import combined, default_packs, pinned, update_pack  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data" / "corpora"
-LANGUAGES = {"as": ("Assamese", 40_000), "bn": ("Bangla", 50_000), "hi": ("Hindi", 50_000)}
+LANGUAGES = {"as": ("Assamese", 40_000), "bn": ("Bengali", 50_000), "hi": ("Hindi", 50_000)}
 MIN_COUNT = 5
 WORD_SHARE = 0.05
 PAIR_SHARE = 0.25

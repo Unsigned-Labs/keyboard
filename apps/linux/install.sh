@@ -8,7 +8,7 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
-echo "Installing Unsigned Keyboard Input Method..."
+echo "Installing Keyboard by Unsigned Input Method..."
 echo ""
 
 # Detect IBus directories
@@ -119,8 +119,8 @@ echo "Launch the setup & settings GUI:"
 echo "  unsigned-keyboard-gui"
 echo ""
 echo "Or configure from your desktop:"
-echo "  - Fcitx5 (recommended on Hyprland/Wayland/KDE): open fcitx5-configtool and add 'Unsigned Keyboard'"
-echo "  - IBus (GNOME/X11): Settings -> Keyboard -> Input Sources -> add 'Assamese/Bangla/Hindi (Unsigned)'"
+echo "  - Fcitx5 (recommended on Hyprland/Wayland/KDE): open fcitx5-configtool and add 'Keyboard by Unsigned'"
+echo "  - IBus (GNOME/X11): Settings -> Keyboard -> Input Sources -> add your installed Unsigned language input sources"
 echo "  - Diagnostics: unsigned-keyboard doctor"
 echo ""
 echo "To uninstall, run: sudo ./uninstall.sh"

@@ -4,6 +4,7 @@
   "kind": "input_method",
   "version": "1.0.0",
   "name": "Toy phonetic (fixture)",
+  "description": "Type Latin letters and get toy Devanagari (fixture).",
   "language": "hi",
   "script": "Deva",
   "license": "MIT",
@@ -32,6 +33,10 @@
     "layout": "org.example.layout.letters",
     "transliteration": "org.example.transliteration.toy",
     "dictionary": "org.example.dictionary.toy",
-    "full_stop": "।"
+    "full_stop": "।",
+    "example": {
+      "input": "kaman",
+      "output": "कमन"
+    }
   }
 }

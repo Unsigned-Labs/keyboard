@@ -79,8 +79,9 @@ def escape(text):
     return ''.join(r'\u{' + format(ord(c), 'x') + '}' for c in text)
 
 
-def generate(style, display):
+def generate(style, way, description, layout_description):
     suffix = 'bn.' + style
+    style_name, display = optional.names('bn', way)
     directory = optional.extra_packs() / ('in.unsigned.layout.' + suffix)
     source = (directory / 'source.mim').read_text()
     assert sexps(source)[0] == ['input-method', 'bn', 'jatiya' if style == 'jatiyo' else 'unijoy']
@@ -145,8 +146,9 @@ def generate(style, display):
     (directory / 'PROVENANCE.md').write_bytes((ROOT / 'docs/bangla-deadkeys.md').read_bytes())
     frame = {k: {'action': a, 'label': label} for k, a, label in [('delete', 'delete', '⌫'), ('enter', 'enter', '↵'), ('globe', 'next_input_method', '🌐'), ('symbols', 'symbols', '?123')]}
     optional.write_json(directory / 'pack.json', {
-        'format_version': 2, 'id': 'in.unsigned.layout.' + suffix, 'kind': 'keyboard_layout', 'version': '1.0.0',
-        'name': display, 'language': 'bn', 'script': 'Beng', 'license': 'LGPL-2.1-or-later',
+        'format_version': 2, 'id': 'in.unsigned.layout.' + suffix, 'kind': 'keyboard_layout',
+        'version': optional.pack_version('in.unsigned.layout.' + suffix),
+        'name': display, 'description': layout_description, 'language': 'bn', 'script': 'Beng', 'license': 'LGPL-2.1-or-later',
         # Keep full notices in attribution too: projection-based authoring exports retain
         # manifest attribution even when original auxiliary source files are not exported.
         'attribution': f'm17n-db {optional.REVISION}; touch adaptation by Unsigned Labs. Original notices and full licence follow.\n\n'
@@ -154,14 +156,13 @@ def generate(style, display):
         'engine': {'abi': 1}, 'files': optional.files(directory), 'layout': {'input': 'direct', 'role': 'letters', 'frame': frame}})
     method = optional.extra_packs() / ('in.unsigned.input.' + suffix)
     method.mkdir(exist_ok=True)
-    optional.write_json(method / 'pack.json', {
-        'format_version': 2, 'id': 'in.unsigned.input.' + suffix, 'kind': 'input_method', 'version': '1.0.0',
-        'name': display, 'language': 'bn', 'script': 'Beng', 'license': 'MIT',
-        'attribution': 'Unsigned Labs; layout data is separately LGPL-2.1-or-later.', 'engine': {'abi': 1},
-        'requires': [{'id': 'in.unsigned.layout.' + suffix, 'version': '^1.0.0'}],
-        'input_method': {'name': display, 'short_label': 'BN', 'layout': 'in.unsigned.layout.' + suffix, 'full_stop': '।'}})
+    optional.write_json(method / 'pack.json', optional.method_manifest(
+        'in.unsigned.input.' + suffix, 'in.unsigned.layout.' + suffix, 'bn', 'Beng', style_name, description,
+        'Unsigned Labs; layout data is separately LGPL-2.1-or-later.', 'BN', 'নমস্কার'))
 
 
 if __name__ == '__main__':
-    generate('jatiyo', 'Bangla Jatiyo (m17n modern touch)')
-    generate('unijoy', 'Bangla Unijoy (m17n touch)')
+    generate('jatiyo', 'Jatiyo', "Bangladesh's national standard layout, as on desktop keyboards.",
+             'Bengali Jatiyo keys adapted for touch.')
+    generate('unijoy', 'Unijoy', 'The Unijoy layout used across Bangladesh, as on desktop keyboards.',
+             'Bengali Unijoy keys adapted for touch.')

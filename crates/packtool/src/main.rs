@@ -1,4 +1,4 @@
-//! packtool: build and check Unsigned Keyboard packs.
+//! packtool: build and check Keyboard by Unsigned packs.
 //!
 //! ```text
 //! packtool build <out-dir> --platform <android|web|extension|linux> [--packs <packs-dir>]
@@ -19,6 +19,7 @@
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
+mod examples;
 mod registry;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,6 +47,32 @@ struct Platform {
     /// Kinds this platform has no use for.
     #[serde(default)]
     exclude_kinds: BTreeSet<ResourceKind>,
+    /// Optional allow-list of base BCP-47 language subtags. When set, language-neutral packs
+    /// (`language: None`) are kept alongside packs whose base language is in this set; other
+    /// language-specific packs are skipped.
+    #[serde(default)]
+    include_languages: Option<BTreeSet<String>>,
+}
+
+fn base_language(tag: &str) -> String {
+    tag.split('-').next().unwrap_or(tag).to_ascii_lowercase()
+}
+
+impl Platform {
+    fn includes(&self, manifest: &Manifest) -> bool {
+        if self.exclude_kinds.contains(&manifest.kind) {
+            return false;
+        }
+        if let Some(languages) = &self.include_languages {
+            if let Some(language) = &manifest.language {
+                let base = base_language(language);
+                if !languages.iter().any(|allowed| base_language(allowed) == base) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
 }
 
 fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>, String> {
@@ -116,7 +143,7 @@ fn build(src: &Path, out: &Path, platform_name: &str) -> Result<(), String> {
     let mut sources = Vec::new();
     for dir in pack_dirs(src)? {
         let (pack, files) = read_dir_pack(&dir)?;
-        if platform.exclude_kinds.contains(&pack.manifest.kind) {
+        if !platform.includes(&pack.manifest) {
             continue;
         }
         packs.push(pack);
@@ -171,6 +198,9 @@ fn check(src: &Path) -> Result<(), String> {
         packs.push(read_dir_pack(&dir)?.0);
     }
     check_requirements(&packs)?;
+    for pack in &packs {
+        examples::check_example(pack, |id| packs.iter().find(|p| p.manifest.id == id))?;
+    }
     println!("{} packs OK", packs.len());
     Ok(())
 }
@@ -329,6 +359,81 @@ mod tests {
         fs::remove_dir_all(out).unwrap();
     }
 
+    #[test]
+    fn include_languages_filters_language_specific_packs_and_keeps_neutral_packs() {
+        fn copy_dir(src: &Path, dst: &Path) {
+            fs::create_dir_all(dst).unwrap();
+            for entry in fs::read_dir(src).unwrap() {
+                let entry = entry.unwrap();
+                let target = dst.join(entry.file_name());
+                if entry.file_type().unwrap().is_dir() {
+                    copy_dir(&entry.path(), &target);
+                } else {
+                    fs::copy(entry.path(), &target).unwrap();
+                }
+            }
+        }
+
+        let base = std::env::temp_dir().join(format!("packtool-langs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let src = base.join("packs");
+        let out = base.join("out");
+        copy_dir(&fixture_packs(), &src);
+        fs::write(
+            src.join("catalog.json"),
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "unremovable": ["org.example.layout.letters", "org.example.theme.light"],
+                "platforms": {
+                    "en_only": {
+                        "default_input_method": "org.example.input.latin",
+                        "include_languages": ["EN-US"]
+                    },
+                    "missing_default": {
+                        "default_input_method": "org.example.input.toy",
+                        "include_languages": ["en"]
+                    },
+                    "broken_dep": {
+                        "default_input_method": "org.example.input.toy",
+                        "include_languages": ["hi"]
+                    }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        build(&src, &out, "en_only").unwrap();
+        let index: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+        let ids: BTreeSet<&str> = index.packs.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            BTreeSet::from([
+                "org.example.dictionary.latin",
+                "org.example.input.latin",
+                "org.example.kaomoji",
+                "org.example.layout.letters",
+                "org.example.theme.dark",
+                "org.example.theme.light",
+            ])
+        );
+        assert!(index.packs.iter().all(|p| p.language.as_deref().is_none_or(|l| base_language(l) == "en")));
+        assert!(
+            build(&src, &out, "missing_default")
+                .unwrap_err()
+                .contains("default input method org.example.input.toy isn't bundled")
+        );
+        // Retagging a required dependency to a language excluded by include_languages must be
+        // caught by check_requirements on the filtered platform closure.
+        let scheme_manifest_path = src.join("org.example.transliteration.toy/pack.json");
+        let mut scheme_manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&scheme_manifest_path).unwrap()).unwrap();
+        scheme_manifest["language"] = serde_json::json!("fr");
+        fs::write(&scheme_manifest_path, serde_json::to_vec_pretty(&scheme_manifest).unwrap()).unwrap();
+        let err = build(&src, &out, "broken_dep").unwrap_err();
+        assert!(err.contains("needs org.example.transliteration.toy"), "unexpected error: {err}");
+        fs::remove_dir_all(base).unwrap();
+    }
+
     /// Every real default pack (`--features pack-sources`, `$UNSIGNED_PACK_SOURCES`).
     #[cfg(feature = "pack-sources")]
     mod sources_tests {
@@ -346,12 +451,20 @@ mod tests {
             for id in ["in.unsigned.layout.qwerty", "in.unsigned.layout.symbols", "in.unsigned.theme.light", "in.unsigned.emoji", "in.unsigned.cldr"] {
                 assert!(!entry(id).removable, "{id}");
             }
-            for id in ["in.unsigned.input.as.phonetic", "in.unsigned.dictionary.en", "in.unsigned.emoji.annotations.hi", "in.unsigned.kaomoji"] {
+            for id in ["in.unsigned.input.en", "in.unsigned.dictionary.en", "in.unsigned.emoji.annotations.en", "in.unsigned.kaomoji"] {
                 assert!(entry(id).removable, "{id}");
             }
-            let ids: Vec<&str> = index.closure("in.unsigned.input.as.phonetic").iter().map(|e| e.id.as_str()).collect();
+            assert!(
+                index.packs.iter().all(|p| p.language.as_deref().is_none_or(|l| base_language(l) == "en")),
+                "android bundle should contain only English and language-neutral packs"
+            );
+            let en_ids: Vec<&str> = index.closure("in.unsigned.input.en").iter().map(|e| e.id.as_str()).collect();
+            assert_eq!(en_ids, ["in.unsigned.layout.qwerty", "in.unsigned.dictionary.en", "in.unsigned.input.en"]);
+            build(&packs, &out, "web").unwrap();
+            let web: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
+            let ids: Vec<&str> = web.closure("in.unsigned.input.as.phonetic").iter().map(|e| e.id.as_str()).collect();
             assert_eq!(ids, ["in.unsigned.layout.qwerty", "in.unsigned.transliteration.as", "in.unsigned.dictionary.as", "in.unsigned.input.as.phonetic"]);
-            for platform in ["web", "extension", "linux"] {
+            for platform in ["extension", "linux"] {
                 build(&packs, &out, platform).unwrap();
             }
             let linux: Index = serde_json::from_slice(&fs::read(out.join("index.json")).unwrap()).unwrap();
@@ -459,7 +572,8 @@ mod tests {
             "format_version": 2, "id": "org.example.translate.en-indic", "kind": "translation", "version": "1.0.0",
             "name": "English to Indic", "license": "MIT", "attribution": "test", "engine": {"abi": 1},
             "files": files.iter().map(|(name, data)| serde_json::json!({"path": name, "sha256": sha256_hex(data), "size": data.len()})).collect::<Vec<_>>(),
-            "translation": {"format": "ctranslate2", "preprocessing": "indictrans2", "source_languages": ["en"], "target_languages": ["hi", "as"]}
+            "translation": {"format": "ctranslate2", "preprocessing": "indictrans2", "source_languages": ["en"], "target_languages": ["hi", "as"],
+                            "preview_directions": [{"source": "en", "target": "as"}]}
         });
         fs::write(dir.join("pack.json"), serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
         let zipped = base.join("translate.zip");
@@ -477,6 +591,12 @@ mod tests {
         reverse_manifest["translation"]["source_languages"] = serde_json::json!(["hi", "as"]);
         reverse_manifest["translation"]["target_languages"] = serde_json::json!(["en"]);
         fs::write(reverse.join("pack.json"), serde_json::to_vec_pretty(&reverse_manifest).unwrap()).unwrap();
+        // A preview direction the pack doesn't offer is refused.
+        assert!(registry::build_with_limits(&base.join("bad"), &[reverse.to_string_lossy().into()], limits)
+            .unwrap_err()
+            .contains("translation.preview_directions[0]: must be a direction this pack offers"));
+        reverse_manifest["translation"]["preview_directions"] = serde_json::json!([]);
+        fs::write(reverse.join("pack.json"), serde_json::to_vec_pretty(&reverse_manifest).unwrap()).unwrap();
         let catalog = base.join("catalog");
         registry::build_with_limits(&catalog, &[dir.to_string_lossy().into(), reverse.to_string_lossy().into()], limits).unwrap();
         let index: serde_json::Value = serde_json::from_slice(&fs::read(catalog.join("catalog.json")).unwrap()).unwrap();
@@ -488,6 +608,7 @@ mod tests {
         // A vocabulary without a tag for an offered language is refused before publishing.
         let mut broken = manifest.clone();
         broken["translation"]["target_languages"] = serde_json::json!(["bn"]);
+        broken["translation"]["preview_directions"] = serde_json::json!([{"source": "en", "target": "bn"}]);
         fs::write(dir.join("pack.json"), serde_json::to_vec_pretty(&broken).unwrap()).unwrap();
         assert!(registry::build_with_limits(&base.join("bad"), &[dir.to_string_lossy().into()], limits).unwrap_err().contains("has no ben_Beng tag"));
         assert!(!base.join("bad/catalog.json").exists());

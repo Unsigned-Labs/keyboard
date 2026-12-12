@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IBus Engine for Unsigned Keyboard Input Method"""
+"""IBus Engine for Keyboard by Unsigned Input Method"""
 
 import json
 import os
@@ -12,7 +12,7 @@ from gi.repository import IBus, GLib
 # IBus engines are named "unsigned:<input method pack id>"; the Rust engine lists them from the
 # installed packs (see `ibus-engine-unsigned --ibus-xml`).
 ENGINE_PREFIX = "unsigned:"
-ENGINE_VERSION = "1.2.0"
+ENGINE_VERSION = "1.4.0"
 
 SELECT_KEYS = {getattr(IBus, f"KEY_{n}"): n - 1 for n in range(1, 10)}
 WORD_EXTRA_CHARS = {"'", "`"}
@@ -391,7 +391,7 @@ class IMApp:
         """Component for running outside ibus-daemon (development)."""
         component = IBus.Component.new(
             "in.unsigned.IBus.Unsigned",
-            "Unsigned Keyboard",
+            "Keyboard by Unsigned",
             ENGINE_VERSION,
             "MIT",
             "Unsigned Labs",
@@ -401,7 +401,7 @@ class IMApp:
         )
         for im in input_methods():
             component.add_engine(IBus.EngineDesc.new(
-                ENGINE_PREFIX + im["id"], f"{im['name']} (Unsigned)", im["id"],
+                ENGINE_PREFIX + im["id"], f"{im['name']} (Keyboard by Unsigned)", im["id"],
                 im.get("language") or "", "MIT", "Unsigned Labs", "input-keyboard", "us"))
         return component
 

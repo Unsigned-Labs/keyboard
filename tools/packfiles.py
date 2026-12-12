@@ -59,6 +59,17 @@ def pack_sources() -> Path:
     return root
 
 
+PACK_VERSIONS = Path(__file__).resolve().parent / "data" / "pack-versions.json"
+
+
+def pack_version(pack_id: str) -> str:
+    """The version of `pack_id` from tools/data/pack-versions.json (its `default` when unlisted).
+    A pack's content changes only together with its entry there, so every generator, and every
+    hand-edited manifest, carries the version recorded in one place."""
+    table = json.loads(PACK_VERSIONS.read_text(encoding="utf-8"))
+    return table["packs"].get(pack_id, table["default"])
+
+
 def default_packs() -> Path:
     """The packs every app build bundles."""
     return pack_sources() / "default"
@@ -74,7 +85,8 @@ def extra_packs() -> Path:
 
 def update_pack(pack_dir: Path, files: dict, **sections) -> None:
     """Write `files` ({relative path: bytes}) into `pack_dir` and update pack.json: the file list,
-    plus any manifest sections passed as keyword arguments (e.g. dictionary={...})."""
+    plus any manifest sections passed as keyword arguments (e.g. dictionary={...}), and the
+    version recorded for the pack in tools/data/pack-versions.json."""
     manifest_path = pack_dir / "pack.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     for path, data in files.items():
@@ -89,6 +101,7 @@ def update_pack(pack_dir: Path, files: dict, **sections) -> None:
         for path in listed
     ]
     manifest.update(sections)
+    manifest["version"] = pack_version(manifest["id"])
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

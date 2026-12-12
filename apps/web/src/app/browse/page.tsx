@@ -84,16 +84,16 @@ export default function BrowsePacksPage() {
       </Link>
       <h1 className="site-title">Browse packs</h1>
       <p className="mt-3 text-muted-foreground">
-        Unsigned Keyboard ships standard ZIP packs (CLDR XML layouts, DTCG themes, AOSP word lists, and transliteration rules).
+        Keyboard by Unsigned ships standard ZIP packs (CLDR XML layouts, DTCG themes, AOSP word lists, and transliteration rules).
         Download any pack below to inspect it or import it on Android or Linux.
       </p>
 
       <div className="mt-5 rounded-sm border p-4 text-sm">
         <p className="font-semibold">Offline by default</p>
         <p className="mt-1 text-muted-foreground">
-          The packs listed here are bundled locally with the site. Optional community and extra packs (such as Wikipedia
-          dictionaries, voice models, and translation models) are installed only when you opt in from the app’s pack browser
-          or import a pack ZIP directly.
+          The packs listed here are bundled locally with the site for browser testing. On Android, English is included
+          out of the box, and Indian language packs, extra layouts, Wikipedia dictionaries, voice models, and translation
+          models are installed from the signed pack registry during onboarding or in Settings, or imported from a pack ZIP.
         </p>
       </div>
 

@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 import semver
 from fastapi import FastAPI, HTTPException, Path as PathParam, Query
 from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 ID_PATTERN = r"^[a-z0-9_-]+(\.[a-z0-9_-]+)+$"
 ResourceId = Annotated[str, Field(min_length=3, max_length=128, pattern=ID_PATTERN)]
@@ -36,18 +36,54 @@ class Reference(StrictModel):
     version: str = Field(min_length=5, max_length=128, pattern=r"^[0-9A-Za-z.+-]+$")
 
 
+class Example(StrictModel):
+    input: str | None = Field(default=None, min_length=1, max_length=64)
+    output: str = Field(min_length=1, max_length=64)
+
+    @model_serializer(mode="wrap")
+    def omit_empty(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+
+class StyleParts(StrictModel):
+    layout: ResourceId
+    transliteration: ResourceId | None = None
+    dictionary: ResourceId | None = None
+    secondary_dictionaries: list[ResourceId] = Field(default_factory=list, max_length=4)
+    example: Example | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_empty(self, handler):
+        return {k: v for k, v in handler(self).items() if v not in (None, [])}
+
+
+class WordListBase(StrictModel):
+    extends: ResourceId
+
+
+OPTIONAL_PACK_FIELDS = ("description", "script", "input_method", "dictionary")
+
+
 class Pack(StrictModel):
     id: ResourceId
     version: str = Field(min_length=5, max_length=128)
     kind: Literal["keyboard_layout", "transliteration", "input_method", "dictionary", "emoji", "emoji_annotations", "kaomoji", "cldr_data", "theme", "speech_to_text", "translation"]
     name: str = Field(min_length=1, max_length=256)
+    description: str | None = Field(default=None, min_length=1, max_length=200)
     languages: list[str] = Field(max_length=100)
+    script: str | None = Field(default=None, pattern=r"^[A-Z][a-z]{3}$")
     dependencies: list[Dependency] = Field(max_length=64)
     size: int = Field(ge=1, le=MAX_TRANSLATION_PACK)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     license: str = Field(min_length=1, max_length=1024)
     attribution: str = Field(max_length=65536)
     install: list[Reference] = Field(default_factory=list, max_length=64)
+    input_method: StyleParts | None = None
+    dictionary: WordListBase | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_empty(self, handler):
+        return {k: v for k, v in handler(self).items() if not (k in OPTIONAL_PACK_FIELDS and v is None)}
 
     @field_validator("version")
     @classmethod
@@ -59,6 +95,10 @@ class Pack(StrictModel):
     def kind_size(self):
         if self.size > MAX_KIND_SIZE.get(self.kind, MAX_PACK):
             raise ValueError("pack exceeds its kind's size limit")
+        if self.input_method is not None and self.kind != "input_method":
+            raise ValueError("input_method belongs to input_method packs")
+        if self.dictionary is not None and self.kind != "dictionary":
+            raise ValueError("dictionary belongs to dictionary packs")
         return self
 
 
@@ -103,7 +143,7 @@ class Listing(StrictModel):
 
 def create_app(root: Path) -> FastAPI:
     root = root.resolve()
-    app = FastAPI(title="Unsigned Keyboard pack registry", version="1", description="Read-only metadata and standard pack ZIPs. SHA-256 integrity is not publisher authentication. No accounts, uploads, telemetry or signing.")
+    app = FastAPI(title="Keyboard by Unsigned pack registry", version="1", description="Read-only metadata and standard pack ZIPs. SHA-256 integrity is not publisher authentication. No accounts, uploads, telemetry or signing.")
 
     @app.middleware("http")
     async def bounded_request(request, call_next):

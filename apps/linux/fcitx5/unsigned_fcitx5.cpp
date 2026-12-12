@@ -844,7 +844,7 @@ std::vector<fcitx::InputMethodEntry> UnsignedEngine::listInputMethods() {
     for (const auto &m : methods) {
         styles_[m.id] = m.style;
         fcitx::InputMethodEntry entry(std::string(kUniquePrefix) + m.id,
-                                      "Unsigned: " + m.name, m.language,
+                                      m.name + " (Keyboard by Unsigned)", m.language,
                                       "unsigned");
         entry.setLabel(m.short_label)
             .setIcon("input-keyboard")

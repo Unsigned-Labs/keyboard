@@ -9,13 +9,13 @@ use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use unsigned_resource_format::{
-    DictionaryFlag, InputMethod, KaomojiCategory, KeyboardLayout, LayoutInput, LayoutRole, NumberingData, Pack, PackInfo,
+    DictionaryFlag, InputMethod, KaomojiCategory, KeyboardLayout, LayoutInput, LayoutRole, Manifest, NumberingData, Pack, PackInfo,
     Payload, ResourceError, ResourceKind, Theme, WordApostrophe,
 };
 
 use crate::dictionary::word_lookup_key;
 use crate::emoji::EmojiIndex;
-use crate::{Candidate, CandidateModel, Dictionary, Transliterator};
+use crate::{Candidate, CandidateKind, CandidateModel, Dictionary, Transliterator};
 
 struct WordList {
     lookup: Dictionary,
@@ -115,6 +115,25 @@ pub struct PackStore {
     supplements: HashMap<String, Supplement>,
     emoji: OnceLock<Option<EmojiIndex>>,
     gestures: OnceLock<HashMap<String, OnceLock<Vec<crate::gesture::GestureWord>>>>,
+}
+
+/// What apps show about a pack from its manifest alone, loaded or not: the [`PackInfo`] header,
+/// `description`, `requires`, the `input_method` section and `dictionary.extends`. `active` says
+/// whether the pack is in use (a switched-off pack is installed but not loaded).
+pub fn manifest_facts(manifest: &Manifest, active: bool) -> Value {
+    let mut value = json!(manifest.info());
+    value["active"] = json!(active);
+    if let Some(description) = &manifest.description {
+        value["description"] = json!(description);
+    }
+    value["requires"] = json!(manifest.requires);
+    if let Some(method) = &manifest.input_method {
+        value["input_method"] = json!(method);
+    }
+    if let Some(base) = manifest.dictionary.as_ref().and_then(|d| d.extends.as_ref()) {
+        value["dictionary"] = json!({ "extends": base });
+    }
+    value
 }
 
 impl PackStore {
@@ -340,10 +359,11 @@ impl PackStore {
         ids.first().copied()
     }
 
-    /// A pack as JSON for apps: header fields plus the kind's runtime projection.
+    /// A pack in use as JSON for apps: its [`manifest_facts`] (`"active": true`) plus the kind's
+    /// runtime projection.
     pub fn pack_json(&self, id: &str) -> Option<String> {
         let pack = self.packs.get(id)?;
-        let mut value = json!(pack.info());
+        let mut value = manifest_facts(&pack.manifest, true);
         let body = match &pack.payload {
             Payload::KeyboardLayout(_) => json!({ "layout": self.layout(id)? }),
             Payload::InputMethod(method) => json!({ "input_method": method }),
@@ -352,7 +372,11 @@ impl PackStore {
             Payload::Kaomoji(list) => json!({ "kaomoji": list }),
             Payload::Dictionary(_) => {
                 let own = self.words.get(id).map(WordListSlot::own).or_else(|| self.supplements.get(id).map(|s| &s.list));
-                json!({ "dictionary": { "words": own?.lookup.len() } })
+                let mut dictionary = json!({ "words": own?.lookup.len() });
+                if let Some(base) = pack.manifest.dictionary.as_ref().and_then(|d| d.extends.as_ref()) {
+                    dictionary["extends"] = json!(base);
+                }
+                json!({ "dictionary": dictionary })
             }
             _ => json!({}),
         };
@@ -657,11 +681,16 @@ impl PackStore {
 
     /// Ranked candidates for what was typed with an input method: dictionary words, the exact
     /// transliteration, completions and the input itself. See [`CandidateModel::candidates`].
+    /// A style with its own letters on the keys gets [`Self::letter_candidates`].
     pub fn candidates(&self, input_method_id: &str, input: &str, limit: usize) -> Vec<Candidate> {
-        let Some((_, im)) = self.input_method(input_method_id) else {
+        let Some((pack, im)) = self.input_method(input_method_id) else {
             return vec![];
         };
-        let Some((transliterator, model)) = im.transliteration.as_deref().and_then(|id| self.transliterators.get(id)) else {
+        let Some(scheme) = im.transliteration.as_deref() else {
+            let latin = pack.manifest.script.as_deref().is_some_and(|s| s.eq_ignore_ascii_case("Latn"));
+            return if latin { vec![] } else { self.letter_candidates(im, input, limit) };
+        };
+        let Some((transliterator, model)) = self.transliterators.get(scheme) else {
             return vec![];
         };
         let dictionary = self.word_list(im).map(|list| &list.lookup);
@@ -690,6 +719,29 @@ impl PackStore {
             candidate.text = format!("{lead}{}{trail}", candidate.text);
         }
         candidates
+    }
+
+    /// Candidates for letters typed straight from the keys: the word as typed first (Space keeps
+    /// it), then completions and one-edit corrections from the style's word list.
+    fn letter_candidates(&self, im: &InputMethod, input: &str, limit: usize) -> Vec<Candidate> {
+        use unicode_normalization::UnicodeNormalization;
+        let typed: String = input.nfc().collect();
+        let list = self.word_list(im);
+        let lexicon = list.map(|list| self.lexicon(im, list));
+        let known = |word: &str| list.is_some_and(|list| list.lookup.count(word).is_some());
+        crate::latin::compose_lexicon(lexicon.as_ref(), &typed, limit)
+            .into_iter()
+            .map(|text| {
+                let kind = if text != typed {
+                    if text.starts_with(&typed) { CandidateKind::Completion } else { CandidateKind::Word }
+                } else if known(&text) {
+                    CandidateKind::Word
+                } else {
+                    CandidateKind::Typed
+                };
+                Candidate { text, kind }
+            })
+            .collect()
     }
 
     /// A short JSON description of an input method for apps (the manifest section plus language).

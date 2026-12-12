@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export type ReleaseTrack = "android" | "linux";
+export type ReleaseTrack = "android" | "linux" | "extension";
 
 const REPO = "Unsigned-Labs/keyboard";
 export const RELEASES_INDEX_URL = `https://github.com/${REPO}/releases`;

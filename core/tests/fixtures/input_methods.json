@@ -3,10 +3,15 @@
     "input_method": {
       "dictionary": "in.unsigned.dictionary.as.latin",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "অসমীয়া (Latin)",
-      "secondary_dictionaries": ["in.unsigned.dictionary.en"],
+      "name": "Assamese · English letters",
+      "secondary_dictionaries": [
+        "in.unsigned.dictionary.en"
+      ],
       "short_label": "AS",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "kene asa"
+      }
     },
     "language": "as",
     "script": "Latn"
@@ -16,9 +21,12 @@
       "dictionary": "in.unsigned.dictionary.as",
       "full_stop": "।",
       "layout": "in.unsigned.layout.as.native",
-      "name": "অসমীয়া (বৰ্ণমালা)",
+      "name": "Assamese · Letters",
       "short_label": "ক",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "নমস্কাৰ"
+      }
     },
     "language": "as",
     "script": "Beng"
@@ -28,9 +36,13 @@
       "dictionary": "in.unsigned.dictionary.as",
       "full_stop": "।",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "অসমীয়া (ফ'নেটিক)",
+      "name": "Assamese · Phonetic",
       "short_label": "অ",
-      "transliteration": "in.unsigned.transliteration.as"
+      "transliteration": "in.unsigned.transliteration.as",
+      "example": {
+        "input": "nomoskar",
+        "output": "নমস্কাৰ"
+      }
     },
     "language": "as",
     "script": "Beng"
@@ -39,10 +51,15 @@
     "input_method": {
       "dictionary": "in.unsigned.dictionary.bn.latin",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "বাংলা (Latin)",
-      "secondary_dictionaries": ["in.unsigned.dictionary.en"],
+      "name": "Bengali · English letters",
+      "secondary_dictionaries": [
+        "in.unsigned.dictionary.en"
+      ],
       "short_label": "BN",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "kemon acho"
+      }
     },
     "language": "bn",
     "script": "Latn"
@@ -52,9 +69,12 @@
       "dictionary": "in.unsigned.dictionary.bn",
       "full_stop": "।",
       "layout": "in.unsigned.layout.bn.native",
-      "name": "বাংলা (বর্ণমালা)",
+      "name": "Bengali · Letters",
       "short_label": "ব",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "নমস্কার"
+      }
     },
     "language": "bn",
     "script": "Beng"
@@ -64,9 +84,13 @@
       "dictionary": "in.unsigned.dictionary.bn",
       "full_stop": "।",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "বাংলা (ফোনেটিক)",
+      "name": "Bengali · Phonetic",
       "short_label": "বা",
-      "transliteration": "in.unsigned.transliteration.bn"
+      "transliteration": "in.unsigned.transliteration.bn",
+      "example": {
+        "input": "nomoskar",
+        "output": "নমস্কার"
+      }
     },
     "language": "bn",
     "script": "Beng"
@@ -82,9 +106,12 @@
       ],
       "dictionary": "in.unsigned.dictionary.en",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "English",
+      "name": "English · Letters",
       "short_label": "EN",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "hello, how are you?"
+      }
     },
     "language": "en",
     "script": "Latn"
@@ -93,10 +120,15 @@
     "input_method": {
       "dictionary": "in.unsigned.dictionary.hi.latin",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "हिन्दी (Latin)",
-      "secondary_dictionaries": ["in.unsigned.dictionary.en"],
+      "name": "Hindi · English letters",
+      "secondary_dictionaries": [
+        "in.unsigned.dictionary.en"
+      ],
       "short_label": "HI",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "namaste kaise ho"
+      }
     },
     "language": "hi",
     "script": "Latn"
@@ -106,9 +138,12 @@
       "dictionary": "in.unsigned.dictionary.hi",
       "full_stop": "।",
       "layout": "in.unsigned.layout.hi.native",
-      "name": "हिन्दी (देवनागरी)",
+      "name": "Hindi · Letters",
       "short_label": "ह",
-      "transliteration": null
+      "transliteration": null,
+      "example": {
+        "output": "नमस्ते"
+      }
     },
     "language": "hi",
     "script": "Deva"
@@ -118,9 +153,13 @@
       "dictionary": "in.unsigned.dictionary.hi",
       "full_stop": "।",
       "layout": "in.unsigned.layout.qwerty",
-      "name": "हिन्दी (फ़ोनेटिक)",
+      "name": "Hindi · Phonetic",
       "short_label": "हि",
-      "transliteration": "in.unsigned.transliteration.hi"
+      "transliteration": "in.unsigned.transliteration.hi",
+      "example": {
+        "input": "namaste",
+        "output": "नमस्ते"
+      }
     },
     "language": "hi",
     "script": "Deva"
