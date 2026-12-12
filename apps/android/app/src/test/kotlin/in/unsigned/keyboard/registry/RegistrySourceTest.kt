@@ -32,10 +32,10 @@ class RegistrySourceTest {
     @Test fun a_local_test_registry_never_fetches_a_signature_but_still_checks_pack_hashes() {
         StaticServer(mapOf("/catalog.json" to catalogBody, "/catalog.json.sig" to "not a signature".toByteArray(), "/objects/$packHash.zip" to "tampered bytes".toByteArray())).use { server ->
             val client = RegistrySource.select(debug = true, testUrl = server.origin).client { true }
-            val catalog = client.fetchCatalog(minCreatedAt = Long.MAX_VALUE)
+            val fetched = client.fetchCatalog(minCreatedAt = Long.MAX_VALUE)
             assertEquals(listOf("/catalog.json"), server.seen)
-            assertNull(catalog.signature)
-            val pack = catalog.packs.single()
+            assertNull(fetched.signature)
+            val pack = fetched.catalog.packs.single()
             assertEquals("org.example.pack", pack.id)
 
             val mismatch = assertThrows(IllegalArgumentException::class.java) { client.download(pack.hash, pack.size) {} }
@@ -47,7 +47,7 @@ class RegistrySourceTest {
     @Test fun a_local_test_registry_serves_packs_that_match_the_catalog() {
         StaticServer(mapOf("/catalog.json" to catalogBody, "/objects/$packHash.zip" to packBytes)).use { server ->
             val client = RegistrySource.select(debug = true, testUrl = server.origin).client { true }
-            val pack = client.fetchCatalog().packs.single()
+            val pack = client.fetchCatalog().catalog.packs.single()
             assertArrayEquals(packBytes, client.download(pack.hash, pack.size) {})
         }
     }

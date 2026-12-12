@@ -44,8 +44,8 @@ class RegistryClientTest {
             val client = RegistryClient("http://127.0.0.1:${socket.localPort}", true, expectedPubkey = pubkey) { true }
             val verified = client.fetchCatalog()
             assertEquals(listOf("GET /catalog.json HTTP/1.1", "GET /catalog.json.sig HTTP/1.1"), seen)
-            assertEquals(1, verified.packs.size)
-            assertEquals("org.example.pack", verified.packs[0].id)
+            assertEquals(1, verified.catalog.packs.size)
+            assertEquals("org.example.pack", verified.catalog.packs[0].id)
             assertEquals(1_765_000_000L, verified.signature?.createdAt)
 
             // Wrong pinned pubkey rejects the catalog

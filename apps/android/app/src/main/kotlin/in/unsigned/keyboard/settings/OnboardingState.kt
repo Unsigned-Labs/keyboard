@@ -2,6 +2,7 @@ package `in`.unsigned.keyboard.settings
 
 import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackInfo
+import `in`.unsigned.keyboard.registry.RegistryCatalog
 import `in`.unsigned.keyboard.registry.RegistryClient
 import `in`.unsigned.keyboard.registry.RegistryPack
 import java.util.Locale
@@ -47,14 +48,6 @@ internal data class OnboardingInstallPlan(
 internal object OnboardingState {
     const val PREF_ONBOARDING_COMPLETED = "onboarding_completed"
     const val MAX_BUNDLE_BYTES: Long = RegistryClient.MAX_BYTES.toLong() - 65536L
-
-    private val SELECTABLE_KINDS = setOf(
-        "input_method",
-        "dictionary",
-        "emoji_annotations",
-        RegistryPack.TRANSLATION,
-        RegistryPack.SPEECH,
-    )
 
     /** Indian languages offered in onboarding, generated from tools/data/indian/languages.json. */
     val INDIAN_LANGUAGES: List<IndianLanguage> = IndianLanguageData.languages
@@ -111,53 +104,28 @@ internal object OnboardingState {
         return languages.filter { LanguageNames.matches(it, query) }
     }
 
-    fun matchesLanguage(language: IndianLanguage, packLanguages: List<String>): Boolean =
-        packLanguages.any { raw ->
-            val normalized = LanguageDisplay.normalizeCode(raw) ?: return@any false
-            normalized in language.allCodes
-        }
-
-    fun packStatus(
-        pack: RegistryPack,
+    /** Installed packs that aren't removed, and installed models, as the catalog compares them. */
+    fun installedRefs(
         installedPacks: Map<String, PackInfo>,
         installedModels: Map<String, String>,
-    ): Pair<PackInstallStatus, String?> {
-        if (pack.modelPack) {
-            val installedVer = installedModels[pack.id] ?: return PackInstallStatus.NOT_INSTALLED to null
-            val status = if (RegistryPack.compareSemver(pack.version, installedVer) > 0) {
-                PackInstallStatus.UPDATE_AVAILABLE
-            } else {
-                PackInstallStatus.INSTALLED_CURRENT
-            }
-            return status to installedVer
-        }
-        val current = installedPacks[pack.id] ?: return PackInstallStatus.NOT_INSTALLED to null
-        if (current.removed) {
-            return if (current.version == pack.version) {
-                PackInstallStatus.REMOVED_BUNDLED to current.version
-            } else {
-                PackInstallStatus.NOT_INSTALLED to null
-            }
-        }
-        val status = if (RegistryPack.compareSemver(pack.version, current.version) > 0) {
-            PackInstallStatus.UPDATE_AVAILABLE
-        } else {
-            PackInstallStatus.INSTALLED_CURRENT
-        }
-        return status to current.version
-    }
+    ): List<RegistryCatalog.Installed> =
+        installedPacks.values.filterNot { it.removed }.map { RegistryCatalog.Installed(it.id, it.version) } +
+            installedModels.map { (id, version) -> RegistryCatalog.Installed(id, version) }
+
+    /** A planned pack that is a removed bundled pack of the same version, so it is restored offline. */
+    private fun restorable(pack: RegistryPack, installedPacks: Map<String, PackInfo>): Boolean =
+        installedPacks[pack.id]?.let { it.removed && it.version == pack.version } == true
 
     /**
      * What each selected language offers: its ways to type, add-on word lists and extras, in
-     * INDIAN_LANGUAGES order (unknown codes after, by code). Only catalog data decides the grouping.
+     * INDIAN_LANGUAGES order (unknown codes after, by code). The core groups the catalog.
      */
     fun languageSetups(
         selectedLanguageCodes: Set<String>,
-        allCatalogPacks: List<RegistryPack>,
+        catalog: RegistryCatalog,
         installedPacks: Map<String, PackInfo> = emptyMap(),
         installedModels: Map<String, String> = emptyMap(),
     ): List<LanguageSetup> {
-        val latest = RegistryPack.latestStable(allCatalogPacks).filter { it.kind in SELECTABLE_KINDS }
         val orderedLanguages = INDIAN_LANGUAGES.filter { it.code in selectedLanguageCodes } +
             selectedLanguageCodes.filter { languageForCode(it) == null }.sorted().map { code ->
                 IndianLanguage(
@@ -167,7 +135,7 @@ internal object OnboardingState {
                 )
             }
         return orderedLanguages.map { language ->
-            LanguageSetups.forLanguage(language, latest, allCatalogPacks, installedPacks, installedModels)
+            LanguageSetups.forLanguage(language, catalog, installedPacks, installedModels)
         }
     }
 
@@ -193,147 +161,75 @@ internal object OnboardingState {
      */
     fun downloadBytes(
         packIds: Collection<String>,
-        allCatalogPacks: List<RegistryPack>,
+        catalog: RegistryCatalog,
         installedPacks: Map<String, PackInfo> = emptyMap(),
         installedModels: Map<String, String> = emptyMap(),
-    ): Long {
-        val latestById = RegistryPack.latestStable(allCatalogPacks).associateBy { it.id }
-        val counted = HashMap<String, Long>()
-        for (id in packIds) {
-            val pack = latestById[id] ?: continue
-            if (pack.modelPack) {
-                if (packStatus(pack, installedPacks, installedModels).first != PackInstallStatus.INSTALLED_CURRENT) {
-                    counted[pack.id] = pack.size.toLong()
-                }
-                continue
-            }
-            val closure = runCatching { RegistryPack.resolveInstallPlan(pack, allCatalogPacks) }.getOrElse { listOf(pack) }
-            for (dep in closure) {
-                val existing = installedPacks[dep.id]
-                if (existing != null && existing.version == dep.version) continue
-                counted[dep.id] = dep.size.toLong()
-            }
-        }
-        return counted.values.sum()
-    }
+    ): Long = catalog.installPlan(packIds.filter { it in catalog.latestById }, installedRefs(installedPacks, installedModels))
+        .filterNot { restorable(it, installedPacks) }
+        .sumOf { it.size.toLong() }
 
     /**
-     * Resolve selected packs into dependency-closed download bundles (<= MAX_BUNDLE_BYTES each),
-     * streamed model packs, and offline-restorable bundled packs.
+     * Splits the core's install plan for the selected packs into dependency-closed download
+     * bundles (<= MAX_BUNDLE_BYTES each), streamed model packs and offline-restorable bundled packs.
      */
     fun resolveInstallPlan(
         selectedPackIds: Set<String>,
-        allCatalogPacks: List<RegistryPack>,
+        catalog: RegistryCatalog?,
         installedPacks: Map<String, PackInfo> = emptyMap(),
         installedModels: Map<String, String> = emptyMap(),
         maxBundleBytes: Long = MAX_BUNDLE_BYTES,
     ): OnboardingInstallPlan {
-        if (selectedPackIds.isEmpty()) {
+        val selected = selectedPackIds.filter { catalog != null && it in catalog.latestById }
+        if (catalog == null || selected.isEmpty()) {
             return OnboardingInstallPlan(emptyList(), emptyList(), emptyList(), emptySet(), 0, 0L)
         }
-        val latestById = RegistryPack.latestStable(allCatalogPacks).associateBy { it.id }
-        val selectedPacks = selectedPackIds.mapNotNull { latestById[it] }
-
-        val modelPacks = mutableListOf<RegistryPack>()
-        val restoreIds = LinkedHashSet<String>()
+        val installed = installedRefs(installedPacks, installedModels)
+        val plan = catalog.installPlan(selected, installed).associateBy { it.id }
+        val modelPacks = plan.values.filter { it.modelPack }
+        for (model in modelPacks) {
+            require(model.install == listOf(model.id to model.version)) {
+                "Model pack ${model.id} must not declare external dependencies"
+            }
+        }
+        val restoreIds = plan.values.filter { !it.modelPack && restorable(it, installedPacks) }.map { it.id }
         val actionableIds = LinkedHashSet<String>()
-        val typingClosures = mutableListOf<List<RegistryPack>>()
-
-        for (pack in selectedPacks) {
-            if (pack.modelPack) {
-                val (status, _) = packStatus(pack, installedPacks, installedModels)
-                if (status != PackInstallStatus.INSTALLED_CURRENT) {
-                    require(pack.install == listOf(pack.id to pack.version)) {
-                        "Model pack ${pack.id} must not declare external dependencies"
-                    }
-                    modelPacks += pack
-                    actionableIds += pack.id
-                }
-                continue
-            }
-            val (topStatus, _) = packStatus(pack, installedPacks, installedModels)
-            if (topStatus == PackInstallStatus.INSTALLED_CURRENT) continue
-
-            val closure = RegistryPack.resolveInstallPlan(pack, allCatalogPacks)
-            val neededForPack = mutableListOf<RegistryPack>()
-            var packHasAction = false
-            for (dep in closure) {
-                val existing = installedPacks[dep.id]
-                when {
-                    existing != null && existing.removed && existing.version == dep.version -> {
-                        restoreIds += dep.id
-                        packHasAction = true
-                    }
-                    existing != null && !existing.removed && existing.version == dep.version -> {
-                        // Already installed and active at exact required version; skip download.
-                    }
-                    else -> {
-                        neededForPack += dep
-                        packHasAction = true
-                    }
-                }
-            }
-            if (packHasAction) actionableIds += pack.id
-            if (neededForPack.isNotEmpty()) {
-                val singleSize = neededForPack.sumOf { it.size.toLong() }
-                require(singleSize <= maxBundleBytes) {
-                    "Selected pack ${pack.name} exceeds maximum bundle size"
-                }
-                typingClosures += neededForPack
-            }
-        }
-
-        // Deduplicate packs across closures (keeping highest version if same ID appears twice),
-        // then pack closures into dependency-closed bundles <= maxBundleBytes.
-        val chosenById = LinkedHashMap<String, RegistryPack>()
-        for (closure in typingClosures) {
-            for (dep in closure) {
-                val prev = chosenById[dep.id]
-                if (prev == null || RegistryPack.compareSemver(dep.version, prev.version) > 0) {
-                    chosenById[dep.id] = dep
-                }
-            }
-        }
         val bundles = mutableListOf<List<RegistryPack>>()
-        val scheduledIds = HashSet<String>()
+        val scheduled = HashSet<String>()
         var currentBundle = LinkedHashMap<String, RegistryPack>()
         var currentBytes = 0L
-
-        for (closure in typingClosures) {
-            val remaining = closure
-                .map { chosenById.getValue(it.id) }
-                .distinctBy { it.id }
-                .filter { it.id !in scheduledIds && it.id !in currentBundle }
+        for (id in selected) {
+            // This pack's own closure in its install order, at the versions the merged plan chose.
+            val order = catalog.latestById.getValue(id).install.map { it.first }
+            val closure = catalog.installPlan(listOf(id), installed).mapNotNull { plan[it.id] }.sortedBy { order.indexOf(it.id) }
+            if (closure.isNotEmpty()) actionableIds += id
+            val needed = closure.filter { !it.modelPack && it.id !in restoreIds }
+            require(needed.sumOf { it.size.toLong() } <= maxBundleBytes) {
+                "Selected pack ${catalog.latestById.getValue(id).name} exceeds maximum bundle size"
+            }
+            val remaining = needed.filter { it.id !in scheduled && it.id !in currentBundle }
             if (remaining.isEmpty()) continue
             val addedBytes = remaining.sumOf { it.size.toLong() }
             if (currentBundle.isNotEmpty() && currentBytes + addedBytes > maxBundleBytes) {
                 bundles += currentBundle.values.toList()
-                scheduledIds += currentBundle.keys
+                scheduled += currentBundle.keys
                 currentBundle = LinkedHashMap()
                 currentBytes = 0L
             }
-            // Re-filter against newly committed scheduledIds
-            val toAdd = remaining.filter { it.id !in scheduledIds && it.id !in currentBundle }
-            for (dep in toAdd) {
+            for (dep in remaining) {
                 currentBundle[dep.id] = dep
                 currentBytes += dep.size.toLong()
             }
         }
-        if (currentBundle.isNotEmpty()) {
-            bundles += currentBundle.values.toList()
-        }
+        if (currentBundle.isNotEmpty()) bundles += currentBundle.values.toList()
 
-        val allDownloadedTypingIds = bundles.flatten().map { it.id }.toSet()
-        val extraDeps = allDownloadedTypingIds.count { it !in actionableIds }
-        val totalBytes = bundles.flatten().sumOf { it.size.toLong() } + modelPacks.sumOf { it.size.toLong() }
-
+        val typing = bundles.flatten()
         return OnboardingInstallPlan(
             typingBundles = bundles,
-            modelPacks = modelPacks.distinctBy { it.id },
-            packsToRestore = restoreIds.toList(),
+            modelPacks = modelPacks,
+            packsToRestore = restoreIds,
             selectedActionableIds = actionableIds,
-            extraDependencyCount = extraDeps,
-            totalDownloadBytes = totalBytes,
+            extraDependencyCount = typing.count { it.id !in actionableIds },
+            totalDownloadBytes = typing.sumOf { it.size.toLong() } + modelPacks.sumOf { it.size.toLong() },
         )
     }
 

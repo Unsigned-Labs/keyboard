@@ -44,6 +44,13 @@ object Engine {
 
     external fun packJson(id: String): String?
 
+    /** Registry catalog (`catalog.json`) decisions; ids and `{id, version}` lists are JSON arrays. */
+    external fun catalogLatest(catalog: String): String
+    external fun catalogInstallPlan(catalog: String, ids: String, installed: String): String
+    external fun catalogUpdates(catalog: String, installed: String): String
+    external fun catalogLanguageSetup(catalog: String, codes: String, installed: String): String
+    external fun languageSetupChoice(setup: String, chosen: String, moreWords: Boolean): String
+
 
     external fun transliterate(transliterationId: String, input: String): String
 

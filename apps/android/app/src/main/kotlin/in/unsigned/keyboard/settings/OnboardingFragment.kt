@@ -32,6 +32,7 @@ import `in`.unsigned.keyboard.SettingsActivity
 import `in`.unsigned.keyboard.packs.PackInfo
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.registry.CatalogSignature
+import `in`.unsigned.keyboard.registry.RegistryCatalog
 import `in`.unsigned.keyboard.registry.RegistryClient
 import `in`.unsigned.keyboard.registry.RegistryPack
 import kotlinx.coroutines.CancellationException
@@ -130,7 +131,7 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
     // Step 2 registry state
     private var catalogLoading: Boolean = false
     private var catalogError: String? = null
-    private var catalogPacks: List<RegistryPack> = emptyList()
+    private var catalog: RegistryCatalog? = null
     private var languageSetups: List<LanguageSetup> = emptyList()
     private val selectedPackIds = LinkedHashSet<String>()
     /** Languages whose "More word suggestions" switch is on. */
@@ -172,7 +173,7 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
             moreWordsLanguages.addAll(savedInstanceState.getStringArrayList(STATE_MORE_WORDS).orEmpty())
             // If recreated while in Step 3 without active job, step back cleanly to Step 1.
             if (step == Step.INSTALLING) step = Step.SELECT_LANGUAGES
-            if (step == Step.CHOOSE_PACKS && catalogPacks.isEmpty()) {
+            if (step == Step.CHOOSE_PACKS && catalog == null) {
                 catalogError = getString(R.string.onboarding_loading_title)
             }
         }
@@ -606,7 +607,7 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
         step = Step.CHOOSE_PACKS
         catalogLoading = true
         catalogError = null
-        catalogPacks = emptyList()
+        catalog = null
         languageSetups = emptyList()
         selectedPackIds.clear()
         moreWordsLanguages.clear()
@@ -620,19 +621,19 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
         activeClient = transport
         activeJob = lifecycleScope.launch {
             try {
-                val catalog = withContext(Dispatchers.IO) {
-                    RegistryInstaller.fetchCatalog(sharedPrefs, transport)
+                val fetched = withContext(Dispatchers.IO) {
+                    RegistryInstaller.fetchCatalog(sharedPrefs, transport).catalog
                 }
                 ensureActive()
                 val installedPacks = PackRepository.packs().associateBy { it.id }
                 val installedModels = RegistryInstaller.installedModels(appCtx)
                 val setups = OnboardingState.languageSetups(
                     selectedLanguageCodes = selectedLanguages,
-                    allCatalogPacks = catalog.packs,
+                    catalog = fetched,
                     installedPacks = installedPacks,
                     installedModels = installedModels,
                 )
-                catalogPacks = catalog.packs
+                catalog = fetched
                 languageSetups = setups
                 // Nothing is preselected: the catalog says what exists, not what to pick.
                 selectedPackIds.clear()
@@ -987,7 +988,7 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
 
     /** Every pack [options] bring, for their technical details. */
     private fun packsOf(options: List<SetupOption>): List<RegistryPack> = options.flatMap { option ->
-        runCatching { RegistryPack.resolveInstallPlan(option.pack, catalogPacks) }.getOrElse { listOf(option.pack) }
+        catalog?.let { c -> runCatching { c.closure(option.pack.id) }.getOrNull() } ?: listOf(option.pack)
     }.distinctBy { it.id }
 
     private fun togglePack(option: SetupOption) {
@@ -1017,8 +1018,9 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
             val installedPacks = PackRepository.packs().associateBy { it.id }
             val without = setup.installIds(selectedPackIds, moreWords = false)
             val with = setup.installIds(selectedPackIds, moreWords = true)
-            val extra = OnboardingState.downloadBytes(with, catalogPacks, installedPacks) -
-                OnboardingState.downloadBytes(without, catalogPacks, installedPacks)
+            val extra = catalog?.let { c ->
+                OnboardingState.downloadBytes(with, c, installedPacks) - OnboardingState.downloadBytes(without, c, installedPacks)
+            } ?: 0L
             val ways = setup.moreWordsFor(selectedPackIds).size
             val size = OnboardingState.formatSize(extra)
             listOf(OptionTag(if (ways > 1) getString(R.string.setup_size_extra_ways, size, ways) else getString(R.string.setup_size_extra, size)))
@@ -1213,7 +1215,7 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
         val planResult = runCatching {
             OnboardingState.resolveInstallPlan(
                 selectedPackIds = ids,
-                allCatalogPacks = catalogPacks,
+                catalog = catalog,
                 installedPacks = installedPacks,
                 installedModels = installedModels,
             )
@@ -1436,7 +1438,7 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
                     val installedPacks = PackRepository.packs().associateBy { it.id }
                     val installedModels = RegistryInstaller.installedModels(context)
                     runCatching {
-                        OnboardingState.resolveInstallPlan(installIds(), catalogPacks, installedPacks, installedModels)
+                        OnboardingState.resolveInstallPlan(installIds(), catalog, installedPacks, installedModels)
                     }.onSuccess { plan ->
                         if (plan.hasWork) startInstall(plan) else completeOnboarding(null)
                     }.onFailure { err ->
@@ -1510,10 +1512,11 @@ private class OnboardingViewController(private val fragment: OnboardingFragment)
         val context = context ?: return
         val installedPacks = PackRepository.packs().associateBy { it.id }
         val installedModels = RegistryInstaller.installedModels(context)
-        if (catalogPacks.isNotEmpty()) {
+        val current = catalog
+        if (current != null) {
             languageSetups = OnboardingState.languageSetups(
                 selectedLanguageCodes = selectedLanguages,
-                allCatalogPacks = catalogPacks,
+                catalog = current,
                 installedPacks = installedPacks,
                 installedModels = installedModels,
             )

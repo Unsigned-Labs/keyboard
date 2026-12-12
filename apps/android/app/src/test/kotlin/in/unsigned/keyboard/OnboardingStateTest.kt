@@ -4,6 +4,7 @@ import `in`.unsigned.keyboard.packs.InputMethodInfo
 import `in`.unsigned.keyboard.packs.PackInfo
 import `in`.unsigned.keyboard.registry.InputMethodFacts
 import `in`.unsigned.keyboard.registry.PackFacts
+import `in`.unsigned.keyboard.registry.RegistryCatalog
 import `in`.unsigned.keyboard.registry.RegistryPack
 import `in`.unsigned.keyboard.registry.TypingExample
 import `in`.unsigned.keyboard.settings.InstalledLanguage
@@ -14,6 +15,7 @@ import `in`.unsigned.keyboard.settings.MoreWordsState
 import `in`.unsigned.keyboard.settings.OnboardingState
 import `in`.unsigned.keyboard.settings.PackInstallStatus
 import `in`.unsigned.keyboard.settings.PackRole
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +52,29 @@ class OnboardingStateTest {
         install = install,
         facts = facts,
     )
+
+    /** [packs] as a registry catalog, read by the core like a served `catalog.json`. */
+    private fun catalogOf(packs: List<RegistryPack>): RegistryCatalog {
+        val entries = packs.map { p ->
+            JSONObject()
+                .put("id", p.id).put("version", p.version).put("kind", p.kind).put("name", p.name)
+                .put("languages", JSONArray(p.languages)).put("dependencies", JSONArray())
+                .put("size", p.size).put("sha256", p.hash).put("license", p.license).put("attribution", p.attribution)
+                .put("install", JSONArray(p.install.map { (id, v) -> JSONObject().put("id", id).put("version", v) }))
+                .apply {
+                    p.description?.let { put("description", it) }
+                    p.script?.let { put("script", it) }
+                    p.extends?.let { put("dictionary", JSONObject().put("extends", it)) }
+                    p.inputMethod?.let { im ->
+                        put("input_method", JSONObject().put("layout", im.layout).apply {
+                            im.dictionary?.let { put("dictionary", it) }
+                            im.example?.let { ex -> put("example", JSONObject().put("output", ex.output).apply { ex.input?.let { put("input", it) } }) }
+                        })
+                    }
+                }
+        }
+        return RegistryCatalog.parse(JSONObject().put("schema_version", 1).put("packs", JSONArray(entries)).toString())
+    }
 
     /** A way to type reading word list [dictionary] (none: no word suggestions). */
     private fun style(
@@ -272,7 +297,7 @@ class OnboardingStateTest {
     )
 
     private fun hindi(installed: Map<String, PackInfo> = emptyMap()) =
-        OnboardingState.languageSetups(setOf("hi"), hindiCatalog, installed).single()
+        OnboardingState.languageSetups(setOf("hi"), catalogOf(hindiCatalog), installed).single()
 
     @Test
     fun language_setup_groups_by_kind_and_manifest_fields_only() {
@@ -304,10 +329,10 @@ class OnboardingStateTest {
             wordList("x.y", extends = "z.w"),
             style("in.unsigned.input.hi.phonetic", "Alpha", dictionary = "z.w"),
         )
-        val setup = OnboardingState.languageSetups(setOf("hi"), catalog).single()
+        val setup = OnboardingState.languageSetups(setOf("hi"), catalogOf(catalog)).single()
         assertEquals(listOf("Alpha", "Zebra"), setup.waysToType.map { it.pack.name })
         assertEquals(listOf("x.y"), setup.addOns.map { it.pack.id })
-        assertEquals(PackRole.PART, PackRole.of(catalog[0]))
+        assertEquals(PackRole.PART, PackRole.of(catalog[0].kind, catalog[0].facts))
         // Nothing is preselected
         assertEquals(emptySet<String>(), OnboardingState.installSelection(listOf(setup), emptySet(), emptySet()))
     }
@@ -318,14 +343,14 @@ class OnboardingStateTest {
             wordList("org.example.syl.words", language = "syl"),
             pack("org.example.syl.emoji", kind = "emoji_annotations", languages = listOf("syl")),
         ) + hindiCatalog
-        val setups = OnboardingState.languageSetups(setOf("syl", "hi", "tcy"), catalog)
+        val setups = OnboardingState.languageSetups(setOf("syl", "hi", "tcy"), catalogOf(catalog))
         assertEquals(listOf("hi", "syl", "tcy"), setups.map { it.language.code })
         for (setup in setups.drop(1)) {
             assertFalse(setup.canType)
             assertEquals(emptyList<String>(), setup.options.map { it.pack.id })
         }
         // Language aliases still match: ory is Odia
-        val odia = OnboardingState.languageSetups(setOf("or"), listOf(style("org.example.o", "Odia", language = "ory"))).single()
+        val odia = OnboardingState.languageSetups(setOf("or"), catalogOf(listOf(style("org.example.o", "Odia", language = "ory")))).single()
         assertEquals(listOf("org.example.o"), odia.waysToType.map { it.pack.id })
     }
 
@@ -377,7 +402,7 @@ class OnboardingStateTest {
         val newerWords = pack("org.example.p", version = "1.1.0", kind = "dictionary", languages = listOf("hi"))
         val newerEmoji = pack("org.example.e", version = "1.1.0", kind = "emoji_annotations", name = "Emoji names", languages = listOf("hi"))
         val shared = pack("org.example.n", version = "2.0.0", kind = "cldr_data", name = "Number formats")
-        val catalog = hindiCatalog + newerWords + newerEmoji + shared
+        val catalog = catalogOf(hindiCatalog + newerWords + newerEmoji + shared)
         val installed = listOf(
             installedPack("org.example.b"),
             installedPack("org.example.p", kind = "dictionary"),
@@ -398,6 +423,7 @@ class OnboardingStateTest {
     @Test
     fun install_selection_skips_installed_options_and_sums_each_part_once() {
         val installed = mapOf("org.example.c" to installedPack("org.example.c"))
+        val hindiCatalog = catalogOf(hindiCatalog)
         val setups = OnboardingState.languageSetups(setOf("hi"), hindiCatalog, installed)
         val setup = setups.single()
         assertTrue(setup.waysToType.first { it.pack.id == "org.example.c" }.installed)
@@ -497,44 +523,33 @@ class OnboardingStateTest {
     }
 
     @Test
-    fun pack_status_distinguishes_installed_updates_and_removed_bundled_versions() {
+    fun setup_options_distinguish_installed_updates_and_removed_bundled_versions() {
         val typing = pack("in.unsigned.input.hi.phonetic", "2.0.0", "input_method", "Hindi Phonetic", listOf("hi"))
         val model = pack("in.unsigned.translation.indic", "1.5.0", RegistryPack.TRANSLATION, "Indic Translate", listOf("hi"))
+        val catalog = catalogOf(listOf(typing, model))
+        fun status(installed: Map<String, PackInfo>, models: Map<String, String> = emptyMap()) =
+            OnboardingState.languageSetups(setOf("hi"), catalog, installed, models).single().options
+                .associate { it.pack.id to (it.status to it.installedVersion) }
 
-        assertEquals(
-            PackInstallStatus.NOT_INSTALLED to null,
-            OnboardingState.packStatus(typing, emptyMap(), emptyMap()),
-        )
-        assertEquals(
-            PackInstallStatus.INSTALLED_CURRENT to "2.0.0",
-            OnboardingState.packStatus(typing, mapOf(typing.id to installedPack(typing.id, "2.0.0")), emptyMap()),
-        )
-        assertEquals(
-            PackInstallStatus.UPDATE_AVAILABLE to "1.0.0",
-            OnboardingState.packStatus(typing, mapOf(typing.id to installedPack(typing.id, "1.0.0")), emptyMap()),
-        )
+        assertEquals(PackInstallStatus.NOT_INSTALLED to null, status(emptyMap())[typing.id])
+        assertEquals(PackInstallStatus.INSTALLED_CURRENT to "2.0.0", status(mapOf(typing.id to installedPack(typing.id, "2.0.0")))[typing.id])
+        assertEquals(PackInstallStatus.UPDATE_AVAILABLE to "1.0.0", status(mapOf(typing.id to installedPack(typing.id, "1.0.0")))[typing.id])
         assertEquals(
             PackInstallStatus.REMOVED_BUNDLED to "2.0.0",
-            OnboardingState.packStatus(typing, mapOf(typing.id to installedPack(typing.id, "2.0.0", removed = true)), emptyMap()),
+            status(mapOf(typing.id to installedPack(typing.id, "2.0.0", removed = true)))[typing.id],
         )
         // Removed bundled pack of an older version must download the newer catalog version, not restore the old one
         assertEquals(
             PackInstallStatus.NOT_INSTALLED to null,
-            OnboardingState.packStatus(typing, mapOf(typing.id to installedPack(typing.id, "1.0.0", removed = true)), emptyMap()),
+            status(mapOf(typing.id to installedPack(typing.id, "1.0.0", removed = true)))[typing.id],
         )
-        assertEquals(
-            PackInstallStatus.INSTALLED_CURRENT to "1.5.0",
-            OnboardingState.packStatus(model, emptyMap(), mapOf(model.id to "1.5.0")),
-        )
-        assertEquals(
-            PackInstallStatus.UPDATE_AVAILABLE to "1.0.0",
-            OnboardingState.packStatus(model, emptyMap(), mapOf(model.id to "1.0.0")),
-        )
+        assertEquals(PackInstallStatus.INSTALLED_CURRENT to "1.5.0", status(emptyMap(), mapOf(model.id to "1.5.0"))[model.id])
+        assertEquals(PackInstallStatus.UPDATE_AVAILABLE to "1.0.0", status(emptyMap(), mapOf(model.id to "1.0.0"))[model.id])
     }
 
     @Test
     fun empty_pack_selection_produces_zero_work_and_zero_download_bytes() {
-        val plan = OnboardingState.resolveInstallPlan(emptySet(), emptyList())
+        val plan = OnboardingState.resolveInstallPlan(emptySet(), null)
         assertFalse(plan.hasWork)
         assertEquals(0, plan.totalPacksToDownload)
         assertEquals(0L, plan.totalDownloadBytes)
@@ -580,7 +595,7 @@ class OnboardingStateTest {
 
         val plan = OnboardingState.resolveInstallPlan(
             selectedPackIds = setOf(styleA.id, styleB.id),
-            allCatalogPacks = catalog,
+            catalog = catalogOf(catalog),
             installedPacks = installed,
         )
 
@@ -606,7 +621,7 @@ class OnboardingStateTest {
 
         val plan = OnboardingState.resolveInstallPlan(
             selectedPackIds = setOf(packA.id, packB.id, model.id),
-            allCatalogPacks = catalog,
+            catalog = catalogOf(catalog),
             maxBundleBytes = 1000L,
         )
 
@@ -622,7 +637,7 @@ class OnboardingStateTest {
     fun resolve_install_plan_rejects_oversized_closure_missing_dep_and_model_with_external_deps() {
         val huge = pack("in.unsigned.dictionary.hi.huge", "1.0.0", "dictionary", size = 2000)
         assertThrows(IllegalArgumentException::class.java) {
-            OnboardingState.resolveInstallPlan(setOf(huge.id), listOf(huge), maxBundleBytes = 1000L)
+            OnboardingState.resolveInstallPlan(setOf(huge.id), catalogOf(listOf(huge)), maxBundleBytes = 1000L)
         }
 
         val broken = pack(
@@ -632,17 +647,18 @@ class OnboardingStateTest {
             install = listOf("in.unsigned.missing.dep" to "1.0.0", "in.unsigned.input.ta.phonetic" to "1.0.0"),
         )
         assertThrows(IllegalArgumentException::class.java) {
-            OnboardingState.resolveInstallPlan(setOf(broken.id), listOf(broken))
+            OnboardingState.resolveInstallPlan(setOf(broken.id), catalogOf(listOf(broken)))
         }
 
+        val dep = pack("in.unsigned.dep", "1.0.0", "dictionary")
         val badModel = pack(
             "in.unsigned.translation.bad",
             "1.0.0",
             RegistryPack.TRANSLATION,
-            install = listOf("in.unsigned.dep" to "1.0.0", "in.unsigned.translation.bad" to "1.0.0"),
+            install = listOf(dep.id to "1.0.0", "in.unsigned.translation.bad" to "1.0.0"),
         )
         assertThrows(IllegalArgumentException::class.java) {
-            OnboardingState.resolveInstallPlan(setOf(badModel.id), listOf(badModel))
+            OnboardingState.resolveInstallPlan(setOf(badModel.id), catalogOf(listOf(dep, badModel)))
         }
     }
 

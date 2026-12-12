@@ -1,13 +1,17 @@
 package `in`.unsigned.keyboard.settings
 
+import `in`.unsigned.keyboard.Engine
 import `in`.unsigned.keyboard.packs.PackInfo
 import `in`.unsigned.keyboard.registry.PackFacts
+import `in`.unsigned.keyboard.registry.RegistryCatalog
 import `in`.unsigned.keyboard.registry.RegistryPack
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
 
 /**
  * What a pack is to the person setting up a language, decided only from its kind and manifest
- * or catalog fields, never from its ID or name.
+ * fields, never from its ID or name. Catalog packs get theirs from the core's language setup.
  */
 internal enum class PackRole {
     /** An `input_method`: one way to type the language, bringing its own word list. */
@@ -32,24 +36,28 @@ internal enum class PackRole {
             else -> PART
         }
 
-        fun of(pack: RegistryPack): PackRole = of(pack.kind, pack.facts)
+        /** The core's catalog role name (`way_to_type`). */
+        fun named(name: String): PackRole = valueOf(name.uppercase(Locale.ROOT))
     }
 }
 
 /** One catalog pack offered while adding a language. */
 internal data class SetupOption(
     val pack: RegistryPack,
+    val role: PackRole,
     val status: PackInstallStatus,
     val installedVersion: String?,
     /** Bytes still to download for this pack and the packs it brings that aren't installed yet. */
     val downloadBytes: Long,
+    /** The word list of a way to type, or the one an add-on extends. */
+    val wordList: String? = null,
+    /** A way to type that brings word suggestions (it names a word list). */
+    val hasWordSuggestions: Boolean = false,
 ) {
-    val role: PackRole get() = PackRole.of(pack)
     /** Up to date on this device: shown checked, disabled and "Installed". */
     val installed: Boolean get() = status == PackInstallStatus.INSTALLED_CURRENT
     /** On the device in some version, so its word list counts for "More word suggestions". */
     val onDevice: Boolean get() = status == PackInstallStatus.INSTALLED_CURRENT || status == PackInstallStatus.UPDATE_AVAILABLE
-    val hasWordSuggestions: Boolean get() = pack.inputMethod?.dictionary != null
 }
 
 /** State of a language's "More word suggestions" switch. */
@@ -72,44 +80,43 @@ internal data class LanguageSetup(
     val addOns: List<SetupOption>,
     /** Emoji search, translation and voice packs, by role then name. */
     val extras: List<SetupOption>,
+    /** The core's language setup these options come from; the core answers what a choice means. */
+    val json: String,
 ) {
     val canType: Boolean get() = waysToType.isNotEmpty()
     val options: List<SetupOption> get() = waysToType + addOns + extras
 
+    private data class Choice(val moreWords: MoreWordsState, val applicableAddOns: Set<String>, val installIds: Set<String>)
+
+    private fun choice(selectedIds: Set<String>, moreWords: Boolean): Choice {
+        val raw = JSONObject(Engine.languageSetupChoice(json, JSONArray(selectedIds).toString(), moreWords))
+        fun ids(field: String) = raw.getJSONArray(field).let { a -> (0 until a.length()).mapTo(LinkedHashSet()) { a.getString(it) } }
+        return Choice(
+            MoreWordsState.valueOf(raw.getString("more_words").uppercase(Locale.ROOT)),
+            ids("applicable_add_ons"),
+            ids("install_ids"),
+        )
+    }
+
     /** Add-ons that extend the word list of a way to type that is selected or on the device. */
     fun applicableAddOns(selectedIds: Set<String>): List<SetupOption> {
-        val bases = waysToType
-            .filter { it.pack.id in selectedIds || it.onDevice }
-            .mapNotNullTo(HashSet()) { it.pack.inputMethod?.dictionary }
-        return addOns.filter { it.pack.extends in bases }
+        val applicable = choice(selectedIds, moreWords = false).applicableAddOns
+        return addOns.filter { it.pack.id in applicable }
     }
 
     /** Ways to type, picked or on the device, whose word list gains words from add-ons not yet installed. */
     fun moreWordsFor(selectedIds: Set<String>): List<SetupOption> {
-        val bases = applicableAddOns(selectedIds).filterNot { it.installed }.mapNotNullTo(HashSet()) { it.pack.extends }
-        return waysToType.filter { (it.pack.id in selectedIds || it.onDevice) && it.pack.inputMethod?.dictionary in bases }
+        val bases = applicableAddOns(selectedIds).filterNot { it.installed }.mapNotNullTo(HashSet()) { it.wordList }
+        return waysToType.filter { (it.pack.id in selectedIds || it.onDevice) && it.wordList in bases }
     }
 
-    fun moreWordsState(selectedIds: Set<String>): MoreWordsState {
-        if (addOns.isEmpty()) return MoreWordsState.NONE
-        val applicable = applicableAddOns(selectedIds)
-        return when {
-            applicable.isEmpty() -> MoreWordsState.INACTIVE
-            applicable.all { it.installed } -> MoreWordsState.INSTALLED
-            else -> MoreWordsState.AVAILABLE
-        }
-    }
+    fun moreWordsState(selectedIds: Set<String>): MoreWordsState = choice(selectedIds, moreWords = false).moreWords
 
     /**
      * Pack IDs to install for this language: the selected ways to type and extras, plus, when
      * [moreWords] is on, every applicable add-on not yet installed.
      */
-    fun installIds(selectedIds: Set<String>, moreWords: Boolean): Set<String> {
-        val ids = LinkedHashSet<String>()
-        (waysToType + extras).filter { it.pack.id in selectedIds && !it.installed }.mapTo(ids) { it.pack.id }
-        if (moreWords) applicableAddOns(selectedIds).filterNot { it.installed }.mapTo(ids) { it.pack.id }
-        return ids
-    }
+    fun installIds(selectedIds: Set<String>, moreWords: Boolean): Set<String> = choice(selectedIds, moreWords).installIds
 
     /** Items ticked for install: each way to type and extra, and the "More word suggestions" switch as one. */
     fun pickedCount(selectedIds: Set<String>, moreWords: Boolean): Int {
@@ -195,11 +202,11 @@ internal object LanguageSetups {
      * Groups [updatedIds] by what they change: each way to type or extra on the device whose
      * packs include an update, per language. Packs outside all of them are listed on their own.
      */
-    fun updates(updatedIds: Set<String>, setups: List<LanguageSetup>, allCatalogPacks: List<RegistryPack>): UpdateSummary {
+    fun updates(updatedIds: Set<String>, setups: List<LanguageSetup>, catalog: RegistryCatalog): UpdateSummary {
         val covered = HashSet<String>()
         fun changes(option: SetupOption): Boolean {
             if (!option.onDevice) return false
-            val closure = runCatching { RegistryPack.resolveInstallPlan(option.pack, allCatalogPacks) }.getOrElse { listOf(option.pack) }
+            val closure = runCatching { catalog.closure(option.pack.id) }.getOrElse { listOf(option.pack) }
             val hit = closure.map { it.id }.filter { it in updatedIds }
             covered += hit
             return hit.isNotEmpty()
@@ -211,35 +218,53 @@ internal object LanguageSetups {
             if (ways.isEmpty() && !moreWords && extras.isEmpty()) null
             else LanguageUpdates(setup.language, ways, moreWords, extras)
         }
-        val latestById = RegistryPack.latestStable(allCatalogPacks).associateBy { it.id }
-        val other = updatedIds.filterNot { it in covered }.mapNotNull { latestById[it] }
+        val other = updatedIds.filterNot { it in covered }.mapNotNull { catalog.latestById[it] }
             .sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
         return UpdateSummary(languages, other)
     }
 
-    /** Groups selectable catalog packs of [language] into ways to type, add-ons and extras. */
+    /** The core's grouping of [language]'s catalog packs into ways to type, add-ons and extras. */
     fun forLanguage(
         language: IndianLanguage,
-        latestCatalog: List<RegistryPack>,
-        allCatalogPacks: List<RegistryPack>,
+        catalog: RegistryCatalog,
         installedPacks: Map<String, PackInfo>,
         installedModels: Map<String, String>,
     ): LanguageSetup {
-        val matched = latestCatalog.filter { OnboardingState.matchesLanguage(language, it.languages) }
-        fun option(pack: RegistryPack): SetupOption {
-            val (status, version) = OnboardingState.packStatus(pack, installedPacks, installedModels)
-            val bytes = OnboardingState.downloadBytes(setOf(pack.id), allCatalogPacks, installedPacks, installedModels)
-            return SetupOption(pack, status, version, bytes)
+        val json = catalog.languageSetup(language.allCodes, OnboardingState.installedRefs(installedPacks, installedModels))
+        val raw = JSONObject(json)
+        // Removed bundled packs come back offline, so their bytes don't count.
+        val anyRemoved = installedPacks.values.any { it.removed }
+        fun options(field: String): List<SetupOption> {
+            val items = raw.getJSONArray(field)
+            return (0 until items.length()).map { i ->
+                val item = items.getJSONObject(i)
+                val pack = catalog.entry(item.getString("id"), item.getString("version"))
+                val installedVersion = item.optString("installed_version").takeIf { item.has("installed_version") }
+                val removed = installedPacks[pack.id]?.takeIf { it.removed && it.version == pack.version }
+                val status = when {
+                    removed != null -> PackInstallStatus.REMOVED_BUNDLED
+                    else -> when (item.getString("status")) {
+                        "installed" -> PackInstallStatus.INSTALLED_CURRENT
+                        "update_available" -> PackInstallStatus.UPDATE_AVAILABLE
+                        else -> PackInstallStatus.NOT_INSTALLED
+                    }
+                }
+                SetupOption(
+                    pack = pack,
+                    role = PackRole.named(item.getString("role")),
+                    status = status,
+                    installedVersion = removed?.version ?: installedVersion,
+                    downloadBytes = if (anyRemoved) {
+                        OnboardingState.downloadBytes(setOf(pack.id), catalog, installedPacks, installedModels)
+                    } else {
+                        item.getLong("download_bytes")
+                    },
+                    wordList = item.optString("word_list").takeIf { item.has("word_list") },
+                    hasWordSuggestions = item.getBoolean("word_suggestions"),
+                )
+            }
         }
-        val byName = compareBy<RegistryPack>({ it.name.lowercase(Locale.ROOT) }, { it.id })
-        val ways = matched.filter { PackRole.of(it) == PackRole.WAY_TO_TYPE }.sortedWith(byName)
-        if (ways.isEmpty()) return LanguageSetup(language, emptyList(), emptyList(), emptyList())
-        val bases = ways.mapNotNullTo(HashSet()) { it.inputMethod?.dictionary }
-        val addOns = matched.filter { PackRole.of(it) == PackRole.MORE_WORDS && it.extends in bases }.sortedWith(byName)
-        val extraRoles = listOf(PackRole.EMOJI_SEARCH, PackRole.TRANSLATION, PackRole.VOICE)
-        val extras = matched.filter { PackRole.of(it) in extraRoles }
-            .sortedWith(compareBy<RegistryPack> { extraRoles.indexOf(PackRole.of(it)) }.then(byName))
-        return LanguageSetup(language, ways.map(::option), addOns.map(::option), extras.map(::option))
+        return LanguageSetup(language, options("ways_to_type"), options("add_ons"), options("extras"), json)
     }
 
     /**

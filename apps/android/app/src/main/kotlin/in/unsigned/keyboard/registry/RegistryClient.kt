@@ -21,9 +21,9 @@ internal class RegistryClient(
     private val signedCatalog: Boolean = true,
     private val consent: () -> Boolean,
 ) {
-    /** The catalog's packs and, from a signed registry, its verified signature. */
+    /** The catalog and, from a signed registry, its verified signature. */
     data class Catalog(
-        val packs: List<RegistryPack>,
+        val catalog: RegistryCatalog,
         val signature: CatalogSignature.Verified?,
     )
 
@@ -47,8 +47,7 @@ internal class RegistryClient(
             val sigJson = getBytes(CATALOG_SIG_PATH, MAX_SIG_BYTES).decodeToString(throwOnInvalidSequence = true)
             CatalogSignature.verify(catalogBytes, sigJson, expectedPubkey, minCreatedAt)
         } else null
-        val packs = RegistryPack.parseCatalog(catalogBytes.decodeToString(throwOnInvalidSequence = true))
-        return Catalog(packs, signature)
+        return Catalog(RegistryCatalog.parse(catalogBytes.decodeToString(throwOnInvalidSequence = true)), signature)
     }
 
     fun download(hash: String, size: Int, progress: (Int) -> Unit): ByteArray {

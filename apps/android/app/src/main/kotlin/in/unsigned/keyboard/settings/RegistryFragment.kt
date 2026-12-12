@@ -16,6 +16,7 @@ import `in`.unsigned.keyboard.R
 import `in`.unsigned.keyboard.SettingsActivity
 import `in`.unsigned.keyboard.packs.PackRepository
 import `in`.unsigned.keyboard.registry.CatalogSignature
+import `in`.unsigned.keyboard.registry.RegistryCatalog
 import `in`.unsigned.keyboard.registry.RegistryClient
 import `in`.unsigned.keyboard.registry.RegistryPack
 import `in`.unsigned.keyboard.translate.TranslationModels
@@ -71,7 +72,7 @@ private class RegistryViewController(private val fragment: RegistryFragment) {
     private var statusView: TextView? = null
     /** Models (voice and translation settings open this page for their kind) or themes. */
     private var models = emptyList<RegistryPack>()
-    private var catalog = emptyList<RegistryPack>()
+    private var catalog: RegistryCatalog? = null
     private var updates: FoundUpdates? = null
     private val enabled get() = prefs.getBoolean(CONSENT, false)
     private val source get() = RegistryInstaller.source
@@ -255,8 +256,8 @@ private class RegistryViewController(private val fragment: RegistryFragment) {
 
     /** Packs of one [kind] that stand on their own: models or themes. */
     private fun browseKind(kind: String): Unit = request({ transport, _ ->
-        val all = RegistryInstaller.fetchCatalog(prefs, transport).packs
-        all to RegistryPack.latestStable(all).filter { it.kind == kind }.sortedBy { it.name.lowercase(Locale.ROOT) }
+        val all = RegistryInstaller.fetchCatalog(prefs, transport).catalog
+        all to all.latest.filter { it.kind == kind }.sortedBy { it.name.lowercase(Locale.ROOT) }
     }, { (all, found) ->
         catalog = all
         models = found
@@ -297,12 +298,11 @@ private class RegistryViewController(private val fragment: RegistryFragment) {
     private fun checkUpdates() {
         val appCtx = requireContext().applicationContext
         request({ transport, _ ->
-            val catalog = RegistryInstaller.fetchCatalog(prefs, transport).packs
+            val catalog = RegistryInstaller.fetchCatalog(prefs, transport).catalog
             val installedPacks = PackRepository.packs().associateBy { it.id }
             val installedModels = RegistryInstaller.installedModels(appCtx)
             val present = installedPacks.values.filterNot { it.removed }
-            val updatedIds = RegistryPack.checkUpdates(present.map { it.id to it.version } + installedModels.toList(), catalog)
-                .filter { it.status == RegistryPack.UpdateStatus.UPDATE_AVAILABLE }
+            val updatedIds = catalog.updates(OnboardingState.installedRefs(installedPacks, installedModels))
                 .mapTo(LinkedHashSet()) { it.id }
             val languages = present.mapNotNullTo(LinkedHashSet()) { LanguageDisplay.normalizeCode(it.language) }
             val setups = OnboardingState.languageSetups(languages, catalog, installedPacks, installedModels)
@@ -339,6 +339,7 @@ private class RegistryViewController(private val fragment: RegistryFragment) {
     /** What a model or theme does and whether it's installed, with its files behind Technical details. */
     private fun packDetails(pack: RegistryPack) {
         val context = requireContext()
+        val catalog = catalog ?: return
         if (pack.modelPack) require(pack.install == listOf(pack.id to pack.version)) { getString(R.string.registry_err_model_deps) }
         val current = installedVersion(pack)
         val about = listOfNotNull(
@@ -347,7 +348,7 @@ private class RegistryViewController(private val fragment: RegistryFragment) {
             if (!pack.modelPack) null
             else getString(if (pack.voiceModel) R.string.registry_privacy_voice else R.string.registry_privacy_translation),
         ).joinToString("\n\n")
-        val packs = runCatching { RegistryPack.resolveInstallPlan(pack, catalog) }.getOrElse { listOf(pack) }
+        val packs = runCatching { catalog.closure(pack.id) }.getOrElse { listOf(pack) }
         val details = createTechnicalDetails(context, SettingsPalette.of(context)) { packs }.apply {
             setPadding(context.dp(24), context.dp(4), context.dp(24), 0)
         }

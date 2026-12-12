@@ -174,6 +174,12 @@ replacement. Enable/disable and protected-base policies remain in the existing p
 Removal uses the same core dependency rules. Removed bundled packs are restored in Language
 resources; downloading unchanged bytes is not a restore operation.
 
+The core decides from the catalog, as it does for Linux, the web app and the extension: the
+`Catalog` in `crates/resource-format` (through the JNI binding) picks the newest stable version,
+the install closure, the updates and how a language's packs are offered. The app splits the
+planned downloads into bundles of at most 32 MiB, streams model packs to their own storage and
+restores a removed bundled pack offline when the plan names its installed version.
+
 HTTP is **developer-only** and loopback-only. A Gradle property embeds the test origin only
 in the debug build. Release ignores it and uses the HTTPS default. No Intent, runtime
 preference or production cleartext bypass exists. The debug network-security exception

@@ -148,18 +148,34 @@ def generateIndianLanguages = tasks.register('generateIndianLanguages', Exec) {
 // the pack format or the JNI bindings change, so an APK never ships an engine older than its packs.
 def repoRoot = "${rootDir}/../.."
 def jniAbis = android.defaultConfig.ndk.abiFilters.toList().sort()
+def engineSources = { task ->
+    task.inputs.files fileTree("$repoRoot/core/src"), fileTree("$repoRoot/bindings/android/src")
+    task.inputs.files fileTree("$repoRoot/crates") { include '*/src/**', '*/data/**', '*/Cargo.toml', '*/Cargo.lock'; exclude '*/target/**' }
+    task.inputs.files "$repoRoot/core/Cargo.toml", "$repoRoot/core/Cargo.lock",
+        "$repoRoot/bindings/android/Cargo.toml", "$repoRoot/bindings/android/Cargo.lock"
+}
 def buildJniLibs = tasks.register('buildJniLibs', Exec) {
     workingDir "$repoRoot/bindings/android"
     inputs.property 'abis', jniAbis
-    inputs.files fileTree("$repoRoot/core/src"), fileTree("$repoRoot/bindings/android/src")
-    inputs.files fileTree("$repoRoot/crates") { include '*/src/**', '*/data/**', '*/Cargo.toml', '*/Cargo.lock'; exclude '*/target/**' }
-    inputs.files "$repoRoot/core/Cargo.toml", "$repoRoot/core/Cargo.lock",
-        "$repoRoot/bindings/android/Cargo.toml", "$repoRoot/bindings/android/Cargo.lock",
-        "$repoRoot/bindings/android/build.sh"
+    engineSources(it)
+    inputs.files "$repoRoot/bindings/android/build.sh"
     outputs.files jniAbis.collect { "src/main/jniLibs/$it/libtransliterator.so" }
     environment 'ANDROID_ABIS', jniAbis.join(' ')
     doFirst { environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath }
     commandLine './build.sh'
+}
+// JVM unit tests call the same engine through the same JNI library, built for the host.
+def hostJniDir = "$repoRoot/bindings/android/target/debug"
+def buildHostJni = tasks.register('buildHostJni', Exec) {
+    workingDir "$repoRoot/bindings/android"
+    engineSources(it)
+    outputs.file "$hostJniDir/libtransliterator.so"
+    environment 'CARGO_TARGET_DIR', "$repoRoot/bindings/android/target"
+    commandLine 'cargo', 'build', '--quiet'
+}
+tasks.withType(Test).configureEach {
+    dependsOn buildHostJni
+    systemProperty 'java.library.path', hostJniDir
 }
 tasks.named('preBuild') { dependsOn generateSubtypes, generateIndianLanguages, buildJniLibs }
 tasks.matching { it.name ==~ /merge\w*JniLibFolders/ }.configureEach { dependsOn buildJniLibs }
